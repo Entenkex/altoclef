@@ -42,6 +42,13 @@ public class StrategyRunner {
     private long ticks;
     private long lastFullEval = Long.MIN_VALUE;
     private Selector.Selection<String> last;
+    // Stall watchdog: the owner's progress measure must rise within stallTicks, otherwise the active strategy counts
+    // as failed. Not reset by start(): interruptions (MLG, mob defense) must not hide a loop.
+    private java.util.function.DoubleSupplier progressMeasure;
+    private long stallTicks;
+    private double lastProgress = Double.NaN;
+    private long lastProgressTick;
+    private java.util.Set<String> stallExempt = java.util.Set.of();
 
     public StrategyRunner(Task owner, List<Strategy> strategies) {
         this(owner, strategies, DEFAULT_SWITCH_MARGIN, DEFAULT_MIN_DWELL_TICKS, DEFAULT_EVAL_INTERVAL_TICKS,
@@ -57,6 +64,18 @@ public class StrategyRunner {
         this.evalIntervalTicks = evalIntervalTicks;
     }
 
+    /**
+     * Watch a progress measure (e.g. food units, obsidian count): if it does not rise for {@code stallTicks} of the
+     * owner's ticks, the active strategy gets the failure penalty, as if its task had failed. Catches loops in tasks
+     * that never call {@code fail} (2026-11-28: hunt → fall → flee → same cow, 70 s, no food gained).
+     */
+    public StrategyRunner watchProgress(java.util.function.DoubleSupplier measure, long stallTicks, String... exempt) {
+        this.progressMeasure = measure;
+        this.stallTicks = stallTicks;
+        this.stallExempt = java.util.Set.of(exempt);
+        return this;
+    }
+
     /** Call from the owner's {@code onStart}: forget the active strategy (penalties are kept, they decay). */
     public void start() {
         selector.reset();
@@ -70,6 +89,7 @@ public class StrategyRunner {
      */
     public Task tick(AltoClef mod, Task currentChild) {
         ticks++;
+        checkStall();
         String active = selector.active();
         boolean fullEval = active == null || ticks - lastFullEval >= evalIntervalTicks;
         List<Selector.Candidate<String>> candidates = new ArrayList<>(strategies.size());
@@ -96,6 +116,26 @@ public class StrategyRunner {
         last = selection;
         if (selection.chosen() == null) return null;
         return byId(selection.chosen()).task(mod);
+    }
+
+    private void checkStall() {
+        if (progressMeasure == null) return;
+        double progress = progressMeasure.getAsDouble();
+        // Exempt strategies (e.g. explore) only prepare the others and never raise the measure: the clock waits.
+        // Any rise counts (not "above the best": eating lowers the food measure and must not look like a stall).
+        boolean rose = Double.isNaN(lastProgress) || progress > lastProgress;
+        lastProgress = progress;
+        if (rose || (selector.active() != null && stallExempt.contains(selector.active()))) {
+            lastProgressTick = ticks;
+            return;
+        }
+        if (ticks - lastProgressTick >= stallTicks && selector.active() != null) {
+            String stalled = selector.active();
+            penalties.apply(stalled, FAILURE_PENALTY, ticks);
+            lastProgressTick = ticks;
+            lastFullEval = Long.MIN_VALUE;
+            TaskSystemListener.get().strategyStalled(owner, stalled, stallTicks);
+        }
     }
 
     /** The active strategy's task failed: penalise it and re-evaluate everything next tick. */

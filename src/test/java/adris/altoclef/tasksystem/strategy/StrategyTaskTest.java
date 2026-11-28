@@ -71,6 +71,38 @@ class StrategyTaskTest {
     }
 
     @Test
+    void stalledStrategyIsPenalisedEvenAcrossRestarts() {
+        // The 2026-11-28 food loop: hunt never fails, the owner is interrupted again and again, nothing is gained.
+        FakeStrategy hunt = new FakeStrategy("hunt", 0.6);
+        FakeStrategy explore = new FakeStrategy("explore", 0.05);
+        double[] food = {10};
+        Owner owner = new Owner(List.of(hunt, explore)) {
+            @Override
+            protected StrategyRunner createRunner() {
+                return new StrategyRunner(this, strategies()).watchProgress(() -> food[0], 100);
+            }
+        };
+        for (int round = 0; round < 6; round++) {
+            for (int i = 0; i < 60; i++) chain.tick(owner);
+            owner.interrupt(null); // MLG / mob defense take over, the owner restarts afterwards
+        }
+        assertEquals("explore", owner.runner().activeId(), "two stalls: 0.6 × 0.3 × 0.3 < 0.05");
+
+        // Progress resets the watchdog.
+        Owner fresh = new Owner(List.of(new FakeStrategy("a", 1.0))) {
+            @Override
+            protected StrategyRunner createRunner() {
+                return new StrategyRunner(this, strategies()).watchProgress(() -> food[0], 100);
+            }
+        };
+        for (int i = 0; i < 300; i++) {
+            if (i % 50 == 0) food[0]++;
+            chain.tick(fresh);
+        }
+        assertEquals("a", fresh.runner().activeId());
+    }
+
+    @Test
     void noStrategyApplicableFailsTheOwner() {
         FakeStrategy mine = new FakeStrategy("mine", null);
         Owner owner = new Owner(List.of(mine));

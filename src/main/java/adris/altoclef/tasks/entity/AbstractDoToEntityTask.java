@@ -121,7 +121,9 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                     !mod.getMLGBucketChain().isFalling(mod) && mod.getMLGBucketChain().doneMLG() &&
                     !mod.getMLGBucketChain().isChorusFruiting() &&
                     mod.getClientBaritone().getPathingBehavior().isSafeToCancel() &&
-                    mod.getPlayer().isOnGround()) {
+                    // In water the player is never "on ground": before, it floated next to a pig without ever
+                    // hitting it (close enough not to approach, never allowed to interact) - a frequent stuck case.
+                    (mod.getPlayer().isOnGround() || mod.getPlayer().isTouchingWater())) {
                 progress.reset();
                 return onEntityInteract(mod, entity);
             } else if (!tooClose) {

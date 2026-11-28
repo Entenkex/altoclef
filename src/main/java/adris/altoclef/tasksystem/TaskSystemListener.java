@@ -49,6 +49,12 @@ public interface TaskSystemListener {
     }
 
     /**
+     * A strategy made no progress for {@code ticks} and was penalised.
+     */
+    default void strategyStalled(Task owner, String strategy, long ticks) {
+    }
+
+    /**
      * The task was suspended (chain interrupted), it keeps its state and restarts when its chain runs again.
      */
     default void taskInterrupted(Task task, Task interruptedBy) {

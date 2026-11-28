@@ -131,7 +131,9 @@ public class CollectObsidianTask extends ResourceTask {
     private static final double CAST_WEIGHT = 0.2;
 
     private final StrategyRunner strategies = new StrategyRunner(this, List.of(
-            new MineExisting(), new TradeWithPiglins(), new CastWithBuckets()));
+            new MineExisting(), new TradeWithPiglins(), new CastWithBuckets()))
+            // Casting one block takes ~30 s; no new obsidian for 90 s of own ticks → penalty.
+            .watchProgress(() -> AltoClef.getInstance().getItemStorage().getItemCount(Items.OBSIDIAN), 1800);
     private Task lastStrategyTask;
 
     private Predicate<BlockPos> goodObsidian(AltoClef mod) {

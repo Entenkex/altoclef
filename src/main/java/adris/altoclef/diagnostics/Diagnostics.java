@@ -413,6 +413,16 @@ public final class Diagnostics implements TaskSystemListener {
         event("strategy", "Strategy " + selection.chosen() + " (" + selection.reason() + ")", fields);
     }
 
+    @Override
+    public void strategyStalled(Task owner, String strategy, long ticks) {
+        if (log == null || !config.logTasks.get()) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("owner", String.valueOf(owner));
+        fields.put("strategy", strategy);
+        fields.put("ticks", ticks);
+        event("strategy_stalled", "Strategy " + strategy + " made no progress for " + ticks + " ticks", fields);
+    }
+
     /**
      * The user task ended because of an unhandled failure.
      */
