@@ -110,7 +110,10 @@ public class StrategyRunner {
         Selector.Selection<String> selection = selector.select(candidates, ticks, committed);
         // Log switches, and the first tick of a blocked / impossible state; not the KEPT that follows every switch.
         boolean blocked = selection.reason() == Selector.Reason.PENDING_COMMITMENT || selection.reason() == Selector.Reason.NONE_APPLICABLE;
-        if (selection.switched() || (blocked && (last == null || last.reason() != selection.reason()))) {
+        // A first choice without alternatives says nothing (every ResourceTask starts with "own"): not logged.
+        long applicable = selection.candidates().stream().filter(c -> c.score().isPresent()).count();
+        boolean trivial = selection.reason() == Selector.Reason.INITIAL && applicable <= 1;
+        if ((selection.switched() && !trivial) || (blocked && (last == null || last.reason() != selection.reason()))) {
             TaskSystemListener.get().strategySelected(owner, selection);
         }
         last = selection;

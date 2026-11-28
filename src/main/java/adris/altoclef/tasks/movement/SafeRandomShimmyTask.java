@@ -15,6 +15,8 @@ import baritone.api.utils.input.Input;
 public class SafeRandomShimmyTask extends Task {
 
     private final TimerGame _lookTimer;
+    /** Ends by itself: surrounded by fences the parent's "stuck" check never clears (50 s in a village, 2026-11-28). */
+    private final TimerGame _maxDuration = new TimerGame(4);
 
     public SafeRandomShimmyTask(float randomLookInterval) {
         _lookTimer = new TimerGame(randomLookInterval);
@@ -27,6 +29,12 @@ public class SafeRandomShimmyTask extends Task {
     @Override
     protected void onStart() {
         _lookTimer.reset();
+        _maxDuration.reset();
+    }
+
+    @Override
+    public boolean isFinished() {
+        return _maxDuration.elapsed();
     }
 
     @Override

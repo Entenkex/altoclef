@@ -185,7 +185,10 @@ Switching only happens at fixed points in that cascade.
         Explore is exempt (it only prepares the others; the stall clock waits while it runs).
         Raw/cooked meat pickup range 20/40 → 48/64. `AbstractDoToEntityTask` now also interacts while touching water
         (before: floated next to a pig without ever hitting it).
-  - [ ] `ResourceTask` cascade (pickup / container / mine) as default strategies.
+  - [x] `ResourceTask` cascade as default strategies (built, in-game check open): pickup (1.0, half 48 blocks,
+        within `resourcePickupRange`), container (0.8, 32), mine-if-present (0.6, 32) against the subclass's own
+        way "own" (0.35, = `onResourceTick`); housekeeping (inaccessible slot, cursor, pickaxe-first pickup) stays in
+        front. Trivial first choices (only "own" applicable) are not logged.
   - [ ] Crafting: recipe book vs. manual as strategies; `CraftWithMatching*` → one variant task (2.4c).
 
 #### 3c. Priorities
