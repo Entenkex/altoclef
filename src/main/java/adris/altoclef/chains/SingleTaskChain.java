@@ -2,6 +2,7 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasksystem.ITaskCanForce;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.tasksystem.TaskChain;
 import adris.altoclef.tasksystem.TaskRunner;
@@ -73,6 +74,19 @@ public abstract class SingleTaskChain extends TaskChain {
         if (mainTask != null && mainTask.isActive()) {
             mainTask.interrupt(null);
         }
+    }
+
+    @Override
+    public boolean canBeHeld() {
+        return isActive() && mainTask != null && mainTask.isActive() && !mainTask.stopped() && !mainTask.isFailed()
+                && !mainTask.isFinished();
+    }
+
+    @Override
+    public boolean isCommittedAgainst(TaskChain other) {
+        Task replacement = other instanceof SingleTaskChain single ? single.getCurrentTask() : null;
+        return mainTask != null && mainTask.thisOrChildSatisfies(
+                task -> task instanceof ITaskCanForce force && force.shouldForce(replacement));
     }
 
     protected boolean isCurrentlyRunning(AltoClef mod) {

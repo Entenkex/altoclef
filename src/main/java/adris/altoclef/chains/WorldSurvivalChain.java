@@ -9,6 +9,8 @@ import adris.altoclef.tasks.movement.EscapeFromLavaTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -43,8 +45,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
-        if (!AltoClef.inGame()) return Float.NEGATIVE_INFINITY;
+    public Proposal propose() {
+        if (!AltoClef.inGame()) return Proposal.NONE;
 
         AltoClef mod = AltoClef.getInstance();
 
@@ -54,13 +56,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // Lava Escape
         if (isInLavaOhShit(mod) && mod.getBehaviour().shouldEscapeLava()) {
             setTask(new EscapeFromLavaTask(mod));
-            return 100;
+            return Proposal.emergency(Emergency.LAVA);
         }
 
         // Fire escape
         if (isInFire(mod)) {
             setTask(new DoToClosestBlockTask(PutOutFireTask::new, Blocks.FIRE, Blocks.SOUL_FIRE));
-            return 100;
+            return Proposal.emergency(Emergency.FIRE);
         }
 
         // Extinguish with water
@@ -78,18 +80,18 @@ public class WorldSurvivalChain extends SingleTaskChain {
                                     _extinguishWaterPosition = targetWaterPos;
                                     mod.getInputControls().tryPress(Input.CLICK_RIGHT);
                                     setTask(null);
-                                    return 90;
+                                    return Proposal.survival(0.90, "extinguish");
                                 }
                             }
                         }
                     }
                 }
                 setTask(new DoToClosestBlockTask(GetToBlockTask::new, Blocks.WATER));
-                return 90;
+                return Proposal.survival(0.90, "extinguish");
             } else if (mod.getItemStorage().hasItem(Items.BUCKET) && _extinguishWaterPosition != null && mod.getBlockScanner().isBlockAtPosition(_extinguishWaterPosition, Blocks.WATER)) {
                 // Pick up the water
                 setTask(new InteractWithBlockTask(new ItemTarget(Items.BUCKET, 1), Direction.UP, _extinguishWaterPosition.down(), true));
-                return 60;
+                return Proposal.survival(0.58, "pick_up_water");
             } else {
                 _extinguishWaterPosition = null;
             }
@@ -108,10 +110,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
             // We're stuck inside a portal, so get out.
             // Don't allow breaking while we're inside the portal.
             setTask(new SafeRandomShimmyTask());
-            return 60;
+            return Proposal.survival(0.59, "stuck_in_portal");
         }
 
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     private void handleDrowning(AltoClef mod) {

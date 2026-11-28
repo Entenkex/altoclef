@@ -1,12 +1,11 @@
-package adris.altoclef.chains;
+package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.mixins.DeathScreenAccessor;
 import adris.altoclef.multiversion.ConnectScreenVer;
 import adris.altoclef.multiversion.entity.PlayerVer;
-import adris.altoclef.tasksystem.TaskChain;
-import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.util.time.TimerGame;
 import adris.altoclef.util.time.TimerReal;
 import net.minecraft.client.MinecraftClient;
@@ -16,7 +15,7 @@ import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
 
-public class DeathMenuChain extends TaskChain {
+public class DeathMenuService implements BackgroundService {
 
     // Sometimes we fuck up, so we might want to retry considering the death screen.
     private final TimerReal deathRetryTimer = new TimerReal(8);
@@ -28,10 +27,6 @@ public class DeathMenuChain extends TaskChain {
     private Class<? extends Screen> prevScreen = null;
 
 
-    public DeathMenuChain(TaskRunner runner) {
-        super(runner);
-    }
-
     private boolean shouldAutoRespawn() {
         return AltoClef.getInstance().getModSettings().isAutoRespawn();
     }
@@ -41,22 +36,7 @@ public class DeathMenuChain extends TaskChain {
     }
 
     @Override
-    protected void onStop() {
-
-    }
-
-    @Override
-    public void onInterrupt(TaskChain other) {
-
-    }
-
-    @Override
-    protected void onTick() {
-
-    }
-
-    @Override
-    public float getPriority() {
+    public void tick() {
         //MinecraftClient.getInstance().getCurrentServerEntry().address;
 //        MinecraftClient.getInstance().
         Screen screen = MinecraftClient.getInstance().currentScreen;
@@ -139,12 +119,6 @@ public class DeathMenuChain extends TaskChain {
         }
         if (screen != null)
             prevScreen = screen.getClass();
-        return Float.NEGATIVE_INFINITY;
-    }
-
-    @Override
-    public boolean isActive() {
-        return true;
     }
 
     @Override

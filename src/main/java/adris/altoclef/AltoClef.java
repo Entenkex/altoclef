@@ -128,14 +128,16 @@ public class AltoClef implements ModInitializer {
         botBehaviour = new BotBehaviour(this);
         extraController = new PlayerExtraController(this);
 
+        // Background services
+        taskRunner.addService(new adris.altoclef.services.DeathMenuService());
+        taskRunner.addService(new adris.altoclef.services.PlayerInteractionFixService());
+        taskRunner.addService(new adris.altoclef.services.PreEquipItemService());
+
         // Task chains
         userTaskChain = new UserTaskChain(taskRunner);
         mobDefenseChain = new MobDefenseChain(taskRunner);
-        new DeathMenuChain(taskRunner);
-        new PlayerInteractionFixChain(taskRunner);
         mlgBucketChain = new MLGBucketFallChain(taskRunner);
         new UnstuckChain(taskRunner);
-        new PreEquipItemChain(taskRunner);
         new WorldSurvivalChain(taskRunner);
         foodChain = new FoodChain(taskRunner);
 
@@ -166,6 +168,7 @@ public class AltoClef implements ModInitializer {
         adris.altoclef.tasks.speedrun.BeatMinecraftConfig.get();
         adris.altoclef.tasks.movement.MLGBucketTask.registerSettings();
         adris.altoclef.diagnostics.DiagnosticsConfig.get();
+        adris.altoclef.tasksystem.scheduler.SchedulerConfig.get();
 
         // Load settings
         adris.altoclef.Settings.load(newSettings -> {

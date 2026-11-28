@@ -10,6 +10,7 @@ import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.tasks.resources.CollectFoodTask;
 import adris.altoclef.tasks.speedrun.DragonBreathTracker;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.*;
 import adris.altoclef.util.slots.PlayerSlot;
 import baritone.api.utils.input.Input;
@@ -88,12 +89,12 @@ public class FoodChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
+    public Proposal propose() {
         AltoClef mod = AltoClef.getInstance();
 
         if (WorldHelper.isInNetherPortal()) {
             stopEat();
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
         // do not interrupt defending from mobs by eating
         if (mod.getMobDefenseChain().isPuttingOutFire()
@@ -102,24 +103,24 @@ public class FoodChain extends SingleTaskChain {
                 || mod.getMobDefenseChain().isDoingAcrobatics()
         ) {
             stopEat();
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
         dragonBreathTracker.updateBreath(mod);
         for (BlockPos playerIn : WorldHelper.getBlocksTouchingPlayer()) {
             if (dragonBreathTracker.isTouchingDragonBreath(playerIn)) {
                 stopEat();
-                return Float.NEGATIVE_INFINITY;
+                return Proposal.NONE;
             }
         }
         if (!mod.getModSettings().isAutoEat()) {
             stopEat();
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
         // do NOT eat while in lava if we are escaping it (spaghetti code dependencies go brrrr)
         if (mod.getPlayer().isInLava()) {
             stopEat();
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
         /*
@@ -133,7 +134,7 @@ public class FoodChain extends SingleTaskChain {
         if (!mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isFalling(mod) ||
                 mod.getPlayer().isBlocking() || shouldStop) {
             stopEat();
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
         Pair<Integer, Optional<Item>> calculation = calculateFood(mod);
         int cachedFoodScore = calculation.getLeft();
@@ -157,7 +158,7 @@ public class FoodChain extends SingleTaskChain {
 
             // Make sure we're not facing a container
             if (!LookHelper.tryAvoidingInteractable(mod)) {
-                return Float.NEGATIVE_INFINITY;
+                return Proposal.NONE;
             }
             startEat(mod, toUse);
         } else {
@@ -173,13 +174,13 @@ public class FoodChain extends SingleTaskChain {
             // If the user inputs invalid settings, the bot would get stuck here.
             if (cachedFoodScore < settings.getFoodUnitsToCollect()) {
                 setTask(new CollectFoodTask(settings.getFoodUnitsToCollect()));
-                return 55f;
+                return Proposal.survival(0.55, "collect_food");
             }
         }
 
 
         // Food eating is handled asynchronously.
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     private boolean areEnemiesNearby(AltoClef mod) {

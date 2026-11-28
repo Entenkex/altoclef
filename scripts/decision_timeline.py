@@ -27,10 +27,19 @@ def fmt_time(ms):
     return f"{s // 3600:2d}:{s // 60 % 60:02d}:{s % 60:02d}"
 
 
+def short_priority(value):
+    # Logs from before the scheduler have plain numbers.
+    if not isinstance(value, dict):
+        return f"{value:g}"
+    if value.get("released"):
+        return "released"
+    return f"{value.get('tier')} {value.get('score', 0):g} {value.get('reason', '')}".rstrip()
+
+
 def short_priorities(prios):
     if not prios:
         return ""
-    parts = [f"{name}={value:g}" for name, value in prios.items() if value is not None]
+    parts = [f"{name}={short_priority(value)}" for name, value in prios.items() if value is not None]
     return " [" + ", ".join(parts) + "]"
 
 

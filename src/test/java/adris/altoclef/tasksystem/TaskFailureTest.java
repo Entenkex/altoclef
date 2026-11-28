@@ -215,8 +215,8 @@ class TaskFailureTest {
         }
 
         @Override
-        public float getPriority() {
-            return 0;
+        public adris.altoclef.tasksystem.scheduler.Proposal propose() {
+            return adris.altoclef.tasksystem.scheduler.Proposal.NONE;
         }
 
         @Override

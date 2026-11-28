@@ -334,7 +334,7 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             if (!LookHelper.isLookingAt(mod, reach.get())) {
                 LookHelper.lookAt(reach.get());
             }
-            // Tool equip is handled in `PlayerInteractionFixChain`. Oof.
+            // Tool equip is handled in `PlayerInteractionFixService`. Oof.
             mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
         } else {
             setDebugState("Getting to block...");

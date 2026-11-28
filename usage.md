@@ -19,6 +19,7 @@ Commands are prefixed with `@`. Here's a list along with their functions:
 | `stop`                 | Forcefully stops the currently running command. The shortcut `CTRL+K` also achieves this.                              |               |
 | `test {testname}`      | Runs a "test" command. These vary, and will be described below.                                                        |               |
 | `summary`              | Short summary of the current run (time per task chain, switches, deaths); also written to the decision log.            |               |
+| `tasks`                | Shows what every task source (user task, mob defense, food, ...) wants right now and which one is in control.          |               |
 | `dump`                 | Writes the last seconds of bot decisions (flight recorder) to `altoclef/logs/`, for bug reports.                       |               |
 | `explore`              | Explores on its own (keeps a heading, avoids water/lava/cliffs and visited land); for testing. Stop with `@stop`.      | `@explore`    |
 | `moveaway {radius}`    | Walks to a dry land spot at least `radius` blocks away; for testing.                                                   | `@moveaway 20`|
@@ -26,7 +27,7 @@ Commands are prefixed with `@`. Here's a list along with their functions:
 ### Decision log (finding out why the bot did something)
 
 Every session (world join → leave) writes `altoclef/logs/<date_time>.jsonl`: one JSON line per decision —
-switches between task chains with the priorities of all chains, task start/stop, deaths, dimension changes,
+switches between task chains with what every chain wanted (tier, score, reason) and why it switched, `hold` when a switch was held back, task start/stop, deaths, dimension changes,
 commands. On death, when the bot keeps flipping between two chains, or when the task path repeats itself (planning
 loop), the last 30 seconds (one snapshot per tick)
 are written as `<session>-t<tick>-<trigger>.json`; `@dump` does the same by hand. The last 10 sessions are kept.

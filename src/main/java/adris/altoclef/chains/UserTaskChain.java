@@ -6,6 +6,9 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.TaskFinishedEvent;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Priority;
+import adris.altoclef.tasksystem.scheduler.Proposal;
+import adris.altoclef.tasksystem.scheduler.Tier;
 import adris.altoclef.util.time.Stopwatch;
 
 // A task chain that runs a user defined task at the same priority.
@@ -66,8 +69,8 @@ public class UserTaskChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
-        return 50;
+    public Proposal propose() {
+        return runningIdleTask ? Proposal.of(new Priority(Tier.IDLE, 1), "idle") : Proposal.of(new Priority(Tier.NORMAL, 1), "user");
     }
 
     @Override

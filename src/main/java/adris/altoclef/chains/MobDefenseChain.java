@@ -13,6 +13,9 @@ import adris.altoclef.tasks.movement.RunAwayFromCreepersTask;
 import adris.altoclef.tasks.movement.RunAwayFromHostilesTask;
 import adris.altoclef.tasks.speedrun.DragonBreathTracker;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.Proposal;
+import adris.altoclef.tasksystem.scheduler.Tier;
 import adris.altoclef.util.baritone.CachedProjectile;
 import adris.altoclef.util.helpers.*;
 import adris.altoclef.util.slots.PlayerSlot;
@@ -49,6 +52,8 @@ import java.util.*;
 public class MobDefenseChain extends SingleTaskChain {
     private static final double DANGER_KEEP_DISTANCE = 30;
     private static final double CREEPER_KEEP_DISTANCE = 10;
+    /** From this share of the fuse on, a creeper counts as "about to explode". */
+    private static final float CREEPER_EMERGENCY_FUSE = 0.5f;
     private static final double ARROW_KEEP_DISTANCE_HORIZONTAL = 2;
     private static final double ARROW_KEEP_DISTANCE_VERTICAL = 10;
     private static final double SAFE_KEEP_DISTANCE = 8;
@@ -66,7 +71,7 @@ public class MobDefenseChain extends SingleTaskChain {
     private boolean needsChangeOnAttack = false;
     private Entity lockedOnEntity = null;
 
-    private float cachedLastPriority;
+    private Proposal lastProposal = Proposal.NONE;
 
     public MobDefenseChain(TaskRunner runner) {
         super(runner);
@@ -118,10 +123,10 @@ public class MobDefenseChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
-        cachedLastPriority = getPriorityInner();
+    public Proposal propose() {
+        lastProposal = proposeInner();
         prevHealth = AltoClef.getInstance().getPlayer().getHealth();
-        return cachedLastPriority;
+        return lastProposal;
     }
 
     private void stopShielding(AltoClef mod) {
@@ -155,17 +160,17 @@ public class MobDefenseChain extends SingleTaskChain {
         return false;
     }
 
-    private float getPriorityInner() {
+    private Proposal proposeInner() {
         if (!AltoClef.inGame()) {
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
         AltoClef mod = AltoClef.getInstance();
 
         if (!mod.getModSettings().isMobDefense()) {
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
-        if (mod.getWorld().getDifficulty() == Difficulty.PEACEFUL) return Float.NEGATIVE_INFINITY;
+        if (mod.getWorld().getDifficulty() == Difficulty.PEACEFUL) return Proposal.NONE;
 
         if (needsChangeOnAttack && (mod.getPlayer().getHealth() < prevHealth || killAura.attackedLastTick)) {
             needsChangeOnAttack = false;
@@ -186,7 +191,7 @@ public class MobDefenseChain extends SingleTaskChain {
         Optional<Entity> universallyDangerous = getUniversallyDangerousMob(mod);
         if (universallyDangerous.isPresent() && mod.getPlayer().getHealth() <= 10) {
             runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
-            return 70;
+            return Proposal.survival(0.70, "dangerous_mob").lingering();
         }
 
         doingFunkyStuff = false;
@@ -211,7 +216,9 @@ public class MobDefenseChain extends SingleTaskChain {
             } else {
                 doingFunkyStuff = true;
                 runAway(new RunAwayFromCreepersTask(CREEPER_KEEP_DISTANCE));
-                return 50 + blowingUp.getClientFuseTime(1) * 50;
+                float fuse = blowingUp.getClientFuseTime(1);
+                if (fuse >= CREEPER_EMERGENCY_FUSE) return Proposal.emergency(Emergency.CREEPER);
+                return Proposal.survival(0.5 + fuse * 0.5, "creeper").lingering();
             }
         }
         synchronized (BaritoneHelper.MINECRAFT_LOCK) {
@@ -227,7 +234,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 } else {
                     startShielding(mod);
                 }
-                return 60;
+                return Proposal.survival(0.60, "shield");
             }
             if (blowingUp == null && !isProjectileClose(mod)) {
                 stopShielding(mod);
@@ -238,7 +245,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 || !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isChorusFruiting()) {
             killAura.stopShielding(mod);
             stopShielding(mod);
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
         // Force field
@@ -251,17 +258,17 @@ public class MobDefenseChain extends SingleTaskChain {
                     && mod.getModSettings().isDodgeProjectiles() && isProjectileClose(mod)) {
                 doingFunkyStuff = true;
                 setTask(new ProjectileProtectionWallTask(mod));
-                return 65;
+                return Proposal.survival(0.65, "projectile_wall").lingering();
             }
 
             runAway(new DodgeProjectilesTask(ARROW_KEEP_DISTANCE_HORIZONTAL, ARROW_KEEP_DISTANCE_VERTICAL));
-            return 65;
+            return Proposal.survival(0.65, "dodge_projectiles").lingering();
         }
         // Dodge all mobs cause we boutta die son
         if (isInDanger(mod) && !escapeDragonBreath(mod) && !mod.getFoodChain().isShouldStop()) {
             if (targetEntity == null || WorldHelper.isSurroundedByHostiles()) {
                 runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
-                return 70;
+                return Proposal.survival(0.70, "in_danger").lingering();
             }
         }
 
@@ -336,11 +343,11 @@ public class MobDefenseChain extends SingleTaskChain {
                     lockedOnEntity = toKill;
 
                     setTask(new KillEntitiesTask(toKill.getClass()));
-                    return 65;
+                    return Proposal.survival(0.65, "kill").lingering();
                 } else {
                     // We can't deal with it
                     runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
-                    return 80;
+                    return Proposal.survival(0.80, "overwhelmed").lingering();
                 }
             }
         }
@@ -348,20 +355,22 @@ public class MobDefenseChain extends SingleTaskChain {
         // running away until we're good.
         if (runAwayTask != null && !runAwayTask.isFinished()) {
             setTask(runAwayTask);
-            return cachedLastPriority;
+            // The creeper is no emergency any more once this point is reached.
+            return lastProposal.wants() && lastProposal.priority().tier() == Tier.EMERGENCY
+                    ? Proposal.survival(0.70, "keep_running").lingering() : lastProposal;
         } else {
             runAwayTask = null;
         }
 
         if (needsChangeOnAttack && lockedOnEntity != null && lockedOnEntity.isAlive()) {
             setTask(new KillEntitiesTask(lockedOnEntity.getClass()));
-            return 65;
+            return Proposal.survival(0.65, "kill_locked_on").lingering();
         } else {
             needsChangeOnAttack = false;
             lockedOnEntity = null;
         }
 
-        return 0;
+        return Proposal.RELEASED;
     }
 
     /**

@@ -1,6 +1,6 @@
 package adris.altoclef.tasksystem;
 
-import java.util.List;
+import adris.altoclef.tasksystem.scheduler.Scheduler;
 
 /**
  * Hook for observing the task system without coupling it to the observer (used by the decision log,
@@ -11,19 +11,13 @@ import java.util.List;
 public interface TaskSystemListener {
 
     /**
-     * Priority of one chain in this tick; {@code active == false} means the chain wasn't asked.
-     */
-    record ChainPriority(String chain, boolean active, float priority) {
-    }
-
-    /**
      * After the runner picked and ticked a chain.
      *
-     * @param chains   every registered chain in registration order
+     * @param decision all proposals in registration order, the choice and why
      * @param previous the chain that ran last tick (may be null)
      * @param chosen   the chain that ran this tick (may be null)
      */
-    default void runnerTicked(List<ChainPriority> chains, TaskChain previous, TaskChain chosen) {
+    default void runnerTicked(Scheduler.Decision<TaskChain> decision, TaskChain previous, TaskChain chosen) {
     }
 
     default void taskStarted(Task task, TaskChain chain) {

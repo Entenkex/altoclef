@@ -5,6 +5,8 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.movement.MLGBucketTask;
 import adris.altoclef.tasksystem.ITaskOverridesGrounded;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.time.TimerGame;
 import baritone.api.utils.Rotation;
@@ -37,8 +39,8 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     }
 
     @Override
-    public float getPriority() {
-        if (!AltoClef.inGame()) return Float.NEGATIVE_INFINITY;
+    public Proposal propose() {
+        if (!AltoClef.inGame()) return Proposal.NONE;
 
         AltoClef mod = AltoClef.getInstance();
 
@@ -46,7 +48,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             tryCollectWaterTimer.reset();
             setTask(new MLGBucketTask());
             lastMLG = (MLGBucketTask) mainTask;
-            return 100;
+            return Proposal.emergency(Emergency.FALL);
         } else if (!tryCollectWaterTimer.elapsed()) { // Why -0.5? Cause it's slower than -0.7.
             // We just placed water, try to collect it.
             if (mod.getItemStorage().hasItem(Items.BUCKET) && !mod.getItemStorage().hasItem(Items.WATER_BUCKET)) {
@@ -85,7 +87,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
                             setTask(TaskCatalogue.getItemTask(Items.WATER_BUCKET, 1));
                         }
                         mod.getBehaviour().pop();
-                        return 60;
+                        return Proposal.survival(0.58, "pick_up_water");
                     }
                 }
             }
@@ -109,7 +111,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             mod.getExtraBaritoneSettings().setInteractionPaused(false);
         }
         lastMLG = null;
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     @Override

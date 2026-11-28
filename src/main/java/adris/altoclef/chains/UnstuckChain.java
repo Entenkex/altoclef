@@ -8,6 +8,7 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.GetOutOfWaterTask;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
@@ -25,6 +26,9 @@ import java.util.LinkedList;
 import java.util.Optional;
 
 public class UnstuckChain extends SingleTaskChain {
+
+    // Just above collecting food (0.55): being stuck is dealt with first.
+    private static final Proposal UNSTUCK = Proposal.survival(0.56, "unstuck");
 
     private final LinkedList<Vec3d> posHistory = new LinkedList<>();
     private boolean isProbablyStuck = false;
@@ -139,9 +143,9 @@ public class UnstuckChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
+    public Proposal propose() {
         if (mainTask instanceof GetOutOfWaterTask && mainTask.isActive()) {
-            return 55;
+            return UNSTUCK;
         }
 
         isProbablyStuck = false;
@@ -149,10 +153,10 @@ public class UnstuckChain extends SingleTaskChain {
         AltoClef mod = AltoClef.getInstance();
 
         if (!AltoClef.inGame() || MinecraftClient.getInstance().isPaused() || !mod.getUserTaskChain().isActive())
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
 
         if (StorageHelper.isBlastFurnaceOpen() || StorageHelper.isSmokerOpen() || StorageHelper.isChestOpen() || StorageHelper.isBigCraftingOpen()) {
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
         PlayerEntity player = mod.getPlayer();
@@ -168,16 +172,16 @@ public class UnstuckChain extends SingleTaskChain {
 
 
         if (isProbablyStuck) {
-            return 55;
+            return UNSTUCK;
         }
 
         if (startedShimmying && !shimmyTaskTimer.elapsed()) {
             setTask(new SafeRandomShimmyTask());
-            return 55;
+            return UNSTUCK;
         }
         startedShimmying = false;
 
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     @Override

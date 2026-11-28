@@ -454,11 +454,28 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 0b ✓ | **Exploration** (2.7, implemented without `LoadChunksAroundTask`; speedrun comparison open): `MoveAwayTask`, `TravelExploreTask`, `LoadChunksAroundTask`, exploration memory; replace the 38 `TimeoutWanderTask` uses. Works on today's task tree; compared against the baseline (time in water, distance covered, unstuck count) | `feature/exploration` |
 | 1 ✓ | **Pure core** (done: `tasksystem.selection.Score` / `PenaltyBook` / `Selector` with `replay`; `Task.fail()` / `onChildFailed` / `Failure`; stop reason as `Task.stopReason()` read inside `onStop`, so the 179 `onStop(Task)` overrides stay as they are; exceptions in `onTick` → `fail(ERROR)`, rethrown with `debug.throwTaskExceptions`; failed user task → chat + dump): `Score`, selector (relative margin, `minDwell`, penalties), `fail()` / `onChildFailed` (2.4a), `onStop(reason)` replaces `onStop(null)`. Unit tests + replay helper for logged decisions | `feature/strategies` |
 | 2 ✓ (checked in game, kept) | **`StrategyTask` + pilot `CollectObsidianTask`** → speedruns → keep or revise (decision 4). Built: `tasksystem.strategy` (`Strategy`, `StrategyRunner` for composition, e.g. in a `ResourceTask`, `StrategyTask`); obsidian = mine (weight 1, proximity over 256 blocks) / trade (0.5, nether only) / cast (0.2, not in the nether); selections logged as `strategy` | ″ |
-| 3 | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies, `CraftWithMatching*` → one "choose a variant" task (2.4c) incl. the last-resort grids in `Collect*` variant tasks / `CollectBedTask`; `CollectFoodTask` | ″ or follow-up branch |
-| 4 | **Scheduler**: core with sources (tiers, emergency preemption, commitment), existing chains as adapters (float priorities mapped onto tiers, today's decisions kept 1:1), side effects out of `getPriority()` into services, `BotState` replaces chain-to-chain calls, hints (2.3a), `@tasks`. In-game test: falling, lava, creeper, food, user task | `feature/scheduler` |
+| 3 ✓ | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies; `CollectFoodTask`. The variant task (2.4c) moved behind the shopping list planner (decision 12) | `feature/strategies`, `feature/crafting-strategies` |
+| 4a (built, in-game check open) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
+| 4b | Remaining side effects out of `propose()` into services: eating, force field, shield, drowning, portal pause, chorus fruit | ″ |
+| 4c | `BotState` replaces chain-to-chain calls; hints (2.3a) | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |
+
+### 4a: what changed against the float priorities
+
+Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On purpose different:
+- EMERGENCY: fall > lava > fire > creeper. A creeper is one from fuse 0.5 on (before: 75); below that it stays in
+  SURVIVAL with its old value, so e.g. "extinguish" (0.90) now loses to a creeper at fuse 0.5–0.8. A full-fuse creeper
+  used to tie with falling / lava and win by registration order.
+- Ties made explicit: shield 0.60 > portal stuck 0.59 > pick water up 0.58; unstuck 0.56 > collect food 0.55
+  (the running source wins ties now, so unstuck at 0.55 could not have interrupted food).
+- Mob defense "nothing to do" (was priority 0) is `RELEASED`: fight / flee proposals linger for
+  `scheduler.lingerTicks` (40). Shielding itself does not linger (its shield is already down).
+- Commitment (`ITaskCanForce`) delays a switch between sources for at most `scheduler.maxCommitTicks` (20).
+- `scheduler.switchMargin` is 0 for now: with 20 % mob defense (0.65) could not interrupt collecting food (0.55).
+- Services run before the chains are asked (before: in between, by registration order).
+- With no user task mob defense no longer ticks its last task just because 0 was the highest number.
 
 ## 5. Risks
 
@@ -519,5 +536,9 @@ is merged to `main` after the review, and all step branches start from `main`.
 11. **Recipe adapters (Q7)**: 2.5b is split. The mechanical part (crafting tasks on `recipes.Recipe`, old types and
     adapters removed) is step R on `feature/recipe-cleanup`, after step 0 and before the baseline runs. Variant tasks
     (2.4c) and recipe book vs. manual go with the strategies in step 3.
+
+12. **Scheduler before the variant task** (2026-11-28, after step 3): the variant task (2.4c, 15 `CraftWithMatching*`
+    classes) comes after the shopping list planner (TODO step 4), which decides which variants are needed; the
+    scheduler (step 4 here) is done first because of the mob defense flip-flop.
 
 All open questions are settled; the draft is ready for implementation, starting with step 0.

@@ -103,7 +103,7 @@ Scope of this step: crafting + smelting (furnace, smoker, blast furnace, campfir
       the registry (`RegistryCrafting.matchingRecipe`, old grid only as last resort). `choose` ties are now
       alphabetical (game sends recipes in random order). Tested in-game 1.21.1: `@recipes check` 311/311,
       glass, charcoal, wooden stairs, birch door, bed (after the bed-mining fix below).
-- [ ] 2.4c Replace the `CraftWithMatching*` tasks with one "choose a variant" task (pick the variant output via
+- [ ] 2.4c (after the shopping list planner, step 4) Replace the `CraftWithMatching*` tasks with one "choose a variant" task (pick the variant output via
       `RecipeRegistry.choose` across all variants; collect-any-then-craft-majority strategy rebuilt on top);
       fits the shopping list planner (step 4).
 - [x] 2.5a Catalogue cleanup: all recipe entries are one line, `crafted(name, item)` / `smelted(name, item)`;
@@ -176,7 +176,7 @@ Switching only happens at fixed points in that cascade.
 - [x] Step 2 checked in game (2026-11-28): overworld cast ↔ mine, 10 obsidian in 5:17; nether trade → mine (ruined
       portal found), 10 in 5:54; no flipping, no endless retries → kept (decision 4). Penalty after a failure only
       covered by unit tests so far.
-- [ ] Step 3, more ports:
+- [x] Step 3, more ports:
   - [x] `CollectFoodTask` (checked in game: hay first in a village, then hunt ↔ pickup per kill, no stalls): pickup (1.0, half 16) / hay (0.9, 64) / hunt (0.6 × hunger/8,
         × 0.5 without sword/axe, 32) / crops (0.5, 32) / berries (0.08, 32; was 0.15: ran to bushes and left mutton lying) / explore (0.03); the hunted animal kind is sticky (+25 %).
         First test found a loop (hunt cow → fall → flee skeleton → same cow, 70 s, no food gained) →
@@ -193,7 +193,7 @@ Switching only happens at fixed points in that cascade.
         `CraftInInventoryTask` and `CraftInTableTask`; no new output for 300 ticks switches to the other way
         (checked in game: `@get [crafting_table, stick 8, wooden_pickaxe]` via recipe book, 1 grid clear).
         `CraftInInventoryTask` is marked `ITaskUsesCraftingGrid` (else a restarted instance cleared its own grid).
-  - [ ] `CraftWithMatching*` → one variant task (2.4c).
+  - Moved: `CraftWithMatching*` → one variant task (2.4c) comes after the shopping list planner (step 4).
 
 #### 3c. Priorities
 Today: `Task` has one `sub` and no priority. Priorities exist only on chains and
@@ -249,6 +249,10 @@ gathered in separate trips.
 ### 5. Task runner / scheduler (together with 3)
 Today: `TaskRunner` keeps a flat list of `TaskChain`s that register themselves
 in their constructor; each tick the highest `getPriority()` runs, the rest are interrupted.
+- Progress (branch `feature/scheduler`, steps 4a–4c in `docs/task-architecture.md`): 4a built (tiers, emergency rank,
+  commitment, linger, first services, `@tasks`, 20 tests), **in-game check open**; then 4b services, 4c `BotState` + hints.
+- `MobDefenseChain.getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
+- `TaskRunner.tick` returns early when not in game, so `autoReconnect` (`DeathMenuService`) never gets to run.
 - [ ] Turn the runner into a priority scheduler that accepts tasks from several sources.
 - [ ] Same priority model as 3, so chains and tasks are comparable.
 - [ ] Extension point for external task sources (swarm), no swarm logic yet.
