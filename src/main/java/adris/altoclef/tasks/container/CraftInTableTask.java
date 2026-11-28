@@ -186,6 +186,10 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
 
     private final CollectRecipeCataloguedResourcesTask _collectTask;
     private final TimerGame _craftResetTimer = new TimerGame(CRAFT_RESET_TIMER_BONUS_SECONDS);
+    /** Recipe book vs. manual per target (step 3); kept across restarts so penalties stick. */
+    private final Map<CraftTarget, adris.altoclef.tasksystem.strategy.StrategyRunner> craftWays = new IdentityHashMap<>();
+    private adris.altoclef.tasksystem.strategy.StrategyRunner activeCraftWay;
+    private Task lastCraftChild;
     private int _craftCount;
 
     public DoCraftInTableTask(CraftTarget[] targets, boolean collect, boolean ignoreUncataloguedSlots) {
@@ -368,6 +372,15 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
         return mod.getPlayer().currentScreenHandler instanceof CraftingScreenHandler;
     }
 
+    @Override
+    protected void onChildFailed(Task child, adris.altoclef.tasksystem.Failure failure) {
+        if (activeCraftWay != null && (child instanceof CraftGenericWithRecipeBooksTask || child instanceof CraftGenericManuallyTask)) {
+            activeCraftWay.onChildFailed(failure);
+            return;
+        }
+        super.onChildFailed(child, failure);
+    }
+
     /**
      * Executes the container subtask.
      *
@@ -392,22 +405,10 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
                 continue;
             }
 
-            // Get the recipe to send based on the target recipe and output item
-            Optional<WrappedRecipeEntry> recipeToSend = target.gameRecipe();
-
-            // Get the client player entity
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
-
-            // If crafting book is enabled, the recipe to send exists, and the player has the recipe in their recipe book, return a CraftGenericWithRecipeBooksTask
-            if (mod.getModSettings().shouldUseCraftingBookToCraft() && recipeToSend.isPresent()) {
-                assert player != null;
-                if (player.getRecipeBook().contains(recipeToSend.get().id())) {
-                    return new CraftGenericWithRecipeBooksTask(target);
-                }
-            }
-
-            // Return a CraftGenericManuallyTask by default
-            return new CraftGenericManuallyTask(target);
+            // Recipe book (if unlocked) vs. by hand as strategies; no output for 15 s switches to the other way.
+            activeCraftWay = craftWays.computeIfAbsent(target, t -> adris.altoclef.tasks.CraftStrategies.create(this, t));
+            lastCraftChild = activeCraftWay.tick(mod, lastCraftChild);
+            return lastCraftChild;
         }
 
         return null;

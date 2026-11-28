@@ -189,7 +189,11 @@ Switching only happens at fixed points in that cascade.
         within `resourcePickupRange`), container (0.8, 32), mine-if-present (0.6, 32) against the subclass's own
         way "own" (0.35, = `onResourceTick`); housekeeping (inaccessible slot, cursor, pickaxe-first pickup) stays in
         front. Trivial first choices (only "own" applicable) are not logged.
-  - [ ] Crafting: recipe book vs. manual as strategies; `CraftWithMatching*` → one variant task (2.4c).
+  - [x] Crafting: recipe book (1.0, only if unlocked) vs. manual (0.5) as strategies (`tasks/CraftStrategies`) in
+        `CraftInInventoryTask` and `CraftInTableTask`; no new output for 300 ticks switches to the other way
+        (checked in game: `@get [crafting_table, stick 8, wooden_pickaxe]` via recipe book, 1 grid clear).
+        `CraftInInventoryTask` is marked `ITaskUsesCraftingGrid` (else a restarted instance cleared its own grid).
+  - [ ] `CraftWithMatching*` → one variant task (2.4c).
 
 #### 3c. Priorities
 Today: `Task` has one `sub` and no priority. Priorities exist only on chains and
