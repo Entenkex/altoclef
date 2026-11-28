@@ -20,6 +20,8 @@ Commands are prefixed with `@`. Here's a list along with their functions:
 | `test {testname}`      | Runs a "test" command. These vary, and will be described below.                                                        |               |
 | `summary`              | Short summary of the current run (time per task chain, switches, deaths); also written to the decision log.            |               |
 | `dump`                 | Writes the last seconds of bot decisions (flight recorder) to `altoclef/logs/`, for bug reports.                       |               |
+| `explore`              | Explores on its own (keeps a heading, avoids water/lava/cliffs and visited land); for testing. Stop with `@stop`.      | `@explore`    |
+| `moveaway {radius}`    | Walks to a dry land spot at least `radius` blocks away; for testing.                                                   | `@moveaway 20`|
 
 ### Decision log (finding out why the bot did something)
 
@@ -31,7 +33,9 @@ are written as `<session>-t<tick>-<trigger>.json`; `@dump` does the same by hand
 Every minute the log gets an inventory snapshot (items, durability, what was thrown away); a tool, weapon or
 armor piece that disappears is logged at once as `item_lost` (broke / dropped by the bot / unknown).
 The run summary also shows the distance walked (and net / max distance from the start), time in water and how
-often the unstuck chain took over. Settings: `debug.*` (e.g. `@set debug.flightRecorderSeconds 60`). Readable timeline:
+often the unstuck chain took over. When the bot explores, each heading choice is logged as `explore` (direction,
+reason, scores of all 16 directions); refused throws of tools/weapons/armor as `item_drop_blocked`; strategy choices (e.g. obsidian: mine / trade / cast)
+as `strategy` with the score factors of every candidate; failed tasks as `task_failed`. Settings: `debug.*` (e.g. `@set debug.flightRecorderSeconds 60`). Readable timeline:
 `scripts/decision_timeline.py <file>` (see `--help`). Design: [docs/task-architecture.md](docs/task-architecture.md) 2.6.
 
 

@@ -267,10 +267,33 @@ public class MineAndCollectTask extends ResourceTask {
                 Debug.logMessage("Failed to mine block. Suggesting it may be unreachable.");
                 mod.getBlockScanner().requestBlockUnreachable(miningPos, 2);
                 blacklist.add(miningPos);
+                blacklistSameStructure(mod, miningPos);
                 miningPos = null;
                 progressChecker.reset();
             }
             return super.onTick();
+        }
+
+        /**
+         * The bot could not reach {@code failed}: the same kind of block right above and beside it (the rest of a tree
+         * trunk, a pillar) is just as unreachable from here. Before, only the one block was blacklisted and the next
+         * one up the same trunk was tried, 12 s each (2026-11-28: 2 minutes standing under one tree, y 72 → 77).
+         * These count as unreachable at once; the blacklist resets an entry when the bot later gets closer to it.
+         */
+        private void blacklistSameStructure(AltoClef mod, BlockPos failed) {
+            Block failedBlock = mod.getWorld().getBlockState(failed).getBlock();
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dy = -2; dy <= 12; dy++) {
+                        BlockPos p = failed.add(dx, dy, dz);
+                        if (p.equals(failed)) continue;
+                        Block b = mod.getWorld().getBlockState(p).getBlock();
+                        if (b == failedBlock || java.util.Arrays.asList(_blocks).contains(b)) {
+                            mod.getBlockScanner().requestBlockUnreachable(p, 0);
+                        }
+                    }
+                }
+            }
         }
 
         @Override

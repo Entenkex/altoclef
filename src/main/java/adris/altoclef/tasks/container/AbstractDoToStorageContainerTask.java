@@ -3,7 +3,7 @@ package adris.altoclef.tasks.container;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.trackers.storage.ContainerType;
@@ -73,6 +73,6 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
     // Virtual
     // TODO: Interface this
     protected Task onSearchWander() {
-        return new TimeoutWanderTask();
+        return new TravelExploreTask();
     }
 }

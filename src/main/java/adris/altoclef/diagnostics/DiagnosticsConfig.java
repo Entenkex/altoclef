@@ -22,6 +22,8 @@ public final class DiagnosticsConfig {
     public final Setting<Boolean> dumpOnDeath;
     public final Setting<Boolean> dumpOnThrashing;
     public final Setting<Boolean> dumpOnTaskLoop;
+    public final Setting<Boolean> dumpOnTaskFailed;
+    public final Setting<Boolean> throwTaskExceptions;
     public final Setting<Integer> maxDumpsPerSession;
     public final Setting<Integer> thrashSwitches;
     public final Setting<Integer> thrashWindowSeconds;
@@ -52,6 +54,10 @@ public final class DiagnosticsConfig {
                 .description("Write a flight recorder dump when the bot keeps switching between the same two chains.").register(m);
         dumpOnTaskLoop = Setting.bool(P + "dumpOnTaskLoop", true)
                 .description("Write a flight recorder dump when the task path repeats itself (planning loop, e.g. tool → nether → tool).").register(m);
+        dumpOnTaskFailed = Setting.bool(P + "dumpOnTaskFailed", true)
+                .description("Write a flight recorder dump when the user task fails (a task reported fail() and nobody handled it).").register(m);
+        throwTaskExceptions = Setting.bool(P + "throwTaskExceptions", false)
+                .description("Developer mode: exceptions in a task are thrown instead of failing the task with reason ERROR.").register(m);
         maxDumpsPerSession = Setting.integer(P + "maxDumpsPerSession", 20).range(0, 1000)
                 .description("At most this many dumps per session (automatic dumps also at most one per trigger and minute).").register(m);
         thrashSwitches = Setting.integer(P + "thrashSwitches", 6).range(2, 1000)

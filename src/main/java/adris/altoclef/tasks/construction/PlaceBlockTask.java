@@ -5,7 +5,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.multiversion.versionedfields.Items;
 import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasksystem.ITaskRequiresGrounded;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
@@ -39,7 +39,7 @@ public class PlaceBlockTask extends Task implements ITaskRequiresGrounded {
     private final boolean useThrowaways;
     private final boolean autoCollectStructureBlocks;
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5); // This can get stuck forever, so we increase the range.
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5); // This can get stuck forever, so we increase the range.
     private Task materialTask;
     private int failCount = 0;
 

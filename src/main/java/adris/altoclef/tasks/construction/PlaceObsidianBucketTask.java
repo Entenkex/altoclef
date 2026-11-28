@@ -7,7 +7,7 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.trackers.BlockScanner;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
@@ -137,7 +137,7 @@ public class PlaceObsidianBucketTask extends Task {
             mod.getClientBaritone().getPathingBehavior().forceCancel();
             mod.getBlockScanner().requestBlockUnreachable(_pos);
             _progressChecker.reset();
-            return new TimeoutWanderTask(5);
+            return new MoveAwayTask(5);
         }
 
         // Build cast frame if not already built

@@ -5,7 +5,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.entity.AbstractDoToEntityTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.EntityHelper;
@@ -72,7 +72,7 @@ public class TradeWithPiglinsTask extends ResourceTask {
         // If we have no piglin nearby, explore until we find piglin.
         if (!mod.getEntityTracker().entityFound(PiglinEntity.class)) {
             setDebugState("Wandering");
-            return new TimeoutWanderTask(false);
+            return new TravelExploreTask("piglins");
         }
 
         // If we have a trading piglin that's too far away, get closer to it.

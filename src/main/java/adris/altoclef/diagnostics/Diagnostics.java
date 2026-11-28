@@ -159,6 +159,14 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     /**
+     * Exploration decisions (heading chosen / changed with the scores, budget used up), see docs/task-architecture.md 2.7.
+     */
+    public static void exploration(String msg, Map<String, Object> fields) {
+        if (instance == null || instance.log == null || !instance.config.logEvents.get()) return;
+        instance.event("explore", msg, fields);
+    }
+
+    /**
      * A user task was set ({@code idle} = the idle command's task).
      */
     public static void userTaskStarted(Task task, boolean idle) {
@@ -369,8 +377,58 @@ public final class Diagnostics implements TaskSystemListener {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("task", String.valueOf(task));
             fields.put("by", interruptedBy == null ? null : String.valueOf(interruptedBy));
+            fields.put("reason", task.stopReason() == null ? null : task.stopReason().name());
             event("task_stop", task + (interruptedBy == null ? "" : " (replaced by " + interruptedBy + ")"), fields);
         }
+    }
+
+    @Override
+    public void taskFailed(Task task, adris.altoclef.tasksystem.Failure failure) {
+        if (log != null && config.logTasks.get()) {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("task", String.valueOf(task));
+            fields.put("reason", failure.reason().name());
+            fields.put("detail", failure.detail());
+            fields.put("origin", failure.origin());
+            event("task_failed", task + " failed: " + failure.reason(), fields);
+        }
+    }
+
+    @Override
+    public void strategySelected(Task owner, adris.altoclef.tasksystem.selection.Selector.Selection<String> selection) {
+        if (log == null || !config.logTasks.get()) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("owner", String.valueOf(owner));
+        fields.put("chosen", selection.chosen());
+        fields.put("reason", selection.reason().name());
+        fields.put("best", selection.best());
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        for (var c : selection.candidates()) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", c.key());
+            entry.put("score", c.score().map(adris.altoclef.tasksystem.selection.Score::toLog).orElse(null));
+            candidates.add(entry);
+        }
+        fields.put("candidates", candidates);
+        event("strategy", "Strategy " + selection.chosen() + " (" + selection.reason() + ")", fields);
+    }
+
+    @Override
+    public void strategyStalled(Task owner, String strategy, long ticks) {
+        if (log == null || !config.logTasks.get()) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("owner", String.valueOf(owner));
+        fields.put("strategy", strategy);
+        fields.put("ticks", ticks);
+        event("strategy_stalled", "Strategy " + strategy + " made no progress for " + ticks + " ticks", fields);
+    }
+
+    /**
+     * The user task ended because of an unhandled failure.
+     */
+    public static void userTaskFailed(Task task) {
+        if (instance == null || task.failure() == null) return;
+        if (instance.config.dumpOnTaskFailed.get()) instance.dump("task_failed", "User task failed: " + task.failure());
     }
 
     @Override
@@ -539,6 +597,7 @@ public final class Diagnostics implements TaskSystemListener {
         dumpLimiter.configure(DUMP_COOLDOWN_MS, config.maxDumpsPerSession.get());
         thrashDetector.configure(config.thrashSwitches.get(), config.thrashWindowSeconds.get() * 1000L);
         if (log != null) log.setMaxLinesPerSecond(config.maxLogLinesPerSecond.get());
+        adris.altoclef.tasksystem.Task.setRethrowExceptions(config.throwTaskExceptions.get());
     }
 
     // ------------------------------------------------------------------ helpers

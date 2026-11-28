@@ -71,6 +71,8 @@ public class AltoClef implements ModInitializer {
     private SimpleChunkTracker chunkTracker;
     private MiscBlockTracker miscBlockTracker;
     private adris.altoclef.trackers.RecipeRegistryTracker recipeRegistryTracker;
+    // Exploration memory (visited regions, heading); moves into the bot state with the scheduler
+    private final adris.altoclef.exploration.ExplorationMemory explorationMemory = new adris.altoclef.exploration.ExplorationMemory();
     // Renderers
     private CommandStatusOverlay commandStatusOverlay;
     private AltoClefTickChart altoClefTickChart;
@@ -238,6 +240,7 @@ public class AltoClef implements ModInitializer {
         storageTracker.setDirty();
         containerSubTracker.onServerTick();
         miscBlockTracker.tick();
+        explorationMemory.tick(this);
         trackerManager.tick();
         blockScanner.tick();
         taskRunner.tick();
@@ -426,6 +429,10 @@ public class AltoClef implements ModInitializer {
      */
     public MiscBlockTracker getMiscBlockTracker() {
         return miscBlockTracker;
+    }
+
+    public adris.altoclef.exploration.ExplorationMemory getExplorationMemory() {
+        return explorationMemory;
     }
 
     /**

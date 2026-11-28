@@ -30,7 +30,7 @@ public abstract class SingleTaskChain extends TaskChain {
         }
 
         if (mainTask != null) {
-            if ((mainTask.isFinished()) || mainTask.stopped()) {
+            if (mainTask.isFinished() || mainTask.stopped() || mainTask.isFailed()) {
                 onTaskFinish(mod);
             } else {
                 mainTask.tick(this);

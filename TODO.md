@@ -167,6 +167,29 @@ Switching only happens at fixed points in that cascade.
 - [ ] Failure / no progress (`progresscheck/`) penalises a strategy for a while
       instead of retrying it forever.
 - [ ] Hysteresis so strategies don't flip every tick (same mechanism as 3c).
+- [x] Step 1, pure core (branch `feature/strategies`): `Score` (weight × need × proximity × penalty), `PenaltyBook`
+      (decaying penalties), `Selector` (relative margin, minDwell, pending on commitment, stable ties, `replay`);
+      `Task.fail()` / `onChildFailed` / `isFailed()`, `Task.stopReason()` (FINISHED / FAILED / REPLACED / CANCELLED /
+      INTERRUPTED); exceptions in a task → `fail(ERROR)`; failed user task ends with a chat message + dump.
+- [x] Step 2 built: `Strategy` / `StrategyRunner` / `StrategyTask`, pilot `CollectObsidianTask` (mine / trade / cast),
+      selections logged as `strategy`, 5 tests.
+- [x] Step 2 checked in game (2026-11-28): overworld cast ↔ mine, 10 obsidian in 5:17; nether trade → mine (ruined
+      portal found), 10 in 5:54; no flipping, no endless retries → kept (decision 4). Penalty after a failure only
+      covered by unit tests so far.
+- [ ] Step 3, more ports:
+  - [x] `CollectFoodTask` (checked in game: hay first in a village, then hunt ↔ pickup per kill, no stalls): pickup (1.0, half 16) / hay (0.9, 64) / hunt (0.6 × hunger/8,
+        × 0.5 without sword/axe, 32) / crops (0.5, 32) / berries (0.08, 32; was 0.15: ran to bushes and left mutton lying) / explore (0.03); the hunted animal kind is sticky (+25 %).
+        First test found a loop (hunt cow → fall → flee skeleton → same cow, 70 s, no food gained) →
+        `StrategyRunner.watchProgress`: no rise of the progress measure for N own ticks = failure penalty, kept across
+        interruptions (food 600 ticks, obsidian 1800), logged as `strategy_stalled`.
+        Explore is exempt (it only prepares the others; the stall clock waits while it runs).
+        Raw/cooked meat pickup range 20/40 → 48/64. `AbstractDoToEntityTask` now also interacts while touching water
+        (before: floated next to a pig without ever hitting it).
+  - [x] `ResourceTask` cascade as default strategies (built, in-game check open): pickup (1.0, half 48 blocks,
+        within `resourcePickupRange`), container (0.8, 32), mine-if-present (0.6, 32) against the subclass's own
+        way "own" (0.35, = `onResourceTick`); housekeeping (inaccessible slot, cursor, pickaxe-first pickup) stays in
+        front. Trivial first choices (only "own" applicable) are not logged.
+  - [ ] Crafting: recipe book vs. manual as strategies; `CraftWithMatching*` → one variant task (2.4c).
 
 #### 3c. Priorities
 Today: `Task` has one `sub` and no priority. Priorities exist only on chains and
@@ -187,15 +210,21 @@ hard-coded numbers 100–25000). Thrashing is patched with `changedTaskTimer`,
       run summary (`@summary`, chat on task finish / death), thrash detector, task loop detector, `debug.*` settings,
       `scripts/decision_timeline.py`.
 - [x] Baseline metrics in the run summary: distance walked / net / max, time in water, chain entries (unstuck count).
-- [ ] Baseline speedruns on the old runner (after the recipe cleanup, step R).
-- [ ] Exception in a task as dump trigger (comes with the failure signal, step 1).
+- [x] Baseline speedruns on the old runner (runs 1–7, `docs/baseline-runs.md`).
+- [x] Exception in a task as dump trigger: exception → `fail(ERROR)` → failed user task → dump (`debug.dumpOnTaskFailed`).
 
 #### 3d. Exploration (own branch, right after the logging step)
 Today `TimeoutWanderTask` (38 uses) runs Baritone explore around a fixed origin: swims across oceans, runs back and
 forth, never covers distance, the infinite variant never ends.
-- [ ] `MoveAwayTask` (get away from a bad spot, land only), `TravelExploreTask` (keep a heading, avoid water,
-      purpose/biome bias, budget → failure), `LoadChunksAroundTask` (tactical chunk loading only).
-- [ ] Exploration memory (visited regions, current heading) in shared bot state; later persisted with the world file.
+- [x] `MoveAwayTask` (get away from a bad spot, land only), `TravelExploreTask` (keep a heading, avoid water / lava /
+      cliffs / visited land, 16 headings scored from loaded chunks, hysteresis); all 38 `TimeoutWanderTask` uses
+      replaced, class deleted. Decisions logged as `explore`. Not yet checked in a speedrun.
+- [ ] `TravelExploreTask`: purpose/biome bias (wood → forest, …); budget → failure once `fail()` exists (step 1),
+      today the heading is penalised and another one chosen.
+- [ ] `LoadChunksAroundTask` (tactical chunk loading) — left out, no caller needs it yet.
+- [x] Exploration memory (visited 64-block cells, heading, decaying penalty for failed headings) on `AltoClef`
+      → moves into the shared bot state with the scheduler (step 4); later persisted with the world file.
+- [ ] Compare against the baseline: time in water, distance covered, unstuck count, fortress search time.
 - Design: `docs/task-architecture.md` 2.7.
 
 ### 4. Resource shopping list
@@ -320,5 +349,9 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 ## Common death causes
 - Improve escaping from lava.
 - Prevent from looking endermen in the eyes.
+- Enderman hunt (`KillEndermanTask`): don't chase and attack directly. Look for a safe spot first (flat, no cliff /
+  lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the
+  enderman by looking at it and let it come. Today the bot sometimes does risky moves at cliff edges to reach one;
+  baseline run 6 died to an enderman (HP 18.8 → 0 while Mob Defense stayed at 0).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

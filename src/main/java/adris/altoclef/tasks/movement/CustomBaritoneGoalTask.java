@@ -17,7 +17,7 @@ import net.minecraft.util.math.BlockPos;
  * Turns a baritone goal into a task.
  */
 public abstract class CustomBaritoneGoalTask extends Task implements ITaskRequiresGrounded {
-    private final Task wanderTask = new TimeoutWanderTask(5, true);
+    private final Task wanderTask = new MoveAwayTask(5, true);
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();
     private final boolean wander;
     protected MovementProgressChecker checker = new MovementProgressChecker();

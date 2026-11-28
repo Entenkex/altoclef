@@ -29,7 +29,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
     private static final Task getPickaxeFirstTask = new SatisfyMiningRequirementTask(MiningRequirement.STONE);
     // Not clean practice, but it helps keep things self contained I think.
     private static boolean isGettingPickaxeFirstFlag = false;
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5, true);
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5, true);
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
     private final ItemTarget[] itemTargets;
@@ -53,6 +53,9 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
             Blocks.SHORT_GRASS
     };
     private Task unstuckTask = null;
+    /** Shimmies since the last start; after {@link #MAX_SHIMMIES} the current drop counts as unreachable. */
+    private int shimmies = 0;
+    private static final int MAX_SHIMMIES = 3;
     // Am starting to regret not making this a singleton
     private AltoClef _mod;
     private boolean _collectingPickaxeForThisResource = false;
@@ -134,6 +137,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
 
     @Override
     protected void onStart() {
+        shimmies = 0;
         wanderTask.reset();
         progressChecker.reset();
         stuckCheck.reset();
@@ -166,6 +170,15 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
         if (!progressChecker.check(mod) || !stuckCheck.check(mod)) {
             BlockPos blockStuck = stuckInBlock(mod);
             if (blockStuck != null) {
+                if (shimmies >= MAX_SHIMMIES && _currentDrop != null) {
+                    // Shimmying does not get us there (drop between fences / on a roof): give the drop up.
+                    Debug.logMessage("Stuck while picking up, suggesting the drop is unreachable.");
+                    _blacklist.add(_currentDrop);
+                    mod.getEntityTracker().requestEntityUnreachable(_currentDrop);
+                    shimmies = 0;
+                    return wanderTask;
+                }
+                shimmies++;
                 unstuckTask = getFenceUnstuckTask();
                 return unstuckTask;
             }

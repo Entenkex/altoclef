@@ -87,6 +87,8 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         //removeThrowawayItems(_itemTargets);
         botBehaviour.addProtectedItems(ItemTarget.getMatches(itemTargets));
 
+        strategies().start();
+        lastStrategyTask = null;
         onResourceStart(AltoClef.getInstance());
     }
 
@@ -126,76 +128,120 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
             return null;
         }
 
-        if (!shouldAvoidPickingUp(mod)) {
-            // Check if items are on the floor. If so, pick em up.
-            if (mod.getEntityTracker().itemDropped(itemTargets)) {
-
-                // If we're picking up a pickaxe (we can't go far underground or mine much)
-                if (PickupDroppedItemTask.isIsGettingPickaxeFirst(mod)) {
-                    if (pickupTask.isCollectingPickaxeForThis()) {
-                        setDebugState("Picking up (pickaxe first!)");
-                        // Our pickup task is the one collecting the pickaxe, keep it going.
-                        return pickupTask;
-                    }
-                    // Only get items that are CLOSE to us.
-                    Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemTargets);
-                    if (closest.isPresent() && !closest.get().isInRange(mod.getPlayer(), 10)) {
-                        return onResourceTick(mod);
-                    }
-                }
-
-                double range = getPickupRange(mod);
-                Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemTargets);
-                if (range < 0 || (closest.isPresent() && closest.get().isInRange(mod.getPlayer(), range)) || (pickupTask.isActive() && !pickupTask.isFinished())) {
-                    setDebugState("Picking up");
-                    return pickupTask;
-                }
-            }
+        // Picking up the pickaxe we need first: keep that pickup running (housekeeping, not a strategy choice).
+        if (!shouldAvoidPickingUp(mod) && mod.getEntityTracker().itemDropped(itemTargets)
+                && PickupDroppedItemTask.isIsGettingPickaxeFirst(mod) && pickupTask.isCollectingPickaxeForThis()) {
+            setDebugState("Picking up (pickaxe first!)");
+            return pickupTask;
         }
 
-        // Check for chests and grab resources from them.
-        if (currentContainer == null && allowContainers) {
+        Task child = strategies().tick(mod, lastStrategyTask);
+        lastStrategyTask = child;
+        return child;
+    }
+
+    // ------------------------------------------------------------------ default strategies (docs/task-architecture.md 2.4)
+    //
+    // Before: a fixed cascade "pick up (in range) → container (in range) → mine if present → onResourceTick". Now the
+    // first three are scored by distance against the subclass's own way ("own" = onResourceTick), with the runner's
+    // hysteresis instead of "keep the pickup task while it runs".
+
+    private static final double PICKUP_WEIGHT = 1.0, PICKUP_HALF = 48;
+    private static final double CONTAINER_WEIGHT = 0.8, CONTAINER_HALF = 32;
+    private static final double MINE_WEIGHT = 0.6, MINE_HALF = 32;
+    private static final double OWN_WEIGHT = 0.35;
+
+    private adris.altoclef.tasksystem.strategy.StrategyRunner strategyRunner;
+    private Task lastStrategyTask;
+
+    private adris.altoclef.tasksystem.strategy.StrategyRunner strategies() {
+        if (strategyRunner == null) {
+            strategyRunner = new adris.altoclef.tasksystem.strategy.StrategyRunner(this, List.of(
+                    new ResourceStrategy("pickup", this::evaluatePickup, m -> {
+                        setDebugState("Picking up");
+                        return pickupTask;
+                    }),
+                    new ResourceStrategy("container", this::evaluateContainer, m -> {
+                        setDebugState("Picking up from container");
+                        return new PickupFromContainerTask(currentContainer.getBlockPos(), itemTargets);
+                    }),
+                    new ResourceStrategy("mine", this::evaluateMine,
+                            m -> new MineAndCollectTask(itemTargets, mineIfPresent, MiningRequirement.HAND)),
+                    new ResourceStrategy("own", m -> Optional.of(adris.altoclef.tasksystem.selection.Score.of(OWN_WEIGHT, 1, 1)),
+                            this::ownTask)));
+        }
+        return strategyRunner;
+    }
+
+    private record ResourceStrategy(String id,
+                                    java.util.function.Function<AltoClef, Optional<adris.altoclef.tasksystem.selection.Score>> eval,
+                                    java.util.function.Function<AltoClef, Task> make)
+            implements adris.altoclef.tasksystem.strategy.Strategy {
+        @Override
+        public Optional<adris.altoclef.tasksystem.selection.Score> evaluate(AltoClef mod) {
+            return eval.apply(mod);
+        }
+
+        @Override
+        public Task task(AltoClef mod) {
+            return make.apply(mod);
+        }
+    }
+
+    private Optional<adris.altoclef.tasksystem.selection.Score> evaluatePickup(AltoClef mod) {
+        if (shouldAvoidPickingUp(mod) || !mod.getEntityTracker().itemDropped(itemTargets)) return Optional.empty();
+        Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemTargets);
+        if (closest.isEmpty()) return Optional.empty();
+        double distance = closest.get().distanceTo(mod.getPlayer());
+        // Getting a pickaxe first (can't go far underground): only items close by.
+        if (PickupDroppedItemTask.isIsGettingPickaxeFirst(mod) && distance > 10) return Optional.empty();
+        double range = getPickupRange(mod);
+        boolean running = pickupTask.isActive() && !pickupTask.isFinished();
+        if (range >= 0 && distance > range && !running) return Optional.empty();
+        return Optional.of(adris.altoclef.tasksystem.selection.Score.of(PICKUP_WEIGHT, 1,
+                adris.altoclef.tasksystem.selection.Score.proximity(distance, PICKUP_HALF)));
+    }
+
+    private Optional<adris.altoclef.tasksystem.selection.Score> evaluateContainer(AltoClef mod) {
+        if (!allowContainers) return Optional.empty();
+        if (currentContainer == null) {
             List<ContainerCache> containersWithItem = mod.getItemStorage().getContainersWithItem(Arrays.stream(itemTargets).reduce(new Item[0], (items, target) -> ArrayUtils.addAll(items, target.getMatches()), ArrayUtils::addAll));
             if (!containersWithItem.isEmpty()) {
-                ContainerCache closest = containersWithItem.stream().min(StlHelper.compareValues(container -> BlockPosVer.getSquaredDistance(container.getBlockPos(),mod.getPlayer().getPos()))).get();
+                ContainerCache closest = containersWithItem.stream().min(StlHelper.compareValues(container -> BlockPosVer.getSquaredDistance(container.getBlockPos(), mod.getPlayer().getPos()))).get();
                 if (closest.getBlockPos().isWithinDistance(mod.getPlayer().getPos(), mod.getModSettings().getResourceChestLocateRange())) {
                     currentContainer = closest;
                 }
             }
         }
-        if (currentContainer != null) {
-            Optional<ContainerCache> container = mod.getItemStorage().getContainerAtPosition(currentContainer.getBlockPos());
-            if (container.isPresent()) {
-                if (Arrays.stream(itemTargets).noneMatch(target -> container.get().hasItem(target.getMatches()))) {
-                    currentContainer = null;
-                } else {
-                    // We have a current chest, grab from it.
-                    setDebugState("Picking up from container");
-                    return new PickupFromContainerTask(currentContainer.getBlockPos(), itemTargets);
-                }
-            } else {
-                currentContainer = null;
-            }
+        if (currentContainer == null) return Optional.empty();
+        Optional<ContainerCache> container = mod.getItemStorage().getContainerAtPosition(currentContainer.getBlockPos());
+        if (container.isEmpty() || Arrays.stream(itemTargets).noneMatch(target -> container.get().hasItem(target.getMatches()))) {
+            currentContainer = null;
+            return Optional.empty();
         }
+        double distance = Math.sqrt(BlockPosVer.getSquaredDistance(currentContainer.getBlockPos(), mod.getPlayer().getPos()));
+        return Optional.of(adris.altoclef.tasksystem.selection.Score.of(CONTAINER_WEIGHT, 1,
+                adris.altoclef.tasksystem.selection.Score.proximity(distance, CONTAINER_HALF)));
+    }
 
-        // We may just mine if a block is found.
-        if (mineIfPresent != null) {
-            ArrayList<Block> satisfiedReqs = new ArrayList<>(Arrays.asList(mineIfPresent));
-            satisfiedReqs.removeIf(block -> !StorageHelper.miningRequirementMet(MiningRequirement.getMinimumRequirementForBlock(block)));
-            if (!satisfiedReqs.isEmpty()) {
-                if (mod.getBlockScanner().anyFound(satisfiedReqs.toArray(Block[]::new))) {
-                    Optional<BlockPos> closest = mod.getBlockScanner().getNearestBlock(mineIfPresent);
-                    if (closest.isPresent() && closest.get().isWithinDistance(mod.getPlayer().getPos(), mod.getModSettings().getResourceMineRange())) {
-                        mineLastClosest = closest.get();
-                    }
-                    if (mineLastClosest != null) {
-                        if (mineLastClosest.isWithinDistance(mod.getPlayer().getPos(), mod.getModSettings().getResourceMineRange() * 1.5 + 20)) {
-                            return new MineAndCollectTask(itemTargets, mineIfPresent, MiningRequirement.HAND);
-                        }
-                    }
-                }
-            }
+    private Optional<adris.altoclef.tasksystem.selection.Score> evaluateMine(AltoClef mod) {
+        if (mineIfPresent == null) return Optional.empty();
+        ArrayList<Block> satisfiedReqs = new ArrayList<>(Arrays.asList(mineIfPresent));
+        satisfiedReqs.removeIf(block -> !StorageHelper.miningRequirementMet(MiningRequirement.getMinimumRequirementForBlock(block)));
+        if (satisfiedReqs.isEmpty() || !mod.getBlockScanner().anyFound(satisfiedReqs.toArray(Block[]::new))) return Optional.empty();
+        Optional<BlockPos> closest = mod.getBlockScanner().getNearestBlock(mineIfPresent);
+        if (closest.isPresent() && closest.get().isWithinDistance(mod.getPlayer().getPos(), mod.getModSettings().getResourceMineRange())) {
+            mineLastClosest = closest.get();
         }
+        if (mineLastClosest == null || !mineLastClosest.isWithinDistance(mod.getPlayer().getPos(), mod.getModSettings().getResourceMineRange() * 1.5 + 20)) {
+            return Optional.empty();
+        }
+        double distance = Math.sqrt(BlockPosVer.getSquaredDistance(mineLastClosest, mod.getPlayer().getPos()));
+        return Optional.of(adris.altoclef.tasksystem.selection.Score.of(MINE_WEIGHT, 1,
+                adris.altoclef.tasksystem.selection.Score.proximity(distance, MINE_HALF)));
+    }
+
+    private Task ownTask(AltoClef mod) {
         // Make sure that items don't get stuck in the player crafting grid. May be an issue if a future task isn't a resource task.
         if (StorageHelper.isPlayerInventoryOpen()) {
             if (!(thisOrChildSatisfies(task -> task instanceof ITaskUsesCraftingGrid)) || ensureFreeCraftingGridTask.isActive()) {
@@ -208,6 +254,7 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         }
         return onResourceTick(mod);
     }
+
 
     protected double getPickupRange(AltoClef mod) {
         return mod.getModSettings().getResourcePickupRange();

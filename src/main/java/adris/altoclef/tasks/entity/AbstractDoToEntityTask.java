@@ -3,7 +3,7 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.GetToEntityTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasks.speedrun.beatgame.BeatMinecraftTask;
 import adris.altoclef.tasksystem.ITaskRequiresGrounded;
 import adris.altoclef.tasksystem.Task;
@@ -31,7 +31,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
     private final double maintainDistance;
     private final double combatGuardLowerRange;
     private final double combatGuardLowerFieldRadius;
-    private TimeoutWanderTask wanderTask;
+    private TravelExploreTask wanderTask;
 
     protected AbstractDoToEntityTask(double maintainDistance, double combatGuardLowerRange, double combatGuardLowerFieldRadius) {
         this.maintainDistance = maintainDistance;
@@ -121,7 +121,9 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                     !mod.getMLGBucketChain().isFalling(mod) && mod.getMLGBucketChain().doneMLG() &&
                     !mod.getMLGBucketChain().isChorusFruiting() &&
                     mod.getClientBaritone().getPathingBehavior().isSafeToCancel() &&
-                    mod.getPlayer().isOnGround()) {
+                    // In water the player is never "on ground": before, it floated next to a pig without ever
+                    // hitting it (close enough not to approach, never allowed to interact) - a frequent stuck case.
+                    (mod.getPlayer().isOnGround() || mod.getPlayer().isTouchingWater())) {
                 progress.reset();
                 return onEntityInteract(mod, entity);
             } else if (!tooClose) {
@@ -142,7 +144,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         if (!mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
             return null;
         }
-        wanderTask = new TimeoutWanderTask();
+        wanderTask = new TravelExploreTask();
         return wanderTask;
     }
 

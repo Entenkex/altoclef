@@ -30,9 +30,28 @@ public interface TaskSystemListener {
     }
 
     /**
-     * @param interruptedBy the task that replaced it, null if stopped without a replacement
+     * @param interruptedBy the task that replaced it, null if stopped without a replacement;
+     *                      {@code task.stopReason()} is already set
      */
     default void taskStopped(Task task, Task interruptedBy) {
+    }
+
+    /**
+     * The task reported failure (also called for each parent the failure bubbles up to).
+     */
+    default void taskFailed(Task task, Failure failure) {
+    }
+
+    /**
+     * A strategy selection changed something (switch, pending, none applicable), see {@code StrategyRunner}.
+     */
+    default void strategySelected(Task owner, adris.altoclef.tasksystem.selection.Selector.Selection<String> selection) {
+    }
+
+    /**
+     * A strategy made no progress for {@code ticks} and was penalised.
+     */
+    default void strategyStalled(Task owner, String strategy, long ticks) {
     }
 
     /**

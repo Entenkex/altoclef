@@ -1,7 +1,6 @@
 package adris.altoclef.tasksystem;
 
 import adris.altoclef.Debug;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
 
 import java.util.function.Predicate;
 
@@ -18,19 +17,43 @@ public abstract class Task {
 
     private boolean active = false;
 
+    /** Set by {@link #fail}; cleared when the task starts again. */
+    private Failure failure = null;
+
+    /** Why the last {@code onStop} ran; read it inside {@code onStop} via {@link #stopReason()}. */
+    private StopReason stopReason = null;
+
+    /** Debug mode: rethrow exceptions from {@code onTick} instead of turning them into {@code fail(ERROR)}. */
+    private static volatile boolean rethrowExceptions = false;
+
+    public static void setRethrowExceptions(boolean rethrow) {
+        rethrowExceptions = rethrow;
+    }
+
     public void tick(TaskChain parentChain) {
         parentChain.addTaskToChain(this);
         if (first) {
             Debug.logInternal("Task START: " + this);
+            failure = null;
             TaskSystemListener.get().taskStarted(this, parentChain);
             active = true;
             onStart();
             first = false;
             stopped = false;
         }
-        if (stopped) return;
+        if (stopped || failure != null) return;
 
-        Task newSub = onTick();
+        Task newSub;
+        try {
+            newSub = onTick();
+        } catch (RuntimeException e) {
+            if (rethrowExceptions) throw e;
+            // One broken task should not end the run: report it, its parent decides (docs/task-architecture.md 2.4a).
+            Debug.logWarning("Exception in task " + this + ": " + e);
+            e.printStackTrace();
+            fail(FailReason.ERROR, e.toString());
+            return;
+        }
         // Debug state print
         if (!oldDebugState.equals(debugState)) {
             Debug.logInternal(toString());
@@ -52,6 +75,12 @@ public abstract class Task {
 
             // Run our child
             sub.tick(parentChain);
+            if (sub != null && sub.isFailed()) {
+                Task failedSub = sub;
+                sub = null;
+                failedSub.stop();
+                onChildFailed(failedSub, failedSub.failure());
+            }
         } else {
             // We are null
             if (sub != null && canBeInterrupted(sub, null)) {
@@ -78,6 +107,7 @@ public abstract class Task {
     public void stop(Task interruptTask) {
         if (!active) return;
         Debug.logInternal("Task STOP: " + this + ", interrupted by " + interruptTask);
+        stopReason = computeStopReason(interruptTask);
         TaskSystemListener.get().taskStopped(this, interruptTask);
         if (!first) {
             onStop(interruptTask);
@@ -101,6 +131,7 @@ public abstract class Task {
      */
     public void interrupt(Task interruptTask) {
         if (!active) return;
+        stopReason = StopReason.INTERRUPTED;
         TaskSystemListener.get().taskInterrupted(this, interruptTask);
         if (!first) {
             onStop(interruptTask);
@@ -111,6 +142,53 @@ public abstract class Task {
         }
 
         first = true;
+    }
+
+    private StopReason computeStopReason(Task interruptTask) {
+        if (failure != null) return StopReason.FAILED;
+        try {
+            if (isFinished()) return StopReason.FINISHED;
+        } catch (RuntimeException ignored) {
+            // isFinished of a task that is half torn down; the other reasons still apply
+        }
+        return interruptTask != null ? StopReason.REPLACED : StopReason.CANCELLED;
+    }
+
+    /**
+     * Report that this task cannot go on (docs/task-architecture.md 2.4a). It stops ticking; the parent is told via
+     * {@link #onChildFailed} (by default it fails too), the top-level chain ends a failed user task.
+     * Separate from {@link #isFinished()}. Cleared when the task starts again.
+     */
+    protected final void fail(FailReason reason, String detail) {
+        if (failure != null) return;
+        failure = new Failure(reason, detail, String.valueOf(this));
+        Debug.logInternal("Task FAILED: " + failure);
+        TaskSystemListener.get().taskFailed(this, failure);
+    }
+
+    /**
+     * A child reported failure (it is already stopped). Default: fail too, keeping the original reason and origin.
+     * Override to retry or switch to something else (strategies: penalty + switch).
+     */
+    protected void onChildFailed(Task child, Failure childFailure) {
+        if (failure != null) return;
+        failure = new Failure(childFailure.reason(), "child failed: " + childFailure.detail(), childFailure.origin());
+        TaskSystemListener.get().taskFailed(this, failure);
+    }
+
+    public boolean isFailed() {
+        return failure != null;
+    }
+
+    public Failure failure() {
+        return failure;
+    }
+
+    /**
+     * Why the current / last {@code onStop} runs; {@code null} before the first stop.
+     */
+    public StopReason stopReason() {
+        return stopReason;
     }
 
     protected void setDebugState(String state) {
@@ -137,7 +215,7 @@ public abstract class Task {
 
     protected abstract Task onTick();
 
-    // interruptTask = null if the task stopped cleanly
+    // interruptTask = null if the task stopped without a replacement; stopReason() says why
     protected abstract void onStop(Task interruptTask);
 
     protected abstract boolean isEqual(Task other);
@@ -167,7 +245,7 @@ public abstract class Task {
     }
 
     public boolean thisOrChildAreTimedOut() {
-        return thisOrChildSatisfies(task -> task instanceof TimeoutWanderTask);
+        return thisOrChildSatisfies(task -> task instanceof ITaskWanders);
     }
 
     /**

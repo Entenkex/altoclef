@@ -86,7 +86,7 @@ public abstract class SearchChunksExploreTask extends Task {
     }
 
     protected Task getWanderTask() {
-        return new TimeoutWanderTask(true);
+        return new TravelExploreTask("chunks to search");
     }
 
     protected abstract boolean isChunkWithinSearchSpace(AltoClef mod, ChunkPos pos);

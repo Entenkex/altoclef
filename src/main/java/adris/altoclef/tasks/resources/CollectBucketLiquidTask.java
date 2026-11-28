@@ -9,7 +9,7 @@ import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
 import adris.altoclef.tasks.movement.GetCloseToBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
@@ -175,7 +175,7 @@ public class CollectBucketLiquidTask extends ResourceTask {
                         tries = 0;
                     }
                     mod.log("trying to wander "+timeoutTimer.getDuration());
-                    return new TimeoutWanderTask();
+                    return new TravelExploreTask();
                 }
                 timeoutTimer.reset();
 
@@ -203,7 +203,7 @@ public class CollectBucketLiquidTask extends ResourceTask {
         // Oof, no liquid found.
         setDebugState("Searching for liquid by wandering around aimlessly");
 
-        return new TimeoutWanderTask();
+        return new TravelExploreTask();
     }
     int tries = 0;
     TimerGame timeoutTimer = new TimerGame(2);

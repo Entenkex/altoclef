@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.baritone.GoalAnd;
@@ -48,7 +48,7 @@ public class InteractWithBlockTask extends Task {
     private final Input interactInput;
     private final boolean shiftClick;
     private final TimerGame clickTimer = new TimerGame(5);
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5, true);
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5, true);
     Block[] annoyingBlocks = new Block[]{
             Blocks.VINE,
             Blocks.NETHER_SPROUTS,

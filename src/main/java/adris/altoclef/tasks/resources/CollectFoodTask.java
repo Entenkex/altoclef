@@ -11,8 +11,11 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.container.CraftInTableTask;
 import adris.altoclef.tasks.container.SmeltInSmokerTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.selection.Score;
+import adris.altoclef.tasksystem.strategy.Strategy;
+import adris.altoclef.tasksystem.strategy.StrategyRunner;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.SmeltTarget;
 import adris.altoclef.util.CraftTarget;
@@ -126,6 +129,8 @@ public class CollectFoodTask extends Task {
         AltoClef mod = AltoClef.getInstance();
 
         mod.getBehaviour().push();
+        strategies.start();
+        lastStrategyTask = null;
         // Protect ALL food
         mod.getBehaviour().addProtectedItems(ITEMS_TO_PICK_UP);
 
@@ -207,100 +212,182 @@ public class CollectFoodTask extends Task {
                 }
             }
         } else {
-            // Pick up food items from ground
-            for (Item item : ITEMS_TO_PICK_UP) {
-                Task t = this.pickupTaskOrNull(mod, item);
-                if (t != null) {
-                    setDebugState("Picking up Food: " + item.getTranslationKey());
-                    currentResourceTask = t;
-                    return currentResourceTask;
-                }
-            }
-            // Pick up raw/cooked foods on ground
-            for (CookableFoodTarget cookable : COOKABLE_FOODS) {
-                Task t = this.pickupTaskOrNull(mod, cookable.getRaw(), 20);
-                if (t == null) t = this.pickupTaskOrNull(mod, cookable.getCooked(), 40);
-                if (t != null) {
-                    setDebugState("Picking up Cookable food");
-                    currentResourceTask = t;
-                    return currentResourceTask;
-                }
-            }
-            // Hay blocks
-            Task hayTaskBlock = this.pickupBlockTaskOrNull(mod, Blocks.HAY_BLOCK, Items.HAY_BLOCK, 300);
-            if (hayTaskBlock != null) {
-                setDebugState("Collecting Hay");
-                currentResourceTask = hayTaskBlock;
-                return currentResourceTask;
-            }
-            // Crops
-            for (CropTarget target : CROPS) {
-                // If crops are nearby. Do not replant cause we don't care.
-                Task t = pickupBlockTaskOrNull(mod, target.cropBlock, target.cropItem, (blockPos -> {
-                    BlockState s = mod.getWorld().getBlockState(blockPos);
-                    Block b = s.getBlock();
-                    if (b instanceof CropBlock) {
-                        boolean isWheat = !(b instanceof PotatoesBlock || b instanceof CarrotsBlock || b instanceof BeetrootsBlock);
-                        if (isWheat) {
-                            // Chunk needs to be loaded for wheat maturity to be checked.
-                            if (!mod.getChunkTracker().isChunkLoaded(blockPos)) {
-                                return false;
-                            }
-                            // Prune if we're not mature/fully grown wheat.
-                            CropBlock crop = (CropBlock) b;
-                            return crop.isMature(s);
-                        }
-                    }
-                    // Unbreakable.
-                    return WorldHelper.canBreak(blockPos);
-                    // We're not wheat so do NOT reject.
-                }), 96);
-                if (t != null) {
-                    setDebugState("Harvesting " + target.cropItem.getTranslationKey());
-                    currentResourceTask = t;
-                    return currentResourceTask;
-                }
-            }
-            // Cooked foods
-            double bestScore = 0;
-            Entity bestEntity = null;
-            Item bestRawFood = null;
-            Predicate<Entity> notBaby = entity -> entity instanceof LivingEntity livingEntity && !livingEntity.isBaby();
-
-            for (CookableFoodTarget cookable : COOKABLE_FOODS) {
-                if (!mod.getEntityTracker().entityFound(cookable.mobToKill)) continue;
-                Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(mod.getPlayer().getPos(),notBaby ,cookable.mobToKill);
-                if (nearest.isEmpty()) continue; // ?? This crashed once?
-                int hungerPerformance = cookable.getCookedUnits();
-                double sqDistance = nearest.get().squaredDistanceTo(mod.getPlayer());
-                double score = (double) 100 * hungerPerformance / (sqDistance);
-                if (cookable.isFish()) {
-                    score = 0;
-                }
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestEntity = nearest.get();
-                    bestRawFood = cookable.getRaw();
-                }
-            }
-            if (bestEntity != null) {
-                setDebugState("Killing " + bestEntity.getType().getTranslationKey());
-                currentResourceTask = killTaskOrNull(bestEntity, notBaby, bestRawFood);
-                return currentResourceTask;
-            }
-
-            // Sweet berries (separate from crops because they should have a lower priority than everything else cause they suck)
-            Task berryPickup = pickupBlockTaskOrNull(mod, Blocks.SWEET_BERRY_BUSH, Items.SWEET_BERRIES, 96);
-            if (berryPickup != null) {
-                setDebugState("Getting sweet berries (no better foods are present)");
-                currentResourceTask = berryPickup;
-                return currentResourceTask;
-            }
+            Task child = strategies.tick(mod, lastStrategyTask);
+            lastStrategyTask = child;
+            if (child != null) return child;
         }
 
         // Look for food.
         setDebugState("Searching...");
-        return new TimeoutWanderTask();
+        return new TravelExploreTask("food");
+    }
+
+    // ------------------------------------------------------------------ strategies (docs/task-architecture.md 2.4)
+    //
+    // Before: a fixed cascade (pickup → hay up to 300 blocks → crops → animals → berries → wander). Now each source is
+    // scored as weight × proximity, so a cow 10 blocks away beats a hay bale 200 blocks away; explore is the
+    // lowest-weight strategy instead of a hidden fallback.
+
+    private record Option(Task task, double distance, String label) {
+    }
+
+    private final StrategyRunner strategies = new StrategyRunner(this, List.of(
+            new FoodStrategy("pickup", 1.0, 16, this::findPickup),
+            new FoodStrategy("hay", 0.9, 64, this::findHay),
+            new FoodStrategy("hunt", 0.6, 32, this::findHunt),
+            new FoodStrategy("crops", 0.5, 32, this::findCrops),
+            new FoodStrategy("berries", 0.08, 32, this::findBerries),
+            new FoodStrategy("explore", 0.03, 1, m -> new Option(new TravelExploreTask("food"), 0, "Searching..."))))
+            // No food gained for 30 s of own ticks → the strategy counts as failed (penalty).
+            .watchProgress(() -> calculateFoodPotential(AltoClef.getInstance()), 600, "explore");
+    private Task lastStrategyTask;
+
+    private class FoodStrategy implements Strategy {
+        private final String id;
+        private final double weight;
+        private final double halfDistance;
+        private final java.util.function.Function<AltoClef, Option> find;
+
+        FoodStrategy(String id, double weight, double halfDistance, java.util.function.Function<AltoClef, Option> find) {
+            this.id = id;
+            this.weight = weight;
+            this.halfDistance = halfDistance;
+            this.find = find;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public Optional<Score> evaluate(AltoClef mod) {
+            Option option = find.apply(mod);
+            if (option == null) return Optional.empty();
+            double extra = id.equals("hunt") ? huntValue : 1;
+            return Optional.of(Score.of(weight * extra, 1, Score.proximity(option.distance(), halfDistance)));
+        }
+
+        @Override
+        public Task task(AltoClef mod) {
+            Option option = find.apply(mod);
+            if (option == null) return null;
+            setDebugState(option.label());
+            return option.task();
+        }
+    }
+
+    /** Hunger of the best animal found by the last {@link #findHunt} (cooked units / 8), part of hunt's weight. */
+    private double huntValue = 1;
+    private static final double NO_WEAPON_FACTOR = 0.5;
+
+    private static boolean hasWeapon(AltoClef mod) {
+        for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
+            if (stack.getItem() instanceof net.minecraft.item.SwordItem || stack.getItem() instanceof net.minecraft.item.AxeItem) {
+                return true;
+            }
+        }
+        return false;
+    }
+    @SuppressWarnings("rawtypes")
+    private Class lastHuntClass;
+
+    private Option findPickup(AltoClef mod) {
+        for (Item item : ITEMS_TO_PICK_UP) {
+            Task t = pickupTaskOrNull(mod, item);
+            if (t != null) return new Option(t, dropDistance(mod, item), "Picking up Food: " + item.getTranslationKey());
+        }
+        for (CookableFoodTarget cookable : COOKABLE_FOODS) {
+            Item item = cookable.getRaw();
+            // Ranges were 20 / 40: the bot left mutton from its own kill lying and ran to berry bushes.
+            Task t = pickupTaskOrNull(mod, item, 48);
+            if (t == null) {
+                item = cookable.getCooked();
+                t = pickupTaskOrNull(mod, item, 64);
+            }
+            if (t != null) return new Option(t, dropDistance(mod, item), "Picking up Cookable food");
+        }
+        return null;
+    }
+
+    private Option findHay(AltoClef mod) {
+        return blockOption(mod, Blocks.HAY_BLOCK, Items.HAY_BLOCK, pos -> true, 300, "Collecting Hay");
+    }
+
+    private Option findCrops(AltoClef mod) {
+        for (CropTarget target : CROPS) {
+            Option o = blockOption(mod, target.cropBlock, target.cropItem, blockPos -> {
+                BlockState s = mod.getWorld().getBlockState(blockPos);
+                Block b = s.getBlock();
+                if (b instanceof CropBlock) {
+                    boolean isWheat = !(b instanceof PotatoesBlock || b instanceof CarrotsBlock || b instanceof BeetrootsBlock);
+                    if (isWheat) {
+                        // Chunk needs to be loaded for wheat maturity to be checked; only fully grown wheat.
+                        if (!mod.getChunkTracker().isChunkLoaded(blockPos)) return false;
+                        return ((CropBlock) b).isMature(s);
+                    }
+                }
+                return WorldHelper.canBreak(blockPos);
+            }, 96, "Harvesting " + target.cropItem.getTranslationKey());
+            if (o != null) return o;
+        }
+        return null;
+    }
+
+    private Option findBerries(AltoClef mod) {
+        return blockOption(mod, Blocks.SWEET_BERRY_BUSH, Items.SWEET_BERRIES, pos -> true, 96,
+                "Getting sweet berries (no better foods are present)");
+    }
+
+    private Option findHunt(AltoClef mod) {
+        Predicate<Entity> notBaby = entity -> entity instanceof LivingEntity livingEntity && !livingEntity.isBaby();
+        double bestScore = 0;
+        Entity bestEntity = null;
+        Item bestRawFood = null;
+        int bestUnits = 0;
+        Class<?> bestMob = null;
+        for (CookableFoodTarget cookable : COOKABLE_FOODS) {
+            if (cookable.isFish()) continue;
+            if (!mod.getEntityTracker().entityFound(cookable.mobToKill)) continue;
+            Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(mod.getPlayer().getPos(), notBaby, cookable.mobToKill);
+            if (nearest.isEmpty()) continue;
+            int units = cookable.getCookedUnits();
+            double score = units * Score.proximity(nearest.get().distanceTo(mod.getPlayer()), 32);
+            // Stick to the animal kind we already hunt unless another is clearly better: the kill task is replaced
+            // whenever the kind changes (before, a 10 s timer hid this).
+            if (cookable.mobToKill == lastHuntClass) score *= 1.25;
+            if (score > bestScore) {
+                bestScore = score;
+                bestEntity = nearest.get();
+                bestRawFood = cookable.getRaw();
+                bestUnits = units;
+                bestMob = cookable.mobToKill;
+            }
+        }
+        if (bestEntity == null) return null;
+        // Without a weapon killing takes several times longer (and the animal runs away): hunting counts half.
+        huntValue = Math.min(1, bestUnits / 8.0) * (hasWeapon(mod) ? 1 : NO_WEAPON_FACTOR);
+        lastHuntClass = bestMob;
+        return new Option(killTaskOrNull(bestEntity, notBaby, bestRawFood), bestEntity.distanceTo(mod.getPlayer()),
+                "Killing " + bestEntity.getType().getTranslationKey());
+    }
+
+    private Option blockOption(AltoClef mod, Block block, Item item, Predicate<BlockPos> accept, double maxRange, String label) {
+        Task t = pickupBlockTaskOrNull(mod, block, item, accept, maxRange);
+        if (t == null) return null;
+        double distance = dropDistance(mod, item);
+        if (Double.isInfinite(distance)) {
+            Predicate<BlockPos> acceptPlus = pos -> WorldHelper.canBreak(pos) && accept.test(pos);
+            distance = mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), acceptPlus, block)
+                    .map(pos -> Math.sqrt(pos.getSquaredDistance(mod.getPlayer().getBlockPos()))).orElse(maxRange);
+        }
+        return new Option(t, distance, label);
+    }
+
+    private static double dropDistance(AltoClef mod, Item item) {
+        if (!mod.getEntityTracker().itemDropped(item)) return Double.POSITIVE_INFINITY;
+        return mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), item)
+                .map(drop -> (double) drop.distanceTo(mod.getPlayer())).orElse(Double.POSITIVE_INFINITY);
     }
 
     static void blackListChickenJockeys(AltoClef mod) {

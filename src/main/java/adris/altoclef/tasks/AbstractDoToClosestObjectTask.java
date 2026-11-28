@@ -1,7 +1,7 @@
 package adris.altoclef.tasks;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.util.math.Vec3d;
@@ -33,7 +33,7 @@ public abstract class AbstractDoToClosestObjectTask<T> extends Task {
 
     // Virtual
     protected Task getWanderTask(AltoClef mod) {
-        return new TimeoutWanderTask(true);
+        return new TravelExploreTask();
     }
 
     public void resetSearch() {
