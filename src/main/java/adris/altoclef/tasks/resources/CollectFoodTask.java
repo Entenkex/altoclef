@@ -11,7 +11,7 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.container.CraftInTableTask;
 import adris.altoclef.tasks.container.SmeltInSmokerTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.SmeltTarget;
@@ -300,7 +300,7 @@ public class CollectFoodTask extends Task {
 
         // Look for food.
         setDebugState("Searching...");
-        return new TimeoutWanderTask();
+        return new TravelExploreTask("food");
     }
 
     static void blackListChickenJockeys(AltoClef mod) {

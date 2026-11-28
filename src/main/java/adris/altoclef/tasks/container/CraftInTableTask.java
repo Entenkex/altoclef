@@ -6,7 +6,7 @@ import adris.altoclef.tasks.CraftGenericManuallyTask;
 import adris.altoclef.tasks.CraftGenericWithRecipeBooksTask;
 import adris.altoclef.tasks.CraftInInventoryTask;
 import adris.altoclef.tasks.ResourceTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasks.resources.CollectRecipeCataloguedResourcesTask;
 import adris.altoclef.tasks.slot.MoveInaccessibleItemToInventoryTask;
 import adris.altoclef.tasks.slot.ReceiveCraftingOutputSlotTask;
@@ -380,9 +380,9 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
         float interval = mod.getModSettings().getContainerItemMoveDelay() * 10 + CRAFT_RESET_TIMER_BONUS_SECONDS;
         _craftResetTimer.setInterval(interval);
 
-        // If the craft reset timer has elapsed, return a TimeoutWanderTask
+        // If the craft reset timer has elapsed, move away a bit
         if (_craftResetTimer.elapsed()) {
-            return new TimeoutWanderTask(5);
+            return new MoveAwayTask(5);
         }
 
         // Iterate through each target recipe

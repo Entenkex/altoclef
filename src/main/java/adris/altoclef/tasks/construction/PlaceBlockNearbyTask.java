@@ -7,7 +7,8 @@ import adris.altoclef.eventbus.Subscription;
 import adris.altoclef.eventbus.events.BlockPlaceEvent;
 import adris.altoclef.multiversion.blockpos.BlockPosVer;
 import adris.altoclef.tasks.movement.GetOutOfWaterTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.LookHelper;
@@ -41,7 +42,7 @@ public class PlaceBlockNearbyTask extends Task {
     private final Block[] toPlace;
 
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
-    private final TimeoutWanderTask wander = new TimeoutWanderTask(5);
+    private final MoveAwayTask wander = new MoveAwayTask(5);
     // In water there is often no spot to place: swim to land first instead of wandering around randomly.
     private final GetOutOfWaterTask getOutOfWater = new GetOutOfWaterTask();
 
@@ -179,7 +180,7 @@ public class PlaceBlockNearbyTask extends Task {
         }
 
         setDebugState("Wandering until we randomly place or find a good place spot.");
-        return new TimeoutWanderTask();
+        return new TravelExploreTask();
     }
 
     @Override

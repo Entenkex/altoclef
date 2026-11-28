@@ -9,7 +9,8 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.construction.PlaceObsidianBucketTask;
 import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasks.speedrun.beatgame.BeatMinecraftTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
@@ -84,7 +85,7 @@ public class ConstructNetherPortalBucketTask extends Task {
     private static final Vec3i PORTAL_ORIGIN_RELATIVE_TO_REGION = new Vec3i(1, 0, 2);
     private final TimerGame lavaSearchTimer = new TimerGame(5);
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5);
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5);
     // Stored here to cache lava blacklist
     private final Task collectLavaTask = TaskCatalogue.getItemTask(Items.LAVA_BUCKET, 1);
     private final TimerGame refreshTimer = new TimerGame(11);
@@ -233,7 +234,7 @@ public class ConstructNetherPortalBucketTask extends Task {
 
             if (!foundSpot) {
                 setDebugState("(timeout: Looking for lava lake)");
-                return new TimeoutWanderTask();
+                return new TravelExploreTask();
             }
         }
 

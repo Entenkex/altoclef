@@ -20,7 +20,7 @@ public class EnterNetherPortalTask extends Task {
     private final Dimension targetDimension;
 
     private final TimerGame portalTimeout = new TimerGame(10);
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5);
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5);
 
     private final Predicate<BlockPos> goodPortal;
 

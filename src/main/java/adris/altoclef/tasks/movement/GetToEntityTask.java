@@ -15,7 +15,7 @@ import net.minecraft.util.math.BlockPos;
 public class GetToEntityTask extends Task implements ITaskRequiresGrounded {
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();
     private final MovementProgressChecker _progress = new MovementProgressChecker();
-    private final TimeoutWanderTask _wanderTask = new TimeoutWanderTask(5);
+    private final MoveAwayTask _wanderTask = new MoveAwayTask(5);
     private final Entity _entity;
     private final double _closeEnoughDistance;
     Block[] annoyingBlocks = new Block[]{

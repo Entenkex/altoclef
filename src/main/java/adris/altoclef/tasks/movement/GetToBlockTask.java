@@ -52,10 +52,10 @@ public class GetToBlockTask extends CustomBaritoneGoalTask implements ITaskRequi
             wanderTimer.reset();
             Debug.logWarning("GetToBlock was finished for 10 seconds yet is still being called, wandering");
             finishedTicks = 0;
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
         if (!wanderTimer.elapsed()) {
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
 
         return super.onTick();

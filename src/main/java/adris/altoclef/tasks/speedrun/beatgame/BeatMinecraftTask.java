@@ -1377,6 +1377,10 @@ public class BeatMinecraftTask extends Task {
             throwAwayItems(mod, uselessItems.uselessItems);
 
 
+            // Disabled: throwing worse tools while standing still made Minecraft pick them up again after 2 s, so they
+            // were thrown again — 80 / 108 drops (~3 min) in baseline runs 6 and 7. Worse tools only cost a slot; the
+            // general inventory management (TODO step 7) is to drop them when the inventory is actually full.
+            /*
             if (itemStorage.hasItem(Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE)) {
                 throwAwayItems(mod, Items.WOODEN_PICKAXE);
             }
@@ -1387,6 +1391,7 @@ public class BeatMinecraftTask extends Task {
             if (itemStorage.hasItem(Items.DIAMOND_SWORD)) {
                 throwAwayItems(mod, Items.STONE_SWORD, Items.IRON_SWORD);
             }
+            */
 
             if (itemStorage.hasItem(Items.GOLDEN_HELMET)) {
                 throwAwayItems(mod, Items.RAW_GOLD, Items.GOLD_INGOT);
@@ -2289,7 +2294,7 @@ public class BeatMinecraftTask extends Task {
                         } else {
                             if (!mod.getBlockScanner().anyFound(Blocks.NETHER_BRICKS)) {
                                 setDebugState("Searching for fortress");
-                                return new TimeoutWanderTask();
+                                return new TravelExploreTask("nether fortress");
                             }
 
                             if (WorldHelper.inRangeXZ(mod.getPlayer().getPos(),
@@ -2342,7 +2347,7 @@ public class BeatMinecraftTask extends Task {
 
 
                 if (!mod.getBlockScanner().anyFound(Blocks.TWISTING_VINES, Blocks.TWISTING_VINES_PLANT, Blocks.WARPED_HYPHAE, Blocks.WARPED_NYLIUM)) {
-                    return new TimeoutWanderTask();
+                    return new TravelExploreTask("warped forest");
                 }
 
                 if (!gotToBiome && (biomePos == null || !WorldHelper.inRangeXZ(mod.getPlayer(), biomePos, 30) || !mod.getClientBaritone().getPathingBehavior().isSafeToCancel())) {
@@ -2360,7 +2365,7 @@ public class BeatMinecraftTask extends Task {
                         } else {
                             setDebugState("biome not found, wandering");
                         }
-                        return new TimeoutWanderTask();
+                        return new TravelExploreTask("warped forest biome");
                     }
                 } else {
                     gotToBiome = true;

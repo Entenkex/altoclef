@@ -29,7 +29,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
     private static final Task getPickaxeFirstTask = new SatisfyMiningRequirementTask(MiningRequirement.STONE);
     // Not clean practice, but it helps keep things self contained I think.
     private static boolean isGettingPickaxeFirstFlag = false;
-    private final TimeoutWanderTask wanderTask = new TimeoutWanderTask(5, true);
+    private final MoveAwayTask wanderTask = new MoveAwayTask(5, true);
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
     private final ItemTarget[] itemTargets;

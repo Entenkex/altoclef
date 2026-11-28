@@ -14,7 +14,7 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.construction.PlaceStructureBlockTask;
 import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
@@ -219,7 +219,7 @@ public class PlaceBedAndSetSpawnTask extends Task {
         if (WorldHelper.isInNetherPortal()) {
             setDebugState("We are in nether portal. Wandering");
             currentBedRegion = null;
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
         // We cannot do this anywhere but the overworld.
         if (WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) {
@@ -296,7 +296,7 @@ public class PlaceBedAndSetSpawnTask extends Task {
         if (mod.getPlayer().isTouchingWater() && mod.getItemStorage().hasItem(ItemHelper.BED)) {
             setDebugState("We are in water. Wandering");
             currentBedRegion = null;
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
 
         if (currentBedRegion != null) {
@@ -323,7 +323,7 @@ public class PlaceBedAndSetSpawnTask extends Task {
         }
         if (currentBedRegion == null) {
             setDebugState("Searching for spot to place bed, wandering...");
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
 
         // Clear and make bed foundation

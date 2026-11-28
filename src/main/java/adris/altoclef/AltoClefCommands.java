@@ -32,6 +32,8 @@ public class AltoClefCommands {
                 new SetGammaCommand(),
                 new TestCommand(),
                 new FoodCommand(),
+                new ExploreCommand(),
+                new MoveAwayCommand(),
                 new MeatCommand(),
                 new ReloadSettingsCommand(),
                 new SettingCommand(),

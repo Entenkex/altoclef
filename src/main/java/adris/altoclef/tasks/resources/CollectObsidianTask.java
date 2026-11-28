@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.construction.PlaceObsidianBucketTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
@@ -154,7 +154,7 @@ public class CollectObsidianTask extends ResourceTask {
                 _placeObsidianTask = new PlaceObsidianBucketTask(goodPos);
             } else {
                 setDebugState("Walking until we find a spot to place obsidian");
-                return new TimeoutWanderTask();
+                return new TravelExploreTask("obsidian");
             }
         }
         // Try to see if we can nudge the obsidian placer closer to lava.

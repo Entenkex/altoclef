@@ -193,9 +193,15 @@ hard-coded numbers 100–25000). Thrashing is patched with `changedTaskTimer`,
 #### 3d. Exploration (own branch, right after the logging step)
 Today `TimeoutWanderTask` (38 uses) runs Baritone explore around a fixed origin: swims across oceans, runs back and
 forth, never covers distance, the infinite variant never ends.
-- [ ] `MoveAwayTask` (get away from a bad spot, land only), `TravelExploreTask` (keep a heading, avoid water,
-      purpose/biome bias, budget → failure), `LoadChunksAroundTask` (tactical chunk loading only).
-- [ ] Exploration memory (visited regions, current heading) in shared bot state; later persisted with the world file.
+- [x] `MoveAwayTask` (get away from a bad spot, land only), `TravelExploreTask` (keep a heading, avoid water / lava /
+      cliffs / visited land, 16 headings scored from loaded chunks, hysteresis); all 38 `TimeoutWanderTask` uses
+      replaced, class deleted. Decisions logged as `explore`. Not yet checked in a speedrun.
+- [ ] `TravelExploreTask`: purpose/biome bias (wood → forest, …); budget → failure once `fail()` exists (step 1),
+      today the heading is penalised and another one chosen.
+- [ ] `LoadChunksAroundTask` (tactical chunk loading) — left out, no caller needs it yet.
+- [x] Exploration memory (visited 64-block cells, heading, decaying penalty for failed headings) on `AltoClef`
+      → moves into the shared bot state with the scheduler (step 4); later persisted with the world file.
+- [ ] Compare against the baseline: time in water, distance covered, unstuck count, fortress search time.
 - Design: `docs/task-architecture.md` 2.7.
 
 ### 4. Resource shopping list
@@ -320,5 +326,9 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 ## Common death causes
 - Improve escaping from lava.
 - Prevent from looking endermen in the eyes.
+- Enderman hunt (`KillEndermanTask`): don't chase and attack directly. Look for a safe spot first (flat, no cliff /
+  lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the
+  enderman by looking at it and let it come. Today the bot sometimes does risky moves at cliff edges to reach one;
+  baseline run 6 died to an enderman (HP 18.8 → 0 while Mob Defense stayed at 0).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

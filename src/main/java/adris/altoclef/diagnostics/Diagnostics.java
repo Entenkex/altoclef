@@ -159,6 +159,14 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     /**
+     * Exploration decisions (heading chosen / changed with the scores, budget used up), see docs/task-architecture.md 2.7.
+     */
+    public static void exploration(String msg, Map<String, Object> fields) {
+        if (instance == null || instance.log == null || !instance.config.logEvents.get()) return;
+        instance.event("explore", msg, fields);
+    }
+
+    /**
      * A user task was set ({@code idle} = the idle command's task).
      */
     public static void userTaskStarted(Task task, boolean idle) {

@@ -2,7 +2,7 @@ package adris.altoclef.tasks.misc;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.container.LootContainerTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -65,7 +65,7 @@ public class RavageRuinedPortalsTask extends Task {
             lootTask = new LootContainerTask(closest.get(), List.of(LOOT));
             return lootTask;
         }
-        return new TimeoutWanderTask();
+        return new TravelExploreTask("ruined portals");
     }
 
     @Override

@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.ResourceTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
@@ -69,7 +69,7 @@ public class CollectStrippedLogTask extends ResourceTask {
             return new InteractWithBlockTask(new ItemTarget(_axes), strippableLogBlockPos.get());
         }
         setDebugState("Searching log");
-        return new TimeoutWanderTask();
+        return new TravelExploreTask();
     }
 
     @Override

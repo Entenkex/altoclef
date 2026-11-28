@@ -2,7 +2,7 @@ package adris.altoclef.tasks.examples;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -56,7 +56,7 @@ public class ExampleTask2 extends Task {
             return null;
         }
 
-        return new TimeoutWanderTask();
+        return new TravelExploreTask();
     }
 
     @Override

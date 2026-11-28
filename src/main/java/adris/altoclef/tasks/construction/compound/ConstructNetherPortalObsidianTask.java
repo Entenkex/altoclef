@@ -7,7 +7,7 @@ import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.construction.PlaceBlockTask;
 import adris.altoclef.tasks.construction.PlaceStructureBlockTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -157,7 +157,7 @@ public class ConstructNetherPortalObsidianTask extends Task {
                 origin = getBuildableAreaNearby(mod);
             }
             setDebugState("Looking for portalable area...");
-            return new TimeoutWanderTask();
+            return new TravelExploreTask();
         }
 
         // Get flint and steel

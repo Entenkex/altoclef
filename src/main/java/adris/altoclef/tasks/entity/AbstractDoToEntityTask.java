@@ -3,7 +3,7 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.GetToEntityTask;
-import adris.altoclef.tasks.movement.TimeoutWanderTask;
+import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasks.speedrun.beatgame.BeatMinecraftTask;
 import adris.altoclef.tasksystem.ITaskRequiresGrounded;
 import adris.altoclef.tasksystem.Task;
@@ -31,7 +31,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
     private final double maintainDistance;
     private final double combatGuardLowerRange;
     private final double combatGuardLowerFieldRadius;
-    private TimeoutWanderTask wanderTask;
+    private TravelExploreTask wanderTask;
 
     protected AbstractDoToEntityTask(double maintainDistance, double combatGuardLowerRange, double combatGuardLowerFieldRadius) {
         this.maintainDistance = maintainDistance;
@@ -142,7 +142,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         if (!mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
             return null;
         }
-        wanderTask = new TimeoutWanderTask();
+        wanderTask = new TravelExploreTask();
         return wanderTask;
     }
 
