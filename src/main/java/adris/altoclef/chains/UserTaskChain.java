@@ -115,7 +115,13 @@ public class UserTaskChain extends SingleTaskChain {
         boolean actuallyDone = mainTask == null;
         if (actuallyDone) {
             if (!runningIdleTask) {
-                Debug.logMessage("User task FINISHED. Took %s seconds.", prettyPrintTimeDuration(seconds));
+                if (oldTask != null && oldTask.isFailed()) {
+                    // A failed root ends like a finished one (no endless loop), but says so (docs/task-architecture.md 2.4a).
+                    Debug.logWarning("User task FAILED after " + prettyPrintTimeDuration(seconds) + " seconds: " + oldTask.failure());
+                    adris.altoclef.diagnostics.Diagnostics.userTaskFailed(oldTask);
+                } else {
+                    Debug.logMessage("User task FINISHED. Took %s seconds.", prettyPrintTimeDuration(seconds));
+                }
                 EventBus.publish(new TaskFinishedEvent(seconds, oldTask));
             }
             if (shouldIdle) {

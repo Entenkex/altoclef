@@ -30,9 +30,16 @@ public interface TaskSystemListener {
     }
 
     /**
-     * @param interruptedBy the task that replaced it, null if stopped without a replacement
+     * @param interruptedBy the task that replaced it, null if stopped without a replacement;
+     *                      {@code task.stopReason()} is already set
      */
     default void taskStopped(Task task, Task interruptedBy) {
+    }
+
+    /**
+     * The task reported failure (also called for each parent the failure bubbles up to).
+     */
+    default void taskFailed(Task task, Failure failure) {
     }
 
     /**

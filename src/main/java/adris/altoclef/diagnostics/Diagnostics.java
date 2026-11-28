@@ -377,8 +377,29 @@ public final class Diagnostics implements TaskSystemListener {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("task", String.valueOf(task));
             fields.put("by", interruptedBy == null ? null : String.valueOf(interruptedBy));
+            fields.put("reason", task.stopReason() == null ? null : task.stopReason().name());
             event("task_stop", task + (interruptedBy == null ? "" : " (replaced by " + interruptedBy + ")"), fields);
         }
+    }
+
+    @Override
+    public void taskFailed(Task task, adris.altoclef.tasksystem.Failure failure) {
+        if (log != null && config.logTasks.get()) {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("task", String.valueOf(task));
+            fields.put("reason", failure.reason().name());
+            fields.put("detail", failure.detail());
+            fields.put("origin", failure.origin());
+            event("task_failed", task + " failed: " + failure.reason(), fields);
+        }
+    }
+
+    /**
+     * The user task ended because of an unhandled failure.
+     */
+    public static void userTaskFailed(Task task) {
+        if (instance == null || task.failure() == null) return;
+        if (instance.config.dumpOnTaskFailed.get()) instance.dump("task_failed", "User task failed: " + task.failure());
     }
 
     @Override
@@ -547,6 +568,7 @@ public final class Diagnostics implements TaskSystemListener {
         dumpLimiter.configure(DUMP_COOLDOWN_MS, config.maxDumpsPerSession.get());
         thrashDetector.configure(config.thrashSwitches.get(), config.thrashWindowSeconds.get() * 1000L);
         if (log != null) log.setMaxLinesPerSecond(config.maxLogLinesPerSecond.get());
+        adris.altoclef.tasksystem.Task.setRethrowExceptions(config.throwTaskExceptions.get());
     }
 
     // ------------------------------------------------------------------ helpers

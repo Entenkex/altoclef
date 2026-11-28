@@ -167,6 +167,11 @@ Switching only happens at fixed points in that cascade.
 - [ ] Failure / no progress (`progresscheck/`) penalises a strategy for a while
       instead of retrying it forever.
 - [ ] Hysteresis so strategies don't flip every tick (same mechanism as 3c).
+- [x] Step 1, pure core (branch `feature/strategies`): `Score` (weight × need × proximity × penalty), `PenaltyBook`
+      (decaying penalties), `Selector` (relative margin, minDwell, pending on commitment, stable ties, `replay`);
+      `Task.fail()` / `onChildFailed` / `isFailed()`, `Task.stopReason()` (FINISHED / FAILED / REPLACED / CANCELLED /
+      INTERRUPTED); exceptions in a task → `fail(ERROR)`; failed user task ends with a chat message + dump.
+- [ ] Step 2: `StrategyTask` + pilot `CollectObsidianTask` → speedruns → keep or revise.
 
 #### 3c. Priorities
 Today: `Task` has one `sub` and no priority. Priorities exist only on chains and
@@ -187,8 +192,8 @@ hard-coded numbers 100–25000). Thrashing is patched with `changedTaskTimer`,
       run summary (`@summary`, chat on task finish / death), thrash detector, task loop detector, `debug.*` settings,
       `scripts/decision_timeline.py`.
 - [x] Baseline metrics in the run summary: distance walked / net / max, time in water, chain entries (unstuck count).
-- [ ] Baseline speedruns on the old runner (after the recipe cleanup, step R).
-- [ ] Exception in a task as dump trigger (comes with the failure signal, step 1).
+- [x] Baseline speedruns on the old runner (runs 1–7, `docs/baseline-runs.md`).
+- [x] Exception in a task as dump trigger: exception → `fail(ERROR)` → failed user task → dump (`debug.dumpOnTaskFailed`).
 
 #### 3d. Exploration (own branch, right after the logging step)
 Today `TimeoutWanderTask` (38 uses) runs Baritone explore around a fixed origin: swims across oceans, runs back and
