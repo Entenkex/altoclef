@@ -249,8 +249,9 @@ gathered in separate trips.
 ### 5. Task runner / scheduler (together with 3)
 Today: `TaskRunner` keeps a flat list of `TaskChain`s that register themselves
 in their constructor; each tick the highest `getPriority()` runs, the rest are interrupted.
-- Progress (branch `feature/scheduler`, steps 4a–4c in `docs/task-architecture.md`): 4a built (tiers, emergency rank,
-  commitment, linger, first services, `@tasks`, 20 tests), **in-game check open**; then 4b services, 4c `BotState` + hints.
+- Progress (branch `feature/scheduler`, steps 4a–4c in `docs/task-architecture.md`): 4a checked in game (9 min: 29 switches,
+  linger works, no thrashing, no deaths; emergencies did not occur). 4b (services) built, **in-game check open**; then
+  4c `BotState` + hints.
 - `MobDefenseChain.getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
 - `TaskRunner.tick` returns early when not in game, so `autoReconnect` (`DeathMenuService`) never gets to run.
 - [ ] Turn the runner into a priority scheduler that accepts tasks from several sources.
@@ -335,6 +336,26 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 - [ ] Loaded on world join, saved on change and on leave; in-game command to show / edit / clear entries.
 - [ ] Not part of the shareable settings profiles (personal / per world, like the butler lists).
 
+### 9. Aimed throws and shots (ender pearl, arrows, offensive PvP)
+Today: `ThrowEnderPearlSimpleProjectileTask` takes a fixed target block (used only by `WaitForDragonAndPearlTask`) and
+uses `ProjectileHelper.calculateAnglesForSimpleProjectileMotion`: no drag, no player velocity, start at the feet
+(`getThrowOrigin` subtracts 0.1 from the feet position, vanilla throws from eye height - 0.1), only the first 3 blocks are checked
+for a clear line. Nobody picks a target.
+- [ ] **Trajectory core**, Minecraft-free and unit tested: simulate tick by tick (gravity, drag in air / water, thrower
+      velocity, launch speed per projectile), block hits through a passed-in query → landing point, ticks, what it hits.
+- [ ] **Aim solver** on top: yaw/pitch for a target point (flat and high arc), and for a moving target (lead by flight
+      time) → the same solver serves pearls, bow/crossbow, snowballs, splash potions and later offensive PvP.
+- [ ] **Landing spot search** for pearls: candidate positions in range, scored like strategies (safe ground, no lava /
+      void / cactus, distance from the danger, distance to mobs, margin for aiming error).
+- [ ] **`ThrowPearlTask`** (L1): equip, aim, throw, wait for the teleport, fail (2.4a) if it does not happen;
+      replaces `ThrowEnderPearlSimpleProjectileTask`. Cost: ~5 fall damage, 1 s cooldown → not below ~3 hearts unless
+      staying is certain death.
+- [ ] **Panic strategies** for emergencies, as a `StrategyTask` instead of one fixed reaction. Lava: water bucket (not in
+      the nether) / walk out / block up / pearl out. Surrounded at low health: run / wall / pearl. Fall without a
+      bucket: pearl onto a near ledge is risky, last choice.
+- [ ] Offensive use: pearl towards a fleeing player, bow aim with lead. Needs the solver only.
+- Keep pearls needed for eyes of ender reserved (item values, step 7), except in certain-death cases.
+
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to
   `GetOutOfWaterTask` when no dry spot is reachable, and an existing container is preferred over continued
@@ -355,7 +376,8 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 
 
 ## Common death causes
-- Improve escaping from lava.
+- Improve escaping from lava. (2026-11-28, 4b test: 72 ticks "Completing goal" without moving although a water
+  bucket was in the inventory; cause open, see panic strategies in step 9.)
 - Prevent from looking endermen in the eyes.
 - Enderman hunt (`KillEndermanTask`): don't chase and attack directly. Look for a safe spot first (flat, no cliff /
   lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the

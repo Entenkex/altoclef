@@ -4,10 +4,10 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.DoToClosestBlockTask;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.PutOutFireTask;
-import adris.altoclef.tasks.movement.EnterNetherPortalTask;
 import adris.altoclef.tasks.movement.EscapeFromLavaTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
+import adris.altoclef.services.WorldSurvivalService;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Emergency;
 import adris.altoclef.tasksystem.scheduler.Proposal;
@@ -30,13 +30,13 @@ import java.util.Optional;
 public class WorldSurvivalChain extends SingleTaskChain {
 
     private final TimerGame wasInLavaTimer = new TimerGame(1);
-    private final TimerGame portalStuckTimer = new TimerGame(5);
-    private boolean wasAvoidingDrowning;
+    private final WorldSurvivalService service = new WorldSurvivalService();
 
     private BlockPos _extinguishWaterPosition;
 
     public WorldSurvivalChain(TaskRunner runner) {
         super(runner);
+        runner.addService(service);
     }
 
     @Override
@@ -49,9 +49,6 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!AltoClef.inGame()) return Proposal.NONE;
 
         AltoClef mod = AltoClef.getInstance();
-
-        // Drowning
-        handleDrowning(mod);
 
         // Lava Escape
         if (isInLavaOhShit(mod) && mod.getBehaviour().shouldEscapeLava()) {
@@ -97,16 +94,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
         }
 
-        // Portal stuck
-        if (isStuckInNetherPortal()) {
-            // We can't break or place while inside a portal (not really)
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
-        } else {
-            // We're no longer stuck, but we might want to move AWAY from our stuck position.
-            portalStuckTimer.reset();
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
-        }
-        if (portalStuckTimer.elapsed()) {
+        if (service.isStuckInPortal()) {
             // We're stuck inside a portal, so get out.
             // Don't allow breaking while we're inside the portal.
             setTask(new SafeRandomShimmyTask());
@@ -114,28 +102,6 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
 
         return Proposal.NONE;
-    }
-
-    private void handleDrowning(AltoClef mod) {
-        // Swim
-        boolean avoidedDrowning = false;
-        if (mod.getModSettings().shouldAvoidDrowning()) {
-            if (!mod.getClientBaritone().getPathingBehavior().isPathing()) {
-                if (mod.getPlayer().isTouchingWater() && mod.getPlayer().getAir() < mod.getPlayer().getMaxAir()) {
-                    // Swim up!
-                    mod.getInputControls().hold(Input.JUMP);
-                    //mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.JUMP, true);
-                    avoidedDrowning = true;
-                    wasAvoidingDrowning = true;
-                }
-            }
-        }
-        // Stop swimming up if we just swam.
-        if (wasAvoidingDrowning && !avoidedDrowning) {
-            wasAvoidingDrowning = false;
-            mod.getInputControls().release(Input.JUMP);
-            //mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.JUMP, false);
-        }
     }
 
     private boolean isInLavaOhShit(AltoClef mod) {
@@ -156,11 +122,6 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
         }
         return false;
-    }
-
-    private boolean isStuckInNetherPortal() {
-        return WorldHelper.isInNetherPortal()
-                && !AltoClef.getInstance().getUserTaskChain().getCurrentTask().thisOrChildSatisfies(task -> task instanceof EnterNetherPortalTask);
     }
 
     @Override

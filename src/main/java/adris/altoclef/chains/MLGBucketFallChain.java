@@ -3,6 +3,7 @@ package adris.altoclef.chains;
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.movement.MLGBucketTask;
+import adris.altoclef.services.ChorusFruitService;
 import adris.altoclef.tasksystem.ITaskOverridesGrounded;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Emergency;
@@ -12,7 +13,6 @@ import adris.altoclef.util.time.TimerGame;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -27,10 +27,11 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     private final TimerGame pickupRepeatTimer = new TimerGame(0.25);
     private MLGBucketTask lastMLG = null;
     private boolean wasPickingUp = false;
-    private boolean doingChorusFruit = false;
+    private final ChorusFruitService chorusFruit = new ChorusFruitService();
 
     public MLGBucketFallChain(TaskRunner runner) {
         super(runner);
+        runner.addService(chorusFruit);
     }
 
     @Override
@@ -96,20 +97,6 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             wasPickingUp = false;
             lastMLG = null;
         }
-        if (mod.getPlayer().hasStatusEffect(StatusEffects.LEVITATION) &&
-                !mod.getPlayer().getItemCooldownManager().isCoolingDown(Items.CHORUS_FRUIT) &&
-                mod.getPlayer().getActiveStatusEffects().get(StatusEffects.LEVITATION).getDuration() <= 70 &&
-                mod.getItemStorage().hasItemInventoryOnly(Items.CHORUS_FRUIT) &&
-                !mod.getItemStorage().hasItemInventoryOnly(Items.WATER_BUCKET)) {
-            doingChorusFruit = true;
-            mod.getSlotHandler().forceEquipItem(Items.CHORUS_FRUIT);
-            mod.getInputControls().hold(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
-        } else if (doingChorusFruit) {
-            doingChorusFruit = false;
-            mod.getInputControls().release(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
-        }
         lastMLG = null;
         return Proposal.NONE;
     }
@@ -130,7 +117,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     }
 
     public boolean isChorusFruiting() {
-        return doingChorusFruit;
+        return chorusFruit.isActive();
     }
 
     public boolean isFalling(AltoClef mod) {

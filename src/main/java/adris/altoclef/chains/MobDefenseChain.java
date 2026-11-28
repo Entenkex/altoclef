@@ -2,9 +2,8 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
-import adris.altoclef.control.KillAura;
 import adris.altoclef.multiversion.versionedfields.Entities;
-import adris.altoclef.multiversion.item.ItemVer;
+import adris.altoclef.services.MobDefenseService;
 import adris.altoclef.tasks.construction.ProjectileProtectionWallTask;
 import adris.altoclef.tasks.entity.KillEntitiesTask;
 import adris.altoclef.tasks.movement.CustomBaritoneGoalTask;
@@ -16,36 +15,20 @@ import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Emergency;
 import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.tasksystem.scheduler.Tier;
-import adris.altoclef.util.baritone.CachedProjectile;
 import adris.altoclef.util.helpers.*;
-import adris.altoclef.util.slots.PlayerSlot;
-import adris.altoclef.util.slots.Slot;
-import baritone.Baritone;
-import baritone.api.utils.Rotation;
-import baritone.api.utils.input.Input;
-import net.minecraft.block.AbstractFireBlock;
-import net.minecraft.block.Block;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.*;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.*;
-import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.SwordItem;
-import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Difficulty;
-
 
 import java.util.*;
-
 
 // TODO: Optimise shielding against spiders and skeletons
 
@@ -60,52 +43,20 @@ public class MobDefenseChain extends SingleTaskChain {
     private static final List<Class<? extends Entity>> ignoredMobs = List.of(Entities.WARDEN, WitherEntity.class, EndermanEntity.class, BlazeEntity.class,
             WitherSkeletonEntity.class, HoglinEntity.class, ZoglinEntity.class, PiglinBruteEntity.class, VindicatorEntity.class, MagmaCubeEntity.class);
 
-    private static boolean shielding = false;
+    private final MobDefenseService service = new MobDefenseService(() -> this.runAwayTask != null);
     private final DragonBreathTracker dragonBreathTracker = new DragonBreathTracker();
-    private final KillAura killAura = new KillAura();
     private Entity targetEntity;
-    private boolean doingFunkyStuff = false;
-    private boolean wasPuttingOutFire = false;
     private CustomBaritoneGoalTask runAwayTask;
     private float prevHealth = 20;
     private boolean needsChangeOnAttack = false;
+    private boolean buildingWall = false;
     private Entity lockedOnEntity = null;
 
     private Proposal lastProposal = Proposal.NONE;
 
     public MobDefenseChain(TaskRunner runner) {
         super(runner);
-    }
-
-    public static double getCreeperSafety(Vec3d pos, CreeperEntity creeper) {
-        double distance = creeper.squaredDistanceTo(pos);
-        float fuse = creeper.getClientFuseTime(1);
-
-        // Not fusing.
-        if (fuse <= 0.001f) return distance;
-        return distance * 0.2; // less is WORSE
-    }
-
-    private static void startShielding(AltoClef mod) {
-        shielding = true;
-        mod.getClientBaritone().getPathingBehavior().requestPause();
-        mod.getExtraBaritoneSettings().setInteractionPaused(true);
-        if (!mod.getPlayer().isBlocking()) {
-            ItemStack handItem = StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot());
-            if (ItemVer.isFood(handItem)) {
-                List<ItemStack> spaceSlots = mod.getItemStorage().getItemStacksPlayerInventory(false);
-                for (ItemStack spaceSlot : spaceSlots) {
-                    if (spaceSlot.isEmpty()) {
-                        mod.getSlotHandler().clickSlot(PlayerSlot.getEquipSlot(), 0, SlotActionType.QUICK_MOVE);
-                        return;
-                    }
-                }
-                Optional<Slot> garbage = StorageHelper.getGarbageSlot(mod);
-                garbage.ifPresent(slot -> mod.getSlotHandler().forceEquipItem(StorageHelper.getItemStackInSlot(slot).getItem()));
-            }
-        }
-        mod.getInputControls().hold(Input.SNEAK);
-        mod.getInputControls().hold(Input.CLICK_RIGHT);
+        runner.addService(service);
     }
 
     private static int getDangerousnessScore(List<LivingEntity> toDealWithList) {
@@ -129,27 +80,6 @@ public class MobDefenseChain extends SingleTaskChain {
         return lastProposal;
     }
 
-    private void stopShielding(AltoClef mod) {
-        if (shielding) {
-            ItemStack cursor = StorageHelper.getItemStackInCursorSlot();
-            if (ItemVer.isFood(cursor)) {
-                Optional<Slot> toMoveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursor, false).or(() -> StorageHelper.getGarbageSlot(mod));
-                if (toMoveTo.isPresent()) {
-                    Slot garbageSlot = toMoveTo.get();
-                    mod.getSlotHandler().clickSlot(garbageSlot, 0, SlotActionType.PICKUP);
-                }
-            }
-            mod.getInputControls().release(Input.SNEAK);
-            mod.getInputControls().release(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
-            shielding = false;
-        }
-    }
-
-    public boolean isShielding() {
-        return shielding || killAura.isShielding();
-    }
-
     private boolean escapeDragonBreath(AltoClef mod) {
         dragonBreathTracker.updateBreath(mod);
         for (BlockPos playerIn : WorldHelper.getBlocksTouchingPlayer()) {
@@ -165,98 +95,41 @@ public class MobDefenseChain extends SingleTaskChain {
             return Proposal.NONE;
         }
         AltoClef mod = AltoClef.getInstance();
+        buildingWall = false;
 
-        if (!mod.getModSettings().isMobDefense()) {
-            return Proposal.NONE;
-        }
-
-        if (mod.getWorld().getDifficulty() == Difficulty.PEACEFUL) return Proposal.NONE;
-
-        if (needsChangeOnAttack && (mod.getPlayer().getHealth() < prevHealth || killAura.attackedLastTick)) {
+        if (service.phase() != MobDefenseService.Phase.OFF && needsChangeOnAttack
+                && (mod.getPlayer().getHealth() < prevHealth || service.attackedLastTick())) {
             needsChangeOnAttack = false;
         }
 
-        // Put out fire if we're standing on one like an idiot
-        BlockPos fireBlock = isInsideFireAndOnFire(mod);
-        if (fireBlock != null) {
-            putOutFire(mod, fireBlock);
-            wasPuttingOutFire = true;
-        } else {
-            // Stop putting stuff out if we no longer need to put out a fire.
-            mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
-            wasPuttingOutFire = false;
-        }
-
-        // Run away if a weird mob is close by.
-        Optional<Entity> universallyDangerous = getUniversallyDangerousMob(mod);
-        if (universallyDangerous.isPresent() && mod.getPlayer().getHealth() <= 10) {
-            runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
-            return Proposal.survival(0.70, "dangerous_mob").lingering();
-        }
-
-        doingFunkyStuff = false;
-        PlayerSlot offhandSlot = PlayerSlot.OFFHAND_SLOT;
-        Item offhandItem = StorageHelper.getItemStackInSlot(offhandSlot).getItem();
-        // Run away from creepers
-        CreeperEntity blowingUp = getClosestFusingCreeper(mod);
-        if (blowingUp != null) {
-            if ((!mod.getFoodChain().needsToEat() || mod.getPlayer().getHealth() < 9)
-                    && hasShield(mod)
-                    && !mod.getEntityTracker().entityFound(PotionEntity.class)
-                    && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
-                    && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
-                    && blowingUp.getClientFuseTime(blowingUp.getFuseSpeed()) > 0.5) {
-                LookHelper.lookAt(mod, blowingUp.getEyePos());
-                ItemStack shieldSlot = StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT);
-                if (shieldSlot.getItem() != Items.SHIELD) {
-                    mod.getSlotHandler().forceEquipItemToOffhand(Items.SHIELD);
-                } else {
-                    startShielding(mod);
-                }
-            } else {
-                doingFunkyStuff = true;
+        // The service ran this tick: it shields, hits and decides whether there is something more urgent than fighting.
+        switch (service.phase()) {
+            case OFF, SUPPRESSED -> {
+                return Proposal.NONE;
+            }
+            case DANGEROUS_MOB -> {
+                runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
+                return Proposal.survival(0.70, "dangerous_mob").lingering();
+            }
+            case CREEPER -> {
                 runAway(new RunAwayFromCreepersTask(CREEPER_KEEP_DISTANCE));
-                float fuse = blowingUp.getClientFuseTime(1);
+                float fuse = service.creeperFuse();
                 if (fuse >= CREEPER_EMERGENCY_FUSE) return Proposal.emergency(Emergency.CREEPER);
                 return Proposal.survival(0.5 + fuse * 0.5, "creeper").lingering();
             }
-        }
-        synchronized (BaritoneHelper.MINECRAFT_LOCK) {
-            // Block projectiles with shield
-            if (mod.getModSettings().isDodgeProjectiles()
-                    && hasShield(mod)
-                    && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
-                    && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
-                    && !mod.getEntityTracker().entityFound(PotionEntity.class) && isProjectileClose(mod)) {
-                ItemStack shieldSlot = StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT);
-                if (shieldSlot.getItem() != Items.SHIELD) {
-                    mod.getSlotHandler().forceEquipItemToOffhand(Items.SHIELD);
-                } else {
-                    startShielding(mod);
-                }
+            case SHIELDING -> {
                 return Proposal.survival(0.60, "shield");
             }
-            if (blowingUp == null && !isProjectileClose(mod)) {
-                stopShielding(mod);
+            case FREE -> {
             }
         }
 
-        if (mod.getFoodChain().needsToEat() || mod.getMLGBucketChain().isFalling(mod)
-                || !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isChorusFruiting()) {
-            killAura.stopShielding(mod);
-            stopShielding(mod);
-            return Proposal.NONE;
-        }
-
-        // Force field
-        doForceField(mod);
-
         // Dodge projectiles
-        if (mod.getPlayer().getHealth() <= 10 && !hasShield(mod)) {
+        if (mod.getPlayer().getHealth() <= 10 && !MobDefenseService.hasShield(mod)) {
 
             if (StorageHelper.getNumberOfThrowawayBlocks(mod) > 0 && !mod.getFoodChain().needsToEat()
-                    && mod.getModSettings().isDodgeProjectiles() && isProjectileClose(mod)) {
-                doingFunkyStuff = true;
+                    && mod.getModSettings().isDodgeProjectiles() && service.isProjectileClose(mod)) {
+                buildingWall = true;
                 setTask(new ProjectileProtectionWallTask(mod));
                 return Proposal.survival(0.65, "projectile_wall").lingering();
             }
@@ -288,7 +161,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
                     if (isRangedOrPoisonous) {
                         annoyingRange = 20;
-                        if (!hasShield(mod)) {
+                        if (!MobDefenseService.hasShield(mod)) {
                             annoyingRange = 35;
                         }
                     }
@@ -327,7 +200,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 int armor = mod.getPlayer().getArmor();
                 float damage = bestSword == null ? 0 : (bestSword.getMaterial().getAttackDamage()) + 1;
 
-                int shield = hasShield(mod) && bestSword != null ? 3 : 0;
+                int shield = MobDefenseService.hasShield(mod) && bestSword != null ? 3 : 0;
 
                 int canDealWith = (int) Math.ceil((armor * 3.6 / 20.0) + (damage * 0.8) + (shield));
 
@@ -383,10 +256,6 @@ public class MobDefenseChain extends SingleTaskChain {
         runAwayTask = mainTask instanceof CustomBaritoneGoalTask running && running.equals(task) ? running : task;
     }
 
-    private static boolean hasShield(AltoClef mod) {
-        return mod.getItemStorage().hasItem(Items.SHIELD) || mod.getItemStorage().hasItemInOffhand(Items.SHIELD);
-    }
-
     private static SwordItem getBestSword(AltoClef mod) {
         Item[] SWORDS = new Item[]{Items.NETHERITE_SWORD, Items.DIAMOND_SWORD, Items.IRON_SWORD, Items.GOLDEN_SWORD,
                 Items.STONE_SWORD, Items.WOODEN_SWORD};
@@ -399,186 +268,6 @@ public class MobDefenseChain extends SingleTaskChain {
             }
         }
         return bestSword;
-    }
-
-    private BlockPos isInsideFireAndOnFire(AltoClef mod) {
-        boolean onFire = mod.getPlayer().isOnFire();
-        if (!onFire) return null;
-        BlockPos p = mod.getPlayer().getBlockPos();
-        BlockPos[] toCheck = new BlockPos[]{
-                p,
-                p.add(1,0,0),
-                p.add(1,0,-1),
-                p.add(0,0,-1),
-                p.add(-1,0,-1),
-                p.add(-1,0,0),
-                p.add(-1,0,1),
-                p.add(0,0,1),
-                p.add(1,0,1)
-        };
-        for (BlockPos check : toCheck) {
-            Block b = mod.getWorld().getBlockState(check).getBlock();
-            if (b instanceof AbstractFireBlock) {
-                return check;
-            }
-        }
-        return null;
-    }
-
-    private void putOutFire(AltoClef mod, BlockPos pos) {
-        Optional<Rotation> reach = LookHelper.getReach(pos);
-        if (reach.isPresent()) {
-            Baritone b = mod.getClientBaritone();
-            if (LookHelper.isLookingAt(mod, pos)) {
-                b.getPathingBehavior().requestPause();
-                b.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
-                return;
-            }
-            LookHelper.lookAt(reach.get());
-        }
-    }
-
-    private void doForceField(AltoClef mod) {
-        killAura.tickStart();
-
-        // Hit all hostiles close to us.
-        List<Entity> entities = mod.getEntityTracker().getCloseEntities();
-        try {
-            for (Entity entity : entities) {
-                boolean shouldForce = false;
-                if (mod.getBehaviour().shouldExcludeFromForcefield(entity)) continue;
-                if (entity instanceof MobEntity) {
-                    if (EntityHelper.isProbablyHostileToPlayer(mod, entity)) {
-                        if (LookHelper.seesPlayer(entity, mod.getPlayer(), 10)) {
-                            shouldForce = true;
-                        }
-                    }
-                } else if (entity instanceof FireballEntity) {
-                    // Ghast ball
-                    shouldForce = true;
-                }
-
-                if (shouldForce) {
-                    killAura.applyAura(entity);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        killAura.tickEnd(mod);
-    }
-
-
-    private CreeperEntity getClosestFusingCreeper(AltoClef mod) {
-        double worstSafety = Float.POSITIVE_INFINITY;
-        CreeperEntity target = null;
-        try {
-            List<CreeperEntity> creepers = mod.getEntityTracker().getTrackedEntities(CreeperEntity.class);
-            for (CreeperEntity creeper : creepers) {
-                if (creeper == null) continue;
-                if (creeper.getClientFuseTime(1) < 0.001) continue;
-
-                // We want to pick the closest creeper, but FIRST pick creepers about to blow
-                // At max fuse, the cost goes to basically zero.
-                double safety = getCreeperSafety(mod.getPlayer().getPos(), creeper);
-                if (safety < worstSafety) {
-                    target = creeper;
-                }
-            }
-        } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
-            // IDK why but these exceptions happen sometimes. It's extremely bizarre and I
-            // have no idea why.
-            Debug.logWarning("Weird Exception caught and ignored while scanning for creepers: " + e.getMessage());
-            return target;
-        }
-        return target;
-    }
-
-    private boolean isProjectileClose(AltoClef mod) {
-        List<CachedProjectile> projectiles = mod.getEntityTracker().getProjectiles();
-        try {
-            for (CachedProjectile projectile : projectiles) {
-                if (projectile.position.squaredDistanceTo(mod.getPlayer().getPos()) < 150) {
-                    boolean isGhastBall = projectile.projectileType == FireballEntity.class;
-                    if (isGhastBall) {
-                        Optional<Entity> ghastBall = mod.getEntityTracker().getClosestEntity(FireballEntity.class);
-                        Optional<Entity> ghast = mod.getEntityTracker().getClosestEntity(GhastEntity.class);
-                        if (ghastBall.isPresent() && ghast.isPresent() && runAwayTask == null
-                                && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
-                            mod.getClientBaritone().getPathingBehavior().requestPause();
-                            LookHelper.lookAt(mod, ghast.get().getEyePos());
-                        }
-                        return false;
-                        // Ignore ghast balls
-                    }
-                    if (projectile.projectileType == DragonFireballEntity.class) {
-                        // Ignore dragon fireballs
-                        continue;
-                    }
-                    if (projectile.projectileType == ArrowEntity.class || projectile.projectileType == SpectralArrowEntity.class || projectile.projectileType == SmallFireballEntity.class) {
-                        // check if the projectile is going away from us
-                        // not so fancy math... this should work better than the previous approach (I hope just adding the velocity doesn't cause any issues..)
-                        PlayerEntity player = mod.getPlayer();
-                        if (player.squaredDistanceTo(projectile.position) < player.squaredDistanceTo(projectile.position.add(projectile.velocity))) {
-                            continue;
-                        }
-                    }
-
-                    Vec3d expectedHit = ProjectileHelper.calculateArrowClosestApproach(projectile, mod.getPlayer());
-
-                    Vec3d delta = mod.getPlayer().getPos().subtract(expectedHit);
-
-                    double horizontalDistanceSq = delta.x * delta.x + delta.z * delta.z;
-                    double verticalDistance = Math.abs(delta.y);
-                    if (horizontalDistanceSq < ARROW_KEEP_DISTANCE_HORIZONTAL * ARROW_KEEP_DISTANCE_HORIZONTAL
-                            && verticalDistance < ARROW_KEEP_DISTANCE_VERTICAL) {
-                        if (mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
-                                && hasShield(mod)) {
-                            mod.getClientBaritone().getPathingBehavior().requestPause();
-                            LookHelper.lookAt(mod, projectile.position.add(0, 0.3, 0));
-                        }
-                        return true;
-                    }
-                }
-            }
-
-        } catch (ConcurrentModificationException e) {
-            Debug.logWarning(e.getMessage());
-        }
-
-        // TODO refactor this into something more reliable for all mobs
-        for (SkeletonEntity skeleton : mod.getEntityTracker().getTrackedEntities(SkeletonEntity.class)) {
-            if (skeleton.distanceTo(mod.getPlayer()) > 10 || !skeleton.canSee(mod.getPlayer())) continue;
-
-            // when the skeleton is about to shoot (it takes 5 ticks to raise the shield)
-            if (skeleton.getItemUseTime() > 15) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private Optional<Entity> getUniversallyDangerousMob(AltoClef mod) {
-        // Wither skeletons are dangerous because of the wither effect. Oof kinda obvious.
-        // If we merely force field them, we will run into them and get the wither effect which will kill us.
-
-        Class<?>[] dangerousMobs = new Class[]{Entities.WARDEN, WitherEntity.class, WitherSkeletonEntity.class,
-                HoglinEntity.class, ZoglinEntity.class, PiglinBruteEntity.class, VindicatorEntity.class};
-
-        double range = SAFE_KEEP_DISTANCE - 2;
-
-        for (Class<?> dangerous : dangerousMobs) {
-            Optional<Entity> entity = mod.getEntityTracker().getClosestEntity(dangerous);
-
-            if (entity.isPresent()) {
-                if (entity.get().squaredDistanceTo(mod.getPlayer()) < range * range && EntityHelper.isAngryAtPlayer(mod, entity.get())) {
-                    return entity;
-                }
-            }
-        }
-
-        return Optional.empty();
     }
 
     private boolean isInDanger(AltoClef mod) {
@@ -622,20 +311,24 @@ public class MobDefenseChain extends SingleTaskChain {
         targetEntity = null;
     }
 
+    public boolean isShielding() {
+        return service.isShielding();
+    }
+
     public void setForceFieldRange(double range) {
-        killAura.setRange(range);
+        service.setForceFieldRange(range);
     }
 
     public void resetForceField() {
-        killAura.setRange(Double.POSITIVE_INFINITY);
+        service.setForceFieldRange(Double.POSITIVE_INFINITY);
     }
 
     public boolean isDoingAcrobatics() {
-        return doingFunkyStuff;
+        return service.isDoingAcrobatics() || buildingWall;
     }
 
     public boolean isPuttingOutFire() {
-        return wasPuttingOutFire;
+        return service.isPuttingOutFire();
     }
 
     @Override

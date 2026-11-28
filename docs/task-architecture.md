@@ -455,8 +455,8 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 1 ✓ | **Pure core** (done: `tasksystem.selection.Score` / `PenaltyBook` / `Selector` with `replay`; `Task.fail()` / `onChildFailed` / `Failure`; stop reason as `Task.stopReason()` read inside `onStop`, so the 179 `onStop(Task)` overrides stay as they are; exceptions in `onTick` → `fail(ERROR)`, rethrown with `debug.throwTaskExceptions`; failed user task → chat + dump): `Score`, selector (relative margin, `minDwell`, penalties), `fail()` / `onChildFailed` (2.4a), `onStop(reason)` replaces `onStop(null)`. Unit tests + replay helper for logged decisions | `feature/strategies` |
 | 2 ✓ (checked in game, kept) | **`StrategyTask` + pilot `CollectObsidianTask`** → speedruns → keep or revise (decision 4). Built: `tasksystem.strategy` (`Strategy`, `StrategyRunner` for composition, e.g. in a `ResourceTask`, `StrategyTask`); obsidian = mine (weight 1, proximity over 256 blocks) / trade (0.5, nether only) / cast (0.2, not in the nether); selections logged as `strategy` | ″ |
 | 3 ✓ | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies; `CollectFoodTask`. The variant task (2.4c) moved behind the shopping list planner (decision 12) | `feature/strategies`, `feature/crafting-strategies` |
-| 4a (built, in-game check open) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
-| 4b | Remaining side effects out of `propose()` into services: eating, force field, shield, drowning, portal pause, chorus fruit | ″ |
+| 4a ✓ (checked in game) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
+| 4b (built, in-game check open) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
 | 4c | `BotState` replaces chain-to-chain calls; hints (2.3a) | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
@@ -476,6 +476,19 @@ Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On 
 - `scheduler.switchMargin` is 0 for now: with 20 % mob defense (0.65) could not interrupt collecting food (0.55).
 - Services run before the chains are asked (before: in between, by registration order).
 - With no user task mob defense no longer ticks its last task just because 0 was the highest number.
+
+### 4b: services
+
+- Order: DeathMenu, PlayerInteractionFix, PreEquip, then each chain's own service in chain order (mob defense, chorus
+  fruit, world survival, eating), all before any chain is asked. Eating therefore sees this tick's shield / creeper
+  flags; the projectile wall and `shouldStop` from the unstuck chain reach it one tick later than before. Mob defense
+  reads a one tick old "needs to eat".
+- `MobDefenseService.phase()` carries the old early returns (off / dangerous mob / creeper / shielding / suppressed /
+  free), the chain only maps it to a proposal and then decides about fighting and fleeing.
+- The portal pause is now also updated while burning or in lava (before: skipped by an early return).
+- Still in `propose()`: looking at and scooping the MLG water, pouring the extinguish water, the unstuck presses.
+- Known, unchanged: `WorldSurvivalService` sets "interaction paused" to false every tick outside a portal and so undoes
+  the pause shielding just asked for (4c: one owner for that flag).
 
 ## 5. Risks
 
