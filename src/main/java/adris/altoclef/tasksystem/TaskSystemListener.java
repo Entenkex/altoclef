@@ -43,6 +43,12 @@ public interface TaskSystemListener {
     }
 
     /**
+     * A strategy selection changed something (switch, pending, none applicable), see {@code StrategyRunner}.
+     */
+    default void strategySelected(Task owner, adris.altoclef.tasksystem.selection.Selector.Selection<String> selection) {
+    }
+
+    /**
      * The task was suspended (chain interrupted), it keeps its state and restarts when its chain runs again.
      */
     default void taskInterrupted(Task task, Task interruptedBy) {

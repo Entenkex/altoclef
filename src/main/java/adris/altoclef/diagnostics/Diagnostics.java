@@ -394,6 +394,25 @@ public final class Diagnostics implements TaskSystemListener {
         }
     }
 
+    @Override
+    public void strategySelected(Task owner, adris.altoclef.tasksystem.selection.Selector.Selection<String> selection) {
+        if (log == null || !config.logTasks.get()) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("owner", String.valueOf(owner));
+        fields.put("chosen", selection.chosen());
+        fields.put("reason", selection.reason().name());
+        fields.put("best", selection.best());
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        for (var c : selection.candidates()) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", c.key());
+            entry.put("score", c.score().map(adris.altoclef.tasksystem.selection.Score::toLog).orElse(null));
+            candidates.add(entry);
+        }
+        fields.put("candidates", candidates);
+        event("strategy", "Strategy " + selection.chosen() + " (" + selection.reason() + ")", fields);
+    }
+
     /**
      * The user task ended because of an unhandled failure.
      */

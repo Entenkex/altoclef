@@ -5,7 +5,11 @@ import adris.altoclef.Debug;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.construction.PlaceObsidianBucketTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.selection.Score;
+import adris.altoclef.tasksystem.strategy.Strategy;
+import adris.altoclef.tasksystem.strategy.StrategyRunner;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
@@ -20,6 +24,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.RaycastContext;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -66,6 +72,7 @@ public class CollectObsidianTask extends ResourceTask {
     @Override
     protected void onResourceStart(AltoClef mod) {
         mod.getBehaviour().push();
+        strategies.start();
 
         mod.getBehaviour().setRayTracingFluidHandling(RaycastContext.FluidHandling.SOURCE_ONLY);
 
@@ -102,78 +109,122 @@ public class CollectObsidianTask extends ResourceTask {
             return _forceCompleteTask;
         }
 
-        Predicate<BlockPos> goodObsidian = (blockPos ->
-                blockPos.isWithinDistance(mod.getPlayer().getPos(), 800)
-                        && WorldHelper.canBreak(blockPos)
-        );
-
-        /*
-        // Check for nearby obsidian
-        // WHY do we do this?
-        //      - because our jank 'portal' task protects our obsidian.
-        boolean obsidianNearby = false;
-        BlockPos start = mod.getPlayer().getBlockPos().add(-3, -3, -3);
-        BlockPos end = mod.getPlayer().getBlockPos().add(3, 3, 3);
-        for (BlockPos pos : WorldUtil.scanRegion(mod, start, end)) {
-            if (mod.getBlockTracker().blockIsValid(pos, Blocks.OBSIDIAN) && !badObsidian.test(pos)) {
-                obsidianNearby = true;
-                break;
-            }
+        Task child = strategies.tick(mod, lastStrategyTask);
+        lastStrategyTask = child;
+        if (child == null) {
+            // Not reachable today (cast is applicable outside the nether, trade inside); kept for safety.
+            setDebugState("No way to get obsidian here");
+            return new TravelExploreTask("obsidian");
         }
-         */
-        if (/*obsidianNearby || */mod.getBlockScanner().anyFound(goodObsidian, Blocks.OBSIDIAN) || mod.getEntityTracker().itemDropped(Items.OBSIDIAN)) {
-            /*
-            // Clear nearby water
-            BlockPos nearestObby = mod.getBlockTracker().getNearestTracking(mod.getPlayer().getPos(), Blocks.OBSIDIAN);
-            if (nearestObby != null) {
-                BlockPos nearestWater = mod.getBlockTracker().getNearestTracking(WorldWorldHelper.toVec3d(nearestObby), blockPos -> !WorldUtil.isSourceBlock(mod, blockPos, true), Blocks.WATER);
+        return child;
+    }
 
-                if (nearestWater != null && nearestWater.getSquaredDistance(nearestObby) < 5 * 5) {
-                    _forceCompleteTask = new ClearLiquidTask(nearestWater);
-                    setDebugState("Clearing water nearby obsidian");
-                    return _forceCompleteTask;
-                }
-            }
-             */
+    // ------------------------------------------------------------------ strategies (pilot, docs/task-architecture.md 2.4)
+    //
+    // Before: a fixed cascade "mine if any obsidian is known (up to 800 blocks away) → trade in the nether → cast".
+    // Now each way is scored; weights keep the old order for the usual cases (known obsidian within a few hundred
+    // blocks beats casting), but an unreachable pool that keeps failing gets a penalty and casting takes over.
 
+    private static final double MINE_WEIGHT = 1.0;
+    private static final double MINE_HALF_DISTANCE = 256;
+    private static final double TRADE_WEIGHT = 0.5;
+    private static final double CAST_WEIGHT = 0.2;
+
+    private final StrategyRunner strategies = new StrategyRunner(this, List.of(
+            new MineExisting(), new TradeWithPiglins(), new CastWithBuckets()));
+    private Task lastStrategyTask;
+
+    private Predicate<BlockPos> goodObsidian(AltoClef mod) {
+        return blockPos -> blockPos.isWithinDistance(mod.getPlayer().getPos(), 800) && WorldHelper.canBreak(blockPos);
+    }
+
+    @Override
+    protected void onChildFailed(Task child, Failure failure) {
+        // Pilot: a failing strategy gets a penalty instead of failing the whole resource task.
+        strategies.onChildFailed(failure);
+    }
+
+    private class MineExisting implements Strategy {
+        @Override
+        public String id() {
+            return "mine";
+        }
+
+        @Override
+        public Optional<Score> evaluate(AltoClef mod) {
+            if (mod.getEntityTracker().itemDropped(Items.OBSIDIAN)) return Optional.of(Score.of(MINE_WEIGHT, 1, 1));
+            Optional<BlockPos> nearest = mod.getBlockScanner().getNearestBlock(goodObsidian(mod), Blocks.OBSIDIAN);
+            return nearest.map(pos -> Score.of(MINE_WEIGHT, 1,
+                    Score.proximity(Math.sqrt(pos.getSquaredDistance(mod.getPlayer().getBlockPos())), MINE_HALF_DISTANCE)));
+        }
+
+        @Override
+        public Task task(AltoClef mod) {
             setDebugState("Mining/Collecting obsidian");
             _placeObsidianTask = null;
             return new MineAndCollectTask(new ItemTarget(Items.OBSIDIAN, _count), new Block[]{Blocks.OBSIDIAN}, MiningRequirement.DIAMOND);
         }
+    }
 
-        if (WorldHelper.getCurrentDimension() == Dimension.NETHER) {
+    private class TradeWithPiglins implements Strategy {
+        @Override
+        public String id() {
+            return "trade";
+        }
+
+        @Override
+        public Optional<Score> evaluate(AltoClef mod) {
+            if (WorldHelper.getCurrentDimension() != Dimension.NETHER) return Optional.empty();
+            return Optional.of(Score.of(TRADE_WEIGHT, 1, 1));
+        }
+
+        @Override
+        public Task task(AltoClef mod) {
             final double AVERAGE_GOLD_PER_OBSIDIAN = 11.475;
-            int gold_buffer = (int) (AVERAGE_GOLD_PER_OBSIDIAN * _count);
+            int goldBuffer = (int) (AVERAGE_GOLD_PER_OBSIDIAN * _count);
             setDebugState("We can't place water, so we're trading for obsidian");
-            return new TradeWithPiglinsTask(gold_buffer, Items.OBSIDIAN, _count);
+            return new TradeWithPiglinsTask(goldBuffer, Items.OBSIDIAN, _count);
+        }
+    }
+
+    private class CastWithBuckets implements Strategy {
+        @Override
+        public String id() {
+            return "cast";
         }
 
-        if (_placeObsidianTask == null) {
-            BlockPos goodPos = getGoodObsidianPosition(mod);
-            if (goodPos != null) {
-                _placeObsidianTask = new PlaceObsidianBucketTask(goodPos);
-            } else {
-                setDebugState("Walking until we find a spot to place obsidian");
-                return new TravelExploreTask("obsidian");
-            }
+        @Override
+        public Optional<Score> evaluate(AltoClef mod) {
+            // Water evaporates in the nether.
+            if (WorldHelper.getCurrentDimension() == Dimension.NETHER) return Optional.empty();
+            return Optional.of(Score.of(CAST_WEIGHT, 1, 1));
         }
-        // Try to see if we can nudge the obsidian placer closer to lava.
-        //noinspection ConstantConditions
-        if (_placeObsidianTask != null && !mod.getItemStorage().hasItem(Items.LAVA_BUCKET)) {
+
+        @Override
+        public Task task(AltoClef mod) {
+            if (_placeObsidianTask == null) {
+                BlockPos goodPos = getGoodObsidianPosition(mod);
+                if (goodPos != null) {
+                    _placeObsidianTask = new PlaceObsidianBucketTask(goodPos);
+                } else {
+                    setDebugState("Walking until we find a spot to place obsidian");
+                    return new TravelExploreTask("obsidian");
+                }
+            }
+            // Try to see if we can nudge the obsidian placer closer to lava.
             // We've moved sort of far away from our post, and this will STOP running when we grab our lava
-            // (which is exactly when we want it to run and no more!
-            if (!_placeObsidianTask.getPos().isWithinDistance(mod.getPlayer().getPos(), 4)) {
+            // (which is exactly when we want it to run and no more!)
+            if (!mod.getItemStorage().hasItem(Items.LAVA_BUCKET)
+                    && !_placeObsidianTask.getPos().isWithinDistance(mod.getPlayer().getPos(), 4)) {
                 BlockPos goodPos = getGoodObsidianPosition(mod);
                 if (goodPos != null) {
                     Debug.logMessage("(nudged obsidian target closer)");
                     _placeObsidianTask = new PlaceObsidianBucketTask(goodPos);
                 }
             }
+            setDebugState("Placing Obsidian");
+            return _placeObsidianTask;
         }
-
-        // lmfao
-        setDebugState("Placing Obsidian");
-        return _placeObsidianTask;
     }
 
     @Override

@@ -171,7 +171,11 @@ Switching only happens at fixed points in that cascade.
       (decaying penalties), `Selector` (relative margin, minDwell, pending on commitment, stable ties, `replay`);
       `Task.fail()` / `onChildFailed` / `isFailed()`, `Task.stopReason()` (FINISHED / FAILED / REPLACED / CANCELLED /
       INTERRUPTED); exceptions in a task → `fail(ERROR)`; failed user task ends with a chat message + dump.
-- [ ] Step 2: `StrategyTask` + pilot `CollectObsidianTask` → speedruns → keep or revise.
+- [x] Step 2 built: `Strategy` / `StrategyRunner` / `StrategyTask`, pilot `CollectObsidianTask` (mine / trade / cast),
+      selections logged as `strategy`, 5 tests.
+- [x] Step 2 checked in game (2026-11-28): overworld cast ↔ mine, 10 obsidian in 5:17; nether trade → mine (ruined
+      portal found), 10 in 5:54; no flipping, no endless retries → kept (decision 4). Penalty after a failure only
+      covered by unit tests so far.
 
 #### 3c. Priorities
 Today: `Task` has one `sub` and no priority. Priorities exist only on chains and
