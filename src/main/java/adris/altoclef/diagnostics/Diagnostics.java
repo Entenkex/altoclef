@@ -529,12 +529,13 @@ public final class Diagnostics implements TaskSystemListener {
         m.put("paused", mod.getExtraBaritoneSettings().isInteractionPaused());
         m.put("pausedBy", mod.getBotState().interactionPause().owners());
         m.put("useKey", mod.getBotState().useKey().owner() == null ? null : mod.getBotState().useKey().owner().name());
-        m.put("shielding", mod.getMobDefenseChain().isShielding());
+        m.put("shielding", mod.getBotState().is(adris.altoclef.botstate.BotState.Flag.SHIELDING));
         m.put("blocking", player.isBlocking());
-        m.put("eating", mod.getFoodChain().isTryingToEat());
+        m.put("eating", mod.getBotState().isEating());
         var screen = MinecraftClient.getInstance().currentScreen;
         m.put("screen", screen == null ? null : screen.getClass().getSimpleName());
         m.put("usingItem", player.isUsingItem());
+        m.put("hints", mod.getBotState().hints().toLog());
         m.put("lava", player.isInLava());
         m.put("ground", player.isOnGround());
         List<String> keys = new ArrayList<>();

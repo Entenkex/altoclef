@@ -458,7 +458,8 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 4a ✓ (checked in game) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
 | 4b ✓ (checked in game) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
 | 4c-1 ✓ (checked in game) | `BotState` with one owner for the use key (`UseKeyArbiter`: eating vs. shield) and for the interaction pause (`InteractionPause`) | ″ |
-| 4c-2 | `BotState` replaces the remaining chain-to-chain calls; hints (2.3a); then rename chains to sources | ″ |
+| 4c-2 (built, in-game check open) | `BotState` flags replace the remaining chain-to-chain calls; hints (2.3a) | ″ |
+| 4d | Rename chains to sources (own commit, no behaviour change, display names kept for the logs) | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |
@@ -503,6 +504,18 @@ Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On 
   effect: the pause while shielding and eating now really holds (before, the portal check reset it every tick).
 - Stopping the bot lets go of the shield and of every pause.
 - Not arbitrated (they run as tasks, not in parallel): lava escape, bow, buckets.
+
+### 4c-2: flags and hints
+
+- Owners `provide` live flags once (`BotState.Flag`: needs to eat, eating, falling, bucket save, chorus fruit, shielding,
+  acrobatics, putting out fire); everyone else asks `BotState`. The getters for the food, mob defense and MLG chain are
+  gone; the user task chain keeps its own (commands).
+- `ProvidesHints` / `TaskHints`, collected after every tick along the path of the chain that ran: `suppressEating` (bed
+  cycles), `combatTarget` / `forceFieldRange` (fighting tasks), `enteringPortal`. They end with the task; logged with the
+  task that gave them (`control.hints`).
+- Changed on purpose: `OneCycleTask` no longer leaves eating switched off for good; "entering a portal" only counts while
+  that task runs (before: also while its tree was interrupted).
+- The unstuck chain interrupts a stuck meal with `interruptEating()` (2 ticks) instead of toggling a flag.
 
 ## 5. Risks
 

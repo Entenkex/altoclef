@@ -61,9 +61,6 @@ public class AltoClef implements ModInitializer {
     // Task chains
     private adris.altoclef.botstate.BotState botState;
     private UserTaskChain userTaskChain;
-    private FoodChain foodChain;
-    private MobDefenseChain mobDefenseChain;
-    private MLGBucketFallChain mlgBucketChain;
     // Trackers
     private ItemStorageTracker storageTracker;
     private ContainerSubTracker containerSubTracker;
@@ -137,11 +134,11 @@ public class AltoClef implements ModInitializer {
 
         // Task chains
         userTaskChain = new UserTaskChain(taskRunner);
-        mobDefenseChain = new MobDefenseChain(taskRunner);
-        mlgBucketChain = new MLGBucketFallChain(taskRunner);
+        new MobDefenseChain(taskRunner);
+        new MLGBucketFallChain(taskRunner);
         new UnstuckChain(taskRunner);
         new WorldSurvivalChain(taskRunner);
-        foodChain = new FoodChain(taskRunner);
+        new FoodChain(taskRunner);
 
         // Trackers
         storageTracker = new ItemStorageTracker(this, trackerManager, container -> containerSubTracker = container);
@@ -554,27 +551,6 @@ public class AltoClef implements ModInitializer {
      */
     public void cancelUserTask() {
         userTaskChain.cancel(this);
-    }
-
-    /**
-     * Takes control away to eat food
-     */
-    public FoodChain getFoodChain() {
-        return foodChain;
-    }
-
-    /**
-     * Takes control away to defend against mobs
-     */
-    public MobDefenseChain getMobDefenseChain() {
-        return mobDefenseChain;
-    }
-
-    /**
-     * Takes control away to perform bucket saves
-     */
-    public MLGBucketFallChain getMLGBucketChain() {
-        return mlgBucketChain;
     }
 
     public void log(String message) {

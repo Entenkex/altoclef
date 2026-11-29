@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.ProvidesHints;
+import adris.altoclef.botstate.TaskHints;
 import adris.altoclef.tasks.DoToClosestBlockTask;
 import adris.altoclef.tasks.construction.compound.ConstructNetherPortalBucketTask;
 import adris.altoclef.tasks.construction.compound.ConstructNetherPortalObsidianTask;
@@ -15,7 +17,7 @@ import net.minecraft.util.math.BlockPos;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-public class EnterNetherPortalTask extends Task {
+public class EnterNetherPortalTask extends Task implements ProvidesHints {
     private final Task getPortalTask;
     private final Dimension targetDimension;
 
@@ -44,6 +46,11 @@ public class EnterNetherPortalTask extends Task {
 
     public EnterNetherPortalTask(Dimension targetDimension) {
         this(null, targetDimension);
+    }
+
+    @Override
+    public void hints(TaskHints hints) {
+        hints.enteringPortal();
     }
 
     @Override

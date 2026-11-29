@@ -83,8 +83,7 @@ public class KillAura {
                 !mod.getEntityTracker().entityFound(PotionEntity.class) &&
                 (Double.isInfinite(forceFieldRange) || entities.get().squaredDistanceTo(mod.getPlayer()) < forceFieldRange * forceFieldRange ||
                         entities.get().squaredDistanceTo(mod.getPlayer()) < 40) &&
-                !mod.getMLGBucketChain().isFalling(mod) && mod.getMLGBucketChain().doneMLG() &&
-                !mod.getMLGBucketChain().isChorusFruiting()) {
+                !mod.getBotState().isLanding()) {
             PlayerSlot offhandSlot = PlayerSlot.OFFHAND_SLOT;
             Item offhandItem = StorageHelper.getItemStackInSlot(offhandSlot).getItem();
             if (entities.get().getClass() != CreeperEntity.class && entities.get().getClass() != HoglinEntity.class &&
@@ -117,8 +116,7 @@ public class KillAura {
                     break;
                 }
 
-                if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                        mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+                if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
                     performDelayedAttack(mod);
                 }
                 break;
@@ -131,8 +129,7 @@ public class KillAura {
     }
 
     private void performDelayedAttack(AltoClef mod) {
-        if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+        if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
             if (forceHit != null) {
                 attack(mod, forceHit, true);
             }
@@ -152,8 +149,7 @@ public class KillAura {
     }
 
     private void performFastestAttack(AltoClef mod) {
-        if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+        if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
             // Just attack whenever you can
             for (Entity entity : targets) {
                 attack(mod, entity);

@@ -2,6 +2,7 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.multiversion.entity.PlayerVer;
 import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
@@ -34,7 +35,6 @@ public class UnstuckChain extends SingleTaskChain {
     private boolean isProbablyStuck = false;
     private int eatingTicks = 0;
     private int lastFoodLevel = 20;
-    private boolean interruptedEating = false;
     private TimerGame shimmyTaskTimer = new TimerGame(5);
     private boolean startedShimmying = false;
 
@@ -110,7 +110,7 @@ public class UnstuckChain extends SingleTaskChain {
 
         // if we are standing on an end portal frame that is NOT filled, get off otherwise we will get stuck
         if (state.getBlock() == Blocks.END_PORTAL_FRAME && !state.get(EndPortalFrameBlock.EYE)) {
-            if (!mod.getFoodChain().isTryingToEat()) {
+            if (!mod.getBotState().isEating()) {
                 isProbablyStuck = true;
 
                 // for now let's just hope the other mechanisms will take care of cases where moving forward will get us in danger
@@ -120,19 +120,13 @@ public class UnstuckChain extends SingleTaskChain {
     }
 
     private void checkEatingGlitch() {
-        FoodChain foodChain = AltoClef.getInstance().getFoodChain();
-
-        if (interruptedEating) {
-            foodChain.shouldStop(false);
-            interruptedEating = false;
-        }
-
+        BotState state = AltoClef.getInstance().getBotState();
         int foodLevel = AltoClef.getInstance().getPlayer().getHungerManager().getFoodLevel();
         boolean ateSomething = foodLevel > lastFoodLevel;
         lastFoodLevel = foodLevel;
 
         // Several meals in a row are no glitch, and with a screen open (chat) the use key does nothing.
-        if (!foodChain.isTryingToEat() || ateSomething) {
+        if (!state.isEating() || ateSomething) {
             eatingTicks = 0;
         } else if (MinecraftClient.getInstance().currentScreen == null) {
             eatingTicks++;
@@ -141,10 +135,9 @@ public class UnstuckChain extends SingleTaskChain {
         if (eatingTicks > 7*20) {
             Debug.logMessage("the bot is probably stuck trying to eat... resetting action");
             adris.altoclef.diagnostics.Diagnostics.get().ifPresent(d -> d.dump("eating_stuck", "trying to eat for 7 s without eating"));
-            foodChain.shouldStop(true);
+            state.interruptEating();
 
             eatingTicks = 0;
-            interruptedEating = true;
             isProbablyStuck = true;
         }
     }

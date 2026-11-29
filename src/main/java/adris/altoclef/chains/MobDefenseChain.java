@@ -2,6 +2,7 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.services.MobDefenseService;
 import adris.altoclef.tasks.construction.ProjectileProtectionWallTask;
@@ -45,7 +46,6 @@ public class MobDefenseChain extends SingleTaskChain {
 
     private final MobDefenseService service = new MobDefenseService(() -> this.runAwayTask != null);
     private final DragonBreathTracker dragonBreathTracker = new DragonBreathTracker();
-    private Entity targetEntity;
     private CustomBaritoneGoalTask runAwayTask;
     private float prevHealth = 20;
     private boolean needsChangeOnAttack = false;
@@ -57,6 +57,10 @@ public class MobDefenseChain extends SingleTaskChain {
     public MobDefenseChain(TaskRunner runner) {
         super(runner);
         runner.addService(service);
+        BotState state = runner.getMod().getBotState();
+        state.provide(BotState.Flag.SHIELDING, service::isShielding);
+        state.provide(BotState.Flag.ACROBATICS, () -> service.isDoingAcrobatics() || buildingWall);
+        state.provide(BotState.Flag.PUTTING_OUT_FIRE, service::isPuttingOutFire);
     }
 
     private static int getDangerousnessScore(List<LivingEntity> toDealWithList) {
@@ -127,7 +131,7 @@ public class MobDefenseChain extends SingleTaskChain {
         // Dodge projectiles
         if (mod.getPlayer().getHealth() <= 10 && !MobDefenseService.hasShield(mod)) {
 
-            if (StorageHelper.getNumberOfThrowawayBlocks(mod) > 0 && !mod.getFoodChain().needsToEat()
+            if (StorageHelper.getNumberOfThrowawayBlocks(mod) > 0 && !mod.getBotState().needsToEat()
                     && mod.getModSettings().isDodgeProjectiles() && service.isProjectileClose(mod)) {
                 buildingWall = true;
                 setTask(new ProjectileProtectionWallTask(mod));
@@ -138,8 +142,8 @@ public class MobDefenseChain extends SingleTaskChain {
             return Proposal.survival(0.65, "dodge_projectiles").lingering();
         }
         // Dodge all mobs cause we boutta die son
-        if (isInDanger(mod) && !escapeDragonBreath(mod) && !mod.getFoodChain().isShouldStop()) {
-            if (targetEntity == null || WorldHelper.isSurroundedByHostiles()) {
+        if (isInDanger(mod) && !escapeDragonBreath(mod) && !mod.getBotState().isEatingSuppressed()) {
+            if (!mod.getBotState().hints().hasCombatTarget() || WorldHelper.isSurroundedByHostiles()) {
                 runAway(new RunAwayFromHostilesTask(DANGER_KEEP_DISTANCE, true));
                 return Proposal.survival(0.70, "in_danger").lingering();
             }
@@ -301,34 +305,6 @@ public class MobDefenseChain extends SingleTaskChain {
             }
         }
         return false;
-    }
-
-    public void setTargetEntity(Entity entity) {
-        targetEntity = entity;
-    }
-
-    public void resetTargetEntity() {
-        targetEntity = null;
-    }
-
-    public boolean isShielding() {
-        return service.isShielding();
-    }
-
-    public void setForceFieldRange(double range) {
-        service.setForceFieldRange(range);
-    }
-
-    public void resetForceField() {
-        service.setForceFieldRange(Double.POSITIVE_INFINITY);
-    }
-
-    public boolean isDoingAcrobatics() {
-        return service.isDoingAcrobatics() || buildingWall;
-    }
-
-    public boolean isPuttingOutFire() {
-        return service.isPuttingOutFire();
     }
 
     @Override

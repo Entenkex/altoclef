@@ -2,6 +2,7 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Settings;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.tasks.resources.CollectFoodTask;
 import adris.altoclef.services.EatingService;
 import adris.altoclef.tasksystem.TaskRunner;
@@ -16,6 +17,9 @@ public class FoodChain extends SingleTaskChain {
     public FoodChain(TaskRunner runner) {
         super(runner);
         runner.addService(eating);
+        BotState state = runner.getMod().getBotState();
+        state.provide(BotState.Flag.NEEDS_TO_EAT, eating::needsToEat);
+        state.provide(BotState.Flag.EATING, eating::isTryingToEat);
     }
 
     @Override
@@ -58,25 +62,5 @@ public class FoodChain extends SingleTaskChain {
     protected void onStop() {
         super.onStop();
         eating.stopEat();
-    }
-
-    public boolean isTryingToEat() {
-        return eating.isTryingToEat();
-    }
-
-    public boolean needsToEat() {
-        return eating.needsToEat();
-    }
-
-    public boolean hasFood() {
-        return eating.hasFood();
-    }
-
-    public void shouldStop(boolean shouldStopInput) {
-        eating.shouldStop(shouldStopInput);
-    }
-
-    public boolean isShouldStop() {
-        return eating.isShouldStop();
     }
 }

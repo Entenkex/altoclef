@@ -2,6 +2,7 @@ package adris.altoclef.chains;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.tasks.movement.MLGBucketTask;
 import adris.altoclef.services.ChorusFruitService;
 import adris.altoclef.tasksystem.ITaskOverridesGrounded;
@@ -32,6 +33,10 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     public MLGBucketFallChain(TaskRunner runner) {
         super(runner);
         runner.addService(chorusFruit);
+        BotState state = runner.getMod().getBotState();
+        state.provide(BotState.Flag.FALLING, () -> isFalling(runner.getMod()));
+        state.provide(BotState.Flag.BUCKET_SAVE, () -> lastMLG != null);
+        state.provide(BotState.Flag.CHORUS_FRUIT, chorusFruit::isActive);
     }
 
     @Override
@@ -112,15 +117,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
         return true;
     }
 
-    public boolean doneMLG() {
-        return lastMLG == null;
-    }
-
-    public boolean isChorusFruiting() {
-        return chorusFruit.isActive();
-    }
-
-    public boolean isFalling(AltoClef mod) {
+    private boolean isFalling(AltoClef mod) {
         if (!mod.getModSettings().shouldAutoMLGBucket()) {
             return false;
         }

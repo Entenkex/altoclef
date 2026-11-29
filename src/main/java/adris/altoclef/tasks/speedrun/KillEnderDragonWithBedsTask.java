@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.speedrun;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.ProvidesHints;
+import adris.altoclef.botstate.TaskHints;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.construction.PlaceBlockTask;
@@ -28,7 +30,8 @@ import net.minecraft.util.math.Vec3d;
 import java.util.Arrays;
 import java.util.List;
 
-public class KillEnderDragonWithBedsTask extends Task {
+public class KillEnderDragonWithBedsTask extends Task implements ProvidesHints {
+    private boolean oneCycling = false;
     private final WaitForDragonAndPearlTask whenNotPerchingTask;
     TimerGame placeBedTimer = new TimerGame(0.6);
     TimerGame waiTimer = new TimerGame(0.3);
@@ -150,13 +153,13 @@ public class KillEnderDragonWithBedsTask extends Task {
                 return performOneCycle(mod, dragon);
             }
         }
-        mod.getFoodChain().shouldStop(false);
+        oneCycling = false;
         // Start our "Not perching task"
         return whenNotPerchingTask;
     }
 
     private Task performOneCycle(AltoClef mod, EnderDragonEntity dragon) {
-        mod.getFoodChain().shouldStop(true);
+        oneCycling = true;
         if (mod.getInputControls().isHeldDown(Input.SNEAK)) {
             mod.getInputControls().release(Input.SNEAK);
         }
@@ -248,8 +251,13 @@ public class KillEnderDragonWithBedsTask extends Task {
     }
 
     @Override
+    public void hints(TaskHints hints) {
+        if (oneCycling) hints.suppressEating();
+    }
+
+    @Override
     protected void onStop(Task interruptTask) {
-        AltoClef.getInstance().getFoodChain().shouldStop(false);
+        oneCycling = false;
     }
 
     @Override

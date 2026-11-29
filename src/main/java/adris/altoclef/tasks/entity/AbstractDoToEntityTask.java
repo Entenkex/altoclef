@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.entity;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.ProvidesHints;
+import adris.altoclef.botstate.TaskHints;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.GetToEntityTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
@@ -26,7 +28,9 @@ import java.util.Optional;
  * <p>
  * The interaction is abstract.
  */
-public abstract class AbstractDoToEntityTask extends Task implements ITaskRequiresGrounded {
+public abstract class AbstractDoToEntityTask extends Task implements ITaskRequiresGrounded, ProvidesHints {
+    private Entity combatTarget = null;
+    private boolean lowerForceField = false;
     protected final MovementProgressChecker progress = new MovementProgressChecker();
     private final double maintainDistance;
     private final double combatGuardLowerRange;
@@ -85,10 +89,10 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
 
         // Oof
         if (checkEntity.isEmpty()) {
-            mod.getMobDefenseChain().resetTargetEntity();
-            mod.getMobDefenseChain().resetForceField();
+            combatTarget = null;
+            lowerForceField = false;
         } else {
-            mod.getMobDefenseChain().setTargetEntity(checkEntity.get());
+            combatTarget = checkEntity.get();
         }
         if (checkEntity.isPresent()) {
             Entity entity = checkEntity.get();
@@ -100,11 +104,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
 
             double sqDist = entity.squaredDistanceTo(mod.getPlayer());
 
-            if (sqDist < combatGuardLowerRange * combatGuardLowerRange) {
-                mod.getMobDefenseChain().setForceFieldRange(combatGuardLowerFieldRadius);
-            } else {
-                mod.getMobDefenseChain().resetForceField();
-            }
+            lowerForceField = sqDist < combatGuardLowerRange * combatGuardLowerRange;
 
             // If we don't specify a maintain distance, default to within 1 block of our reach.
             double maintainDistance = this.maintainDistance >= 0 ? this.maintainDistance : playerReach - 1;
@@ -117,9 +117,8 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
             }
 
             if (mod.getControllerExtras().inRange(entity) && result != null &&
-                    result.getType() == HitResult.Type.ENTITY && !mod.getFoodChain().needsToEat() &&
-                    !mod.getMLGBucketChain().isFalling(mod) && mod.getMLGBucketChain().doneMLG() &&
-                    !mod.getMLGBucketChain().isChorusFruiting() &&
+                    result.getType() == HitResult.Type.ENTITY && !mod.getBotState().needsToEat() &&
+                    !mod.getBotState().isLanding() &&
                     mod.getClientBaritone().getPathingBehavior().isSafeToCancel() &&
                     // In water the player is never "on ground": before, it floated next to a pig without ever
                     // hitting it (close enough not to approach, never allowed to interact) - a frequent stuck case.
@@ -171,10 +170,14 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
 
     @Override
     protected void onStop(Task interruptTask) {
-        AltoClef mod = AltoClef.getInstance();
+        combatTarget = null;
+        lowerForceField = false;
+    }
 
-        mod.getMobDefenseChain().setTargetEntity(null);
-        mod.getMobDefenseChain().resetForceField();
+    @Override
+    public void hints(TaskHints hints) {
+        if (combatTarget != null) hints.combatTarget(combatTarget);
+        if (lowerForceField) hints.forceFieldRange(combatGuardLowerFieldRadius);
     }
 
     protected abstract Optional<Entity> getEntityTarget(AltoClef mod);

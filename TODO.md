@@ -250,8 +250,8 @@ gathered in separate trips.
 Today: `TaskRunner` keeps a flat list of `TaskChain`s that register themselves
 in their constructor; each tick the highest `getPriority()` runs, the rest are interrupted.
 - Progress (branch `feature/scheduler`, steps 4a–4c in `docs/task-architecture.md`): 4a checked in game (9 min: 29 switches,
-  linger works, no thrashing, no deaths; emergencies did not occur). 4b (services) built, **in-game check open**; then
-  4c `BotState` + hints.
+  linger works, no thrashing, no deaths; emergencies did not occur). 4b and 4c-1 (use key, interaction pause) checked in
+  game. 4c-2 (`BotState` flags, hints) built, **in-game check open**; then 4d rename chains to sources.
 - `MobDefenseChain.getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
 - `TaskRunner.tick` returns early when not in game, so `autoReconnect` (`DeathMenuService`) never gets to run.
 - [ ] Turn the runner into a priority scheduler that accepts tasks from several sources.

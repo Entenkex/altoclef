@@ -384,7 +384,7 @@ public class InteractWithBlockTask extends Task {
     private ClickResponse rightClick(AltoClef mod) {
 
         // Don't interact if baritone can't interact.
-        if (mod.getExtraBaritoneSettings().isInteractionPaused() || mod.getFoodChain().needsToEat() ||
+        if (mod.getExtraBaritoneSettings().isInteractionPaused() || mod.getBotState().needsToEat() ||
                 mod.getPlayer().isBlocking())
             return ClickResponse.WAIT_FOR_CLICK;
 

@@ -123,7 +123,7 @@ public class MobDefenseService implements BackgroundService {
         // Run away from creepers
         CreeperEntity blowingUp = getClosestFusingCreeper(mod);
         if (blowingUp != null) {
-            if ((!mod.getFoodChain().needsToEat() || mod.getPlayer().getHealth() < 9)
+            if ((!mod.getBotState().needsToEat() || mod.getPlayer().getHealth() < 9)
                     && hasShield(mod)
                     && !mod.getEntityTracker().entityFound(PotionEntity.class)
                     && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
@@ -154,8 +154,7 @@ public class MobDefenseService implements BackgroundService {
             }
         }
 
-        if (mod.getFoodChain().needsToEat() || mod.getMLGBucketChain().isFalling(mod)
-                || !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isChorusFruiting()) {
+        if (mod.getBotState().needsToEat() || mod.getBotState().isLanding()) {
             killAura.stopShielding(mod);
             stopShielding(mod);
             return Phase.SUPPRESSED;
@@ -189,10 +188,6 @@ public class MobDefenseService implements BackgroundService {
 
     public boolean isPuttingOutFire() {
         return puttingOutFire;
-    }
-
-    public void setForceFieldRange(double range) {
-        killAura.setRange(range);
     }
 
     /** Eating may go first (see {@link UseKeyArbiter}). */
@@ -309,6 +304,7 @@ public class MobDefenseService implements BackgroundService {
     }
 
     private void doForceField(AltoClef mod) {
+        killAura.setRange(mod.getBotState().hints().getForceFieldRange());
         killAura.tickStart();
 
         // Hit all hostiles close to us.

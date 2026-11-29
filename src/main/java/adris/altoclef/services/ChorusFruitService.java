@@ -1,6 +1,7 @@
 package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.tasksystem.BackgroundService;
 import baritone.api.utils.input.Input;
 import net.minecraft.entity.effect.StatusEffects;
@@ -25,7 +26,7 @@ public class ChorusFruitService implements BackgroundService {
     @Override
     public void tick() {
         AltoClef mod = AltoClef.getInstance();
-        if (mod.getMLGBucketChain().isFalling(mod)) return;
+        if (mod.getBotState().is(BotState.Flag.FALLING)) return;
         if (mod.getPlayer().hasStatusEffect(StatusEffects.LEVITATION) &&
                 !mod.getPlayer().getItemCooldownManager().isCoolingDown(Items.CHORUS_FRUIT) &&
                 mod.getPlayer().getActiveStatusEffects().get(StatusEffects.LEVITATION).getDuration() <= 70 &&

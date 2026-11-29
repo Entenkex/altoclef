@@ -77,6 +77,7 @@ public class TaskRunner {
         } else {
             statusReport = " (no chain running) ";
         }
+        if (mod != null) mod.getBotState().collectHints(chosen == null ? List.of() : chosen.getTasks());
         TaskSystemListener.get().runnerTicked(decision, previous, chosen);
     }
 

@@ -1,6 +1,7 @@
 package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.settings.Setting;
@@ -35,7 +36,6 @@ public class EatingService implements BackgroundService {
     private boolean isTryingToEat = false;
     private boolean requestFillup = false;
     private boolean hasFood = false;
-    private boolean shouldStop = false;
     private boolean blocked = true;
     private int foodScore = 0;
     private int lastFoodLevel = 20;
@@ -83,7 +83,7 @@ public class EatingService implements BackgroundService {
          */
         //FIXME should check if currently fighting
         if (hasFood && (needsToEat() || requestFillup) && cachedPerfectFood.isPresent() &&
-                !mod.getMLGBucketChain().isChorusFruiting()) {
+                !mod.getBotState().is(BotState.Flag.CHORUS_FRUIT)) {
             // The shield may go first. Asking also tells it that we are waiting.
             UseKeyArbiter useKey = mod.getBotState().useKey();
             boolean needed = needsToEat();
@@ -113,8 +113,8 @@ public class EatingService implements BackgroundService {
     private boolean speaksAgainstEating(AltoClef mod) {
         if (WorldHelper.isInNetherPortal()) return true;
         // do not interrupt defending from mobs by eating
-        if (mod.getMobDefenseChain().isPuttingOutFire()
-                || mod.getMobDefenseChain().isDoingAcrobatics()) {
+        if (mod.getBotState().is(BotState.Flag.PUTTING_OUT_FIRE)
+                || mod.getBotState().is(BotState.Flag.ACROBATICS)) {
             return true;
         }
         dragonBreathTracker.updateBreath(mod);
@@ -125,7 +125,8 @@ public class EatingService implements BackgroundService {
         // do NOT eat while in lava if we are escaping it
         if (mod.getPlayer().isInLava()) return true;
         // We're in danger, don't eat now!!
-        return !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isFalling(mod) || shouldStop;
+        return mod.getBotState().is(BotState.Flag.BUCKET_SAVE) || mod.getBotState().is(BotState.Flag.FALLING)
+                || mod.getBotState().isEatingSuppressed();
     }
 
     /** Something speaks against eating right now (shielding, falling, lava, portal, switched off, ...). */
@@ -144,14 +145,6 @@ public class EatingService implements BackgroundService {
 
     public boolean hasFood() {
         return hasFood;
-    }
-
-    public void shouldStop(boolean shouldStopInput) {
-        shouldStop = shouldStopInput;
-    }
-
-    public boolean isShouldStop() {
-        return shouldStop;
     }
 
     private void startEat(AltoClef mod, Item food) {
@@ -194,7 +187,7 @@ public class EatingService implements BackgroundService {
     }
 
     public boolean needsToEat() {
-        if (!hasFood() || shouldStop) {
+        if (!hasFood() || AltoClef.getInstance().getBotState().isEatingSuppressed()) {
             return false;
         }
 

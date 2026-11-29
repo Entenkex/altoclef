@@ -21,7 +21,7 @@ public class PreEquipItemService implements BackgroundService {
     }
 
     private void update(AltoClef mod) {
-        if (mod.getFoodChain().isTryingToEat()) return;
+        if (mod.getBotState().isEating()) return;
 
         TaskChain currentChain = mod.getTaskRunner().getCurrentTaskChain();
         if (currentChain == null) return;
