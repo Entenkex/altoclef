@@ -5,6 +5,8 @@ Status: **design agreed** (decisions in section 7), no code yet. Branch `feature
 
 ## 1. What exists today
 
+(Before the scheduler: "chains" are called sources since step 4d.)
+
 ### 1.1 Runner and chains
 
 | Part | What it does | Problems |
@@ -454,11 +456,68 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 0b ✓ | **Exploration** (2.7, implemented without `LoadChunksAroundTask`; speedrun comparison open): `MoveAwayTask`, `TravelExploreTask`, `LoadChunksAroundTask`, exploration memory; replace the 38 `TimeoutWanderTask` uses. Works on today's task tree; compared against the baseline (time in water, distance covered, unstuck count) | `feature/exploration` |
 | 1 ✓ | **Pure core** (done: `tasksystem.selection.Score` / `PenaltyBook` / `Selector` with `replay`; `Task.fail()` / `onChildFailed` / `Failure`; stop reason as `Task.stopReason()` read inside `onStop`, so the 179 `onStop(Task)` overrides stay as they are; exceptions in `onTick` → `fail(ERROR)`, rethrown with `debug.throwTaskExceptions`; failed user task → chat + dump): `Score`, selector (relative margin, `minDwell`, penalties), `fail()` / `onChildFailed` (2.4a), `onStop(reason)` replaces `onStop(null)`. Unit tests + replay helper for logged decisions | `feature/strategies` |
 | 2 ✓ (checked in game, kept) | **`StrategyTask` + pilot `CollectObsidianTask`** → speedruns → keep or revise (decision 4). Built: `tasksystem.strategy` (`Strategy`, `StrategyRunner` for composition, e.g. in a `ResourceTask`, `StrategyTask`); obsidian = mine (weight 1, proximity over 256 blocks) / trade (0.5, nether only) / cast (0.2, not in the nether); selections logged as `strategy` | ″ |
-| 3 | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies, `CraftWithMatching*` → one "choose a variant" task (2.4c) incl. the last-resort grids in `Collect*` variant tasks / `CollectBedTask`; `CollectFoodTask` | ″ or follow-up branch |
-| 4 | **Scheduler**: core with sources (tiers, emergency preemption, commitment), existing chains as adapters (float priorities mapped onto tiers, today's decisions kept 1:1), side effects out of `getPriority()` into services, `BotState` replaces chain-to-chain calls, hints (2.3a), `@tasks`. In-game test: falling, lava, creeper, food, user task | `feature/scheduler` |
+| 3 ✓ | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies; `CollectFoodTask`. The variant task (2.4c) moved behind the shopping list planner (decision 12) | `feature/strategies`, `feature/crafting-strategies` |
+| 4a ✓ (checked in game) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
+| 4b ✓ (checked in game) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
+| 4c-1 ✓ (checked in game) | `BotState` with one owner for the use key (`UseKeyArbiter`: eating vs. shield) and for the interaction pause (`InteractionPause`) | ″ |
+| 4c-2 ✓ (checked in game) | `BotState` flags replace the remaining chain-to-chain calls; hints (2.3a) | ″ |
+| 4d ✓ | Chains renamed to sources (`TaskChain` → `TaskSource`, package `sources`, …; display names, log fields and settings keys kept) | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |
+
+### 4a: what changed against the float priorities
+
+Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On purpose different:
+- EMERGENCY: fall > lava > fire > creeper. A creeper is one from fuse 0.5 on (before: 75); below that it stays in
+  SURVIVAL with its old value, so e.g. "extinguish" (0.90) now loses to a creeper at fuse 0.5–0.8. A full-fuse creeper
+  used to tie with falling / lava and win by registration order.
+- Ties made explicit: shield 0.60 > portal stuck 0.59 > pick water up 0.58; unstuck 0.56 > collect food 0.55
+  (the running source wins ties now, so unstuck at 0.55 could not have interrupted food).
+- Mob defense "nothing to do" (was priority 0) is `RELEASED`: fight / flee proposals linger for
+  `scheduler.lingerTicks` (40). Shielding itself does not linger (its shield is already down).
+- Commitment (`ITaskCanForce`) delays a switch between sources for at most `scheduler.maxCommitTicks` (20).
+- `scheduler.switchMargin` is 0 for now: with 20 % mob defense (0.65) could not interrupt collecting food (0.55).
+- Services run before the chains are asked (before: in between, by registration order).
+- With no user task mob defense no longer ticks its last task just because 0 was the highest number.
+
+### 4b: services
+
+- Order: DeathMenu, PlayerInteractionFix, PreEquip, then each chain's own service in chain order (mob defense, chorus
+  fruit, world survival, eating), all before any chain is asked. Eating therefore sees this tick's shield / creeper
+  flags; the projectile wall and `shouldStop` from the unstuck chain reach it one tick later than before. Mob defense
+  reads a one tick old "needs to eat".
+- `MobDefenseService.phase()` carries the old early returns (off / dangerous mob / creeper / shielding / suppressed /
+  free), the chain only maps it to a proposal and then decides about fighting and fleeing.
+- The portal pause is now also updated while burning or in lava (before: skipped by an early return).
+- Fix after the 4b test (died in lava, 72 ticks without moving, cause open): while falling / lava / fire controls the
+  player, mob defense keeps the shield down and does not turn to mobs (`TaskRunner.runningEmergency()`). Flight
+  recorder snapshots have a `control` part (Baritone pathing / calculating / goal, paused, shielding, keys, lava).
+- Still in `propose()`: looking at and scooping the MLG water, pouring the extinguish water, the unstuck presses.
+
+### 4c-1: use key and interaction pause
+
+- `UseKeyArbiter`: a meal runs to its end (max 50 ticks) unless a creeper is about to blow, 5 health were lost since it
+  began, or it is stuck; a shield with a hungry bot behind it yields after 40 ticks and the next meal is protected; a
+  raised shield stays up at least 10 ticks. Replaces the "is shielding / is blocking" checks in the eating code.
+- A needed meal counts as needed until it is eaten (max 50 ticks): first test, hunger 12 → 11 ended "fits perfectly" and
+  mob defense took the sword mid-meal. Filling up beyond a needed meal gives way to the shield at once.
+- `InteractionPause`: owners (eat, shield, killAura, portal, chorus, bucket, killDragon); ends with the last one. New in
+  effect: the pause while shielding and eating now really holds (before, the portal check reset it every tick).
+- Stopping the bot lets go of the shield and of every pause.
+- Not arbitrated (they run as tasks, not in parallel): lava escape, bow, buckets.
+
+### 4c-2: flags and hints
+
+- Owners `provide` live flags once (`BotState.Flag`: needs to eat, eating, falling, bucket save, chorus fruit, shielding,
+  acrobatics, putting out fire); everyone else asks `BotState`. The getters for the food, mob defense and MLG chain are
+  gone; the user task chain keeps its own (commands).
+- `ProvidesHints` / `TaskHints`, collected after every tick along the path of the chain that ran: `suppressEating` (bed
+  cycles), `combatTarget` / `forceFieldRange` (fighting tasks), `enteringPortal`. They end with the task; logged with the
+  task that gave them (`control.hints`).
+- Changed on purpose: `OneCycleTask` no longer leaves eating switched off for good; "entering a portal" only counts while
+  that task runs (before: also while its tree was interrupted).
+- The unstuck chain interrupts a stuck meal with `interruptEating()` (2 ticks) instead of toggling a flag.
 
 ## 5. Risks
 
@@ -519,5 +578,9 @@ is merged to `main` after the review, and all step branches start from `main`.
 11. **Recipe adapters (Q7)**: 2.5b is split. The mechanical part (crafting tasks on `recipes.Recipe`, old types and
     adapters removed) is step R on `feature/recipe-cleanup`, after step 0 and before the baseline runs. Variant tasks
     (2.4c) and recipe book vs. manual go with the strategies in step 3.
+
+12. **Scheduler before the variant task** (2026-11-28, after step 3): the variant task (2.4c, 15 `CraftWithMatching*`
+    classes) comes after the shopping list planner (TODO step 4), which decides which variants are needed; the
+    scheduler (step 4 here) is done first because of the mob defense flip-flop.
 
 All open questions are settled; the draft is ready for implementation, starting with step 0.

@@ -26,7 +26,7 @@ public class HeroTask extends Task {
     protected Task onTick() {
         AltoClef mod = AltoClef.getInstance();
 
-        if (mod.getFoodChain().needsToEat()) {
+        if (mod.getBotState().needsToEat()) {
             setDebugState("Eat first.");
             return null;
         }

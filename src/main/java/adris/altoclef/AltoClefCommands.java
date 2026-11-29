@@ -49,7 +49,8 @@ public class AltoClefCommands {
                 new ScanCommand(),
                 new GiveCommand(),
                 new DumpCommand(),
-                new SummaryCommand()
+                new SummaryCommand(),
+                new TasksCommand()
         );
     }
 }

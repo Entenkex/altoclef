@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.speedrun;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.ProvidesHints;
+import adris.altoclef.botstate.TaskHints;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.ItemHelper;
@@ -18,7 +20,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
-public class OneCycleTask extends Task {
+public class OneCycleTask extends Task implements ProvidesHints {
 
     TimerGame placeBedTimer = new TimerGame(0.6);
     TimerGame waiTimer = new TimerGame(0.3);
@@ -27,10 +29,15 @@ public class OneCycleTask extends Task {
 
 
     @Override
+    public void hints(TaskHints hints) {
+        // Not in the middle of a bed cycle.
+        hints.suppressEating();
+    }
+
+    @Override
     protected Task onTick() {
         AltoClef mod = AltoClef.getInstance();
 
-        mod.getFoodChain().shouldStop(true);
         mod.getSlotHandler().forceEquipItemToOffhand(Items.AIR);
 
         if (mod.getInputControls().isHeldDown(Input.SNEAK)) {

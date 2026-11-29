@@ -221,7 +221,7 @@ public class KillEnderDragonTask extends Task {
         }
 
         private void hit(AltoClef mod) {
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
+            mod.getBotState().interactionPause().pause("killDragon");
             if (!_wasHitting) {
                 _wasHitting = true;
                 _wasReleased = false;
@@ -242,7 +242,7 @@ public class KillEnderDragonTask extends Task {
                 _wasHitting = false;
                 // Code duplication maybe?
                 //mod.getControllerExtras().mouseClickOverride(0, false);
-                mod.getExtraBaritoneSettings().setInteractionPaused(false);
+                mod.getBotState().interactionPause().resume("killDragon");
                 _hitResetTimer.reset();
             }
         }
@@ -252,7 +252,7 @@ public class KillEnderDragonTask extends Task {
                 //MinecraftClient.getInstance().options.keyAttack.setPressed(false);
                 if (!_wasReleased) {
                     //mod.getControllerExtras().mouseClickOverride(0, false);
-                    mod.getExtraBaritoneSettings().setInteractionPaused(false);
+                    mod.getBotState().interactionPause().resume("killDragon");
                     _wasReleased = true;
                 }
                 _wasHitting = false;
@@ -373,7 +373,7 @@ public class KillEnderDragonTask extends Task {
             mod.getClientBaritone().getCustomGoalProcess().onLostControl();
             mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, false);
             //mod.getControllerExtras().mouseClickOverride(0, false);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("killDragon");
         }
 
         @Override

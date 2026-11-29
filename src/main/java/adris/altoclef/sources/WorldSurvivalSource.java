@@ -1,14 +1,16 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.DoToClosestBlockTask;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.PutOutFireTask;
-import adris.altoclef.tasks.movement.EnterNetherPortalTask;
 import adris.altoclef.tasks.movement.EscapeFromLavaTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
+import adris.altoclef.services.WorldSurvivalService;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -25,16 +27,16 @@ import net.minecraft.util.math.Direction;
 
 import java.util.Optional;
 
-public class WorldSurvivalChain extends SingleTaskChain {
+public class WorldSurvivalSource extends SingleTaskSource {
 
     private final TimerGame wasInLavaTimer = new TimerGame(1);
-    private final TimerGame portalStuckTimer = new TimerGame(5);
-    private boolean wasAvoidingDrowning;
+    private final WorldSurvivalService service = new WorldSurvivalService();
 
     private BlockPos _extinguishWaterPosition;
 
-    public WorldSurvivalChain(TaskRunner runner) {
+    public WorldSurvivalSource(TaskRunner runner) {
         super(runner);
+        runner.addService(service);
     }
 
     @Override
@@ -43,24 +45,24 @@ public class WorldSurvivalChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
-        if (!AltoClef.inGame()) return Float.NEGATIVE_INFINITY;
+    public Proposal propose() {
+        if (!AltoClef.inGame()) return Proposal.NONE;
 
         AltoClef mod = AltoClef.getInstance();
-
-        // Drowning
-        handleDrowning(mod);
 
         // Lava Escape
         if (isInLavaOhShit(mod) && mod.getBehaviour().shouldEscapeLava()) {
             setTask(new EscapeFromLavaTask(mod));
-            return 100;
+            if (mainTask instanceof EscapeFromLavaTask escape) {
+                escape.getWaterPlacedPos().ifPresent(pos -> _extinguishWaterPosition = pos);
+            }
+            return Proposal.emergency(Emergency.LAVA);
         }
 
         // Fire escape
         if (isInFire(mod)) {
             setTask(new DoToClosestBlockTask(PutOutFireTask::new, Blocks.FIRE, Blocks.SOUL_FIRE));
-            return 100;
+            return Proposal.emergency(Emergency.FIRE);
         }
 
         // Extinguish with water
@@ -78,62 +80,40 @@ public class WorldSurvivalChain extends SingleTaskChain {
                                     _extinguishWaterPosition = targetWaterPos;
                                     mod.getInputControls().tryPress(Input.CLICK_RIGHT);
                                     setTask(null);
-                                    return 90;
+                                    return Proposal.survival(0.90, "extinguish");
                                 }
                             }
                         }
                     }
                 }
                 setTask(new DoToClosestBlockTask(GetToBlockTask::new, Blocks.WATER));
-                return 90;
-            } else if (mod.getItemStorage().hasItem(Items.BUCKET) && _extinguishWaterPosition != null && mod.getBlockScanner().isBlockAtPosition(_extinguishWaterPosition, Blocks.WATER)) {
+                return Proposal.survival(0.90, "extinguish");
+            } else if (mod.getItemStorage().hasItem(Items.BUCKET) && _extinguishWaterPosition != null && mod.getBlockScanner().isBlockAtPosition(_extinguishWaterPosition, Blocks.WATER)
+                    && !isLavaNear(mod, _extinguishWaterPosition)) {
                 // Pick up the water
                 setTask(new InteractWithBlockTask(new ItemTarget(Items.BUCKET, 1), Direction.UP, _extinguishWaterPosition.down(), true));
-                return 60;
+                return Proposal.survival(0.58, "pick_up_water");
             } else {
                 _extinguishWaterPosition = null;
             }
         }
 
-        // Portal stuck
-        if (isStuckInNetherPortal()) {
-            // We can't break or place while inside a portal (not really)
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
-        } else {
-            // We're no longer stuck, but we might want to move AWAY from our stuck position.
-            portalStuckTimer.reset();
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
-        }
-        if (portalStuckTimer.elapsed()) {
+        if (service.isStuckInPortal()) {
             // We're stuck inside a portal, so get out.
             // Don't allow breaking while we're inside the portal.
             setTask(new SafeRandomShimmyTask());
-            return 60;
+            return Proposal.survival(0.59, "stuck_in_portal");
         }
 
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
-    private void handleDrowning(AltoClef mod) {
-        // Swim
-        boolean avoidedDrowning = false;
-        if (mod.getModSettings().shouldAvoidDrowning()) {
-            if (!mod.getClientBaritone().getPathingBehavior().isPathing()) {
-                if (mod.getPlayer().isTouchingWater() && mod.getPlayer().getAir() < mod.getPlayer().getMaxAir()) {
-                    // Swim up!
-                    mod.getInputControls().hold(Input.JUMP);
-                    //mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.JUMP, true);
-                    avoidedDrowning = true;
-                    wasAvoidingDrowning = true;
-                }
-            }
+    /** Scooping up the water would let this lava flow back in. */
+    private static boolean isLavaNear(AltoClef mod, BlockPos center) {
+        for (BlockPos pos : BlockPos.iterate(center.add(-2, -1, -2), center.add(2, 1, 2))) {
+            if (mod.getWorld().getBlockState(pos).getBlock() == Blocks.LAVA) return true;
         }
-        // Stop swimming up if we just swam.
-        if (wasAvoidingDrowning && !avoidedDrowning) {
-            wasAvoidingDrowning = false;
-            mod.getInputControls().release(Input.JUMP);
-            //mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.JUMP, false);
-        }
+        return false;
     }
 
     private boolean isInLavaOhShit(AltoClef mod) {
@@ -154,11 +134,6 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
         }
         return false;
-    }
-
-    private boolean isStuckInNetherPortal() {
-        return WorldHelper.isInNetherPortal()
-                && !AltoClef.getInstance().getUserTaskChain().getCurrentTask().thisOrChildSatisfies(task -> task instanceof EnterNetherPortalTask);
     }
 
     @Override

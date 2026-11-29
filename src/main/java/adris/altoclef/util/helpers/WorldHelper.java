@@ -357,8 +357,8 @@ public interface WorldHelper {
     }
 
     static Iterable<BlockPos> getBlocksTouchingBox(Box box) {
-        BlockPos min = new BlockPos((int) box.minX, (int) box.minY, (int) box.minZ);
-        BlockPos max = new BlockPos((int) box.maxX, (int) box.maxY, (int) box.maxZ);
+        BlockPos min = new BlockPos(MathHelper.floor(box.minX), MathHelper.floor(box.minY), MathHelper.floor(box.minZ));
+        BlockPos max = new BlockPos(MathHelper.floor(box.maxX), MathHelper.floor(box.maxY), MathHelper.floor(box.maxZ));
         return scanRegion(min, max);
     }
 

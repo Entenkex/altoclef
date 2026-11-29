@@ -2,7 +2,7 @@ package adris.altoclef;
 
 
 import adris.altoclef.butler.Butler;
-import adris.altoclef.chains.*;
+import adris.altoclef.sources.*;
 import adris.altoclef.trackers.BlockScanner;
 import adris.altoclef.commandsystem.CommandExecutor;
 import adris.altoclef.commandsystem.TabCompleter;
@@ -58,11 +58,9 @@ public class AltoClef implements ModInitializer {
     private TrackerManager trackerManager;
     private BotBehaviour botBehaviour;
     private PlayerExtraController extraController;
-    // Task chains
-    private UserTaskChain userTaskChain;
-    private FoodChain foodChain;
-    private MobDefenseChain mobDefenseChain;
-    private MLGBucketFallChain mlgBucketChain;
+    // Task sources
+    private adris.altoclef.botstate.BotState botState;
+    private UserTaskSource userTaskSource;
     // Trackers
     private ItemStorageTracker storageTracker;
     private ContainerSubTracker containerSubTracker;
@@ -123,21 +121,24 @@ public class AltoClef implements ModInitializer {
 
         // Central Managers
         commandExecutor = new CommandExecutor(this);
+        botState = new adris.altoclef.botstate.BotState(paused -> getExtraBaritoneSettings().setInteractionPaused(paused));
         taskRunner = new TaskRunner(this);
         trackerManager = new TrackerManager(this);
         botBehaviour = new BotBehaviour(this);
         extraController = new PlayerExtraController(this);
 
-        // Task chains
-        userTaskChain = new UserTaskChain(taskRunner);
-        mobDefenseChain = new MobDefenseChain(taskRunner);
-        new DeathMenuChain(taskRunner);
-        new PlayerInteractionFixChain(taskRunner);
-        mlgBucketChain = new MLGBucketFallChain(taskRunner);
-        new UnstuckChain(taskRunner);
-        new PreEquipItemChain(taskRunner);
-        new WorldSurvivalChain(taskRunner);
-        foodChain = new FoodChain(taskRunner);
+        // Background services
+        taskRunner.addService(new adris.altoclef.services.DeathMenuService());
+        taskRunner.addService(new adris.altoclef.services.PlayerInteractionFixService());
+        taskRunner.addService(new adris.altoclef.services.PreEquipItemService());
+
+        // Task sources
+        userTaskSource = new UserTaskSource(taskRunner);
+        new MobDefenseSource(taskRunner);
+        new MLGBucketFallSource(taskRunner);
+        new UnstuckSource(taskRunner);
+        new WorldSurvivalSource(taskRunner);
+        new FoodSource(taskRunner);
 
         // Trackers
         storageTracker = new ItemStorageTracker(this, trackerManager, container -> containerSubTracker = container);
@@ -166,6 +167,7 @@ public class AltoClef implements ModInitializer {
         adris.altoclef.tasks.speedrun.BeatMinecraftConfig.get();
         adris.altoclef.tasks.movement.MLGBucketTask.registerSettings();
         adris.altoclef.diagnostics.DiagnosticsConfig.get();
+        adris.altoclef.tasksystem.scheduler.SchedulerConfig.get();
 
         // Load settings
         adris.altoclef.Settings.load(newSettings -> {
@@ -176,8 +178,8 @@ public class AltoClef implements ModInitializer {
                             != Items.GRAVEL).toList();
             getClientBaritoneSettings().acceptableThrowawayItems.value.addAll(baritoneCanPlace);
             // If we should run an idle command...
-            if ((!getUserTaskChain().isActive() || getUserTaskChain().isRunningIdleTask()) && getModSettings().shouldRunIdleCommandWhenNotActive()) {
-                getUserTaskChain().signalNextTaskToBeIdleTask();
+            if ((!getUserTaskSource().isActive() || getUserTaskSource().isRunningIdleTask()) && getModSettings().shouldRunIdleCommandWhenNotActive()) {
+                getUserTaskSource().signalNextTaskToBeIdleTask();
                 getCommandExecutor().executeWithPrefix(getModSettings().getIdleCommand());
             }
             // Don't break blocks or place blocks where we are explicitly protected.
@@ -252,11 +254,11 @@ public class AltoClef implements ModInitializer {
     }
 
     public void stopTasks() {
-        if (userTaskChain != null) {
-            userTaskChain.cancel(this);
+        if (userTaskSource != null) {
+            userTaskSource.cancel(this);
         }
-        if (taskRunner.getCurrentTaskChain() != null) {
-            taskRunner.getCurrentTaskChain().stop();
+        if (taskRunner.getCurrentTaskSource() != null) {
+            taskRunner.getCurrentTaskSource().stop();
         }
         commandStatusOverlay.resetTimer();
     }
@@ -339,18 +341,25 @@ public class AltoClef implements ModInitializer {
     }
 
     /**
-     * Runs the highest priority task chain
-     * (task chains run the task tree)
+     * Runs the highest priority task source
+     * (task sources run the task tree)
      */
     public TaskRunner getTaskRunner() {
         return taskRunner;
     }
 
     /**
-     * The user task chain (runs your command. Ex. Get Diamonds, Beat the Game)
+     * State shared between task sources, services and tasks
      */
-    public UserTaskChain getUserTaskChain() {
-        return userTaskChain;
+    public adris.altoclef.botstate.BotState getBotState() {
+        return botState;
+    }
+
+    /**
+     * The user task source (runs your command. Ex. Get Diamonds, Beat the Game)
+     */
+    public UserTaskSource getUserTaskSource() {
+        return userTaskSource;
     }
 
     /**
@@ -534,35 +543,14 @@ public class AltoClef implements ModInitializer {
      * Run a user task
      */
     public void runUserTask(Task task, Runnable onFinish) {
-        userTaskChain.runTask(this, task, onFinish);
+        userTaskSource.runTask(this, task, onFinish);
     }
 
     /**
      * Cancel currently running user task
      */
     public void cancelUserTask() {
-        userTaskChain.cancel(this);
-    }
-
-    /**
-     * Takes control away to eat food
-     */
-    public FoodChain getFoodChain() {
-        return foodChain;
-    }
-
-    /**
-     * Takes control away to defend against mobs
-     */
-    public MobDefenseChain getMobDefenseChain() {
-        return mobDefenseChain;
-    }
-
-    /**
-     * Takes control away to perform bucket saves
-     */
-    public MLGBucketFallChain getMLGBucketChain() {
-        return mlgBucketChain;
+        userTaskSource.cancel(this);
     }
 
     public void log(String message) {

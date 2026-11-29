@@ -20,12 +20,21 @@ import java.util.Optional;
 /**
  * Crafts an item within the 2x2 inventory crafting grid.
  */
-public class CraftInInventoryTask extends ResourceTask {
+/**
+ * Marked as {@link adris.altoclef.tasksystem.ITaskUsesCraftingGrid}: the grid holds this task's own ingredients. Without
+ * the mark a freshly (re)started instance has no child yet, so its own {@code ResourceTask} housekeeping (and every
+ * parent's) took the filled grid for leftovers and cleared it - a loop every 15 ticks (2026-11-28, planks for a
+ * wooden pickaxe: 92 x "Breaking the crafting grid").
+ */
+public class CraftInInventoryTask extends ResourceTask implements adris.altoclef.tasksystem.ITaskUsesCraftingGrid {
 
     private final CraftTarget _target;
     private final boolean _collect;
     private final boolean _ignoreUncataloguedSlots;
     private boolean _fullCheckFailed = false;
+    /** Recipe book vs. manual (step 3); created lazily, keeps its penalties across restarts. */
+    private adris.altoclef.tasksystem.strategy.StrategyRunner craftWays;
+    private Task lastCraftChild;
 
     public CraftInInventoryTask(CraftTarget target, boolean collect, boolean ignoreUncataloguedSlots) {
         super(new ItemTarget(target.getOutputItem(), target.getTargetCount()));
@@ -93,16 +102,19 @@ public class CraftInInventoryTask extends ResourceTask {
         // No need to free inventory, output gets picked up.
 
         setDebugState("Crafting in inventory... for " + toGet);
-        // Recipe book only if the game's recipe was found and is unlocked, otherwise craft by hand
-        // (before, the recipe book task waited forever when no recipe matched).
-        if (mod.getModSettings().shouldUseCraftingBookToCraft()) {
-            var recipeToSend = _target.gameRecipe();
-            var player = net.minecraft.client.MinecraftClient.getInstance().player;
-            if (recipeToSend.isPresent() && player != null && player.getRecipeBook().contains(recipeToSend.get().id())) {
-                return new CraftGenericWithRecipeBooksTask(_target);
-            }
+        // Recipe book (if unlocked) vs. by hand as strategies; no output for 15 s switches to the other way.
+        if (craftWays == null) craftWays = CraftStrategies.create(this, _target);
+        lastCraftChild = craftWays.tick(mod, lastCraftChild);
+        return lastCraftChild;
+    }
+
+    @Override
+    protected void onChildFailed(Task child, adris.altoclef.tasksystem.Failure failure) {
+        if (craftWays != null && (child instanceof CraftGenericWithRecipeBooksTask || child instanceof CraftGenericManuallyTask)) {
+            craftWays.onChildFailed(failure);
+            return;
         }
-        return new CraftGenericManuallyTask(_target);
+        super.onChildFailed(child, failure);
     }
 
     @Override

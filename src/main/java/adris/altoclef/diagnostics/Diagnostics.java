@@ -7,9 +7,12 @@ import adris.altoclef.eventbus.events.TaskFinishedEvent;
 import adris.altoclef.mixins.DeathScreenAccessor;
 import adris.altoclef.settings.SettingsService;
 import adris.altoclef.tasksystem.Task;
-import adris.altoclef.tasksystem.TaskChain;
+import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.TaskSystemListener;
+import adris.altoclef.tasksystem.scheduler.Proposal;
+import adris.altoclef.tasksystem.scheduler.Scheduler;
 import adris.altoclef.util.helpers.WorldHelper;
+import baritone.api.utils.input.Input;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import net.fabricmc.loader.api.FabricLoader;
@@ -76,6 +79,7 @@ public final class Diagnostics implements TaskSystemListener {
     private long lastDropBlockedTick;
     private int lastCheckedPathSize;
     private int loopEndsAt = -1;
+    private Scheduler.Reason lastHeldReason;
 
     private Diagnostics() {
     }
@@ -283,8 +287,8 @@ public final class Diagnostics implements TaskSystemListener {
 
     private static List<String> currentPath() {
         AltoClef mod = AltoClef.getInstance();
-        if (mod == null || mod.getTaskRunner() == null || mod.getTaskRunner().getCurrentTaskChain() == null) return List.of();
-        return taskPath(mod.getTaskRunner().getCurrentTaskChain());
+        if (mod == null || mod.getTaskRunner() == null || mod.getTaskRunner().getCurrentTaskSource() == null) return List.of();
+        return taskPath(mod.getTaskRunner().getCurrentTaskSource());
     }
 
     private void onDeath() {
@@ -326,7 +330,7 @@ public final class Diagnostics implements TaskSystemListener {
     // ------------------------------------------------------------------ task system
 
     @Override
-    public void runnerTicked(List<ChainPriority> chains, TaskChain previous, TaskChain chosen) {
+    public void runnerTicked(Scheduler.Decision<TaskSource> decision, TaskSource previous, TaskSource chosen) {
         if (log == null) return;
         String chosenName = chosen == null ? null : chosen.getName();
         summary.tick(chosenName);
@@ -335,13 +339,16 @@ public final class Diagnostics implements TaskSystemListener {
         if (player != null) summary.position(player.getX(), player.getZ(), inWater);
 
         Map<String, Object> priorities = new LinkedHashMap<>();
-        for (ChainPriority c : chains) {
-            priorities.put(c.chain(), c.active() ? finite(c.priority()) : null);
+        for (Scheduler.Candidate<TaskSource> c : decision.candidates()) {
+            priorities.put(c.key().getName(), proposalToLog(c));
         }
+        String reason = decision.reason().name().toLowerCase(java.util.Locale.ROOT);
 
         Map<String, Object> snapshot = context();
         snapshot.put("chain", chosenName);
         snapshot.put("water", inWater);
+        snapshot.put("reason", reason);
+        snapshot.put("control", controlState());
         snapshot.put("priorities", priorities);
         snapshot.put("path", chosen == null ? List.of() : taskPath(chosen));
         recorder.record(snapshot);
@@ -354,7 +361,7 @@ public final class Diagnostics implements TaskSystemListener {
                 Map<String, Object> fields = new LinkedHashMap<>();
                 fields.put("from", from);
                 fields.put("to", chosenName);
-                fields.put("reason", switchReason(chains, previous, chosen));
+                fields.put("reason", reason);
                 fields.put("priorities", priorities);
                 fields.put("path", chosen == null ? List.of() : taskPath(chosen));
                 event("switch", (from == null ? "(none)" : from) + " -> " + (chosenName == null ? "(none)" : chosenName), fields);
@@ -362,10 +369,22 @@ public final class Diagnostics implements TaskSystemListener {
             int count = thrashDetector.onSwitch(from, chosenName, nowMs());
             if (count > 0) onThrashing(from, chosenName, count);
         }
+
+        // A switch that was held back: once, when it starts.
+        boolean held = decision.reason() == Scheduler.Reason.LINGERING || decision.reason() == Scheduler.Reason.PENDING_COMMITMENT;
+        if (held && decision.reason() != lastHeldReason && config.logChainSwitches.get()) {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("chain", chosenName);
+            fields.put("reason", reason);
+            fields.put("best", decision.best() == null ? null : decision.best().getName());
+            fields.put("priorities", priorities);
+            event("hold", chosenName + " keeps control (" + reason + ")", fields);
+        }
+        lastHeldReason = held ? decision.reason() : null;
     }
 
     @Override
-    public void taskStarted(Task task, TaskChain chain) {
+    public void taskStarted(Task task, TaskSource chain) {
         if (log != null && config.logTasks.get()) {
             event("task_start", String.valueOf(task), Map.of("task", String.valueOf(task), "chain", chain == null ? "" : chain.getName()));
         }
@@ -479,21 +498,57 @@ public final class Diagnostics implements TaskSystemListener {
         if (config.dumpOnThrashing.get()) dump("thrashing", msg);
     }
 
-    /**
-     * Why the old runner switched (the new scheduler will report its own reasons).
-     */
-    static String switchReason(List<ChainPriority> chains, TaskChain previous, TaskChain chosen) {
-        if (chosen == null) return "nothing_active";
-        if (previous == null) return "start";
-        for (ChainPriority c : chains) {
-            if (c.chain().equals(previous.getName())) {
-                return c.active() && c.priority() != Float.NEGATIVE_INFINITY ? "higher_priority" : "previous_inactive";
-            }
+    /** One proposal for the log; typed, so a logged decision can be replayed ({@code Scheduler.replay}). */
+    private static Map<String, Object> proposalToLog(Scheduler.Candidate<TaskSource> candidate) {
+        Proposal p = candidate.proposal();
+        if (p.kind() == Proposal.Kind.NONE) return null;
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (p.wants()) {
+            m.put("tier", p.priority().tier().name());
+            m.put("score", Math.round(p.priority().score() * 1000) / 1000.0);
+            m.put("reason", p.reason());
+            if (p.linger()) m.put("linger", true);
+        } else {
+            m.put("released", true);
         }
-        return "higher_priority";
+        if (candidate.holdable()) m.put("holdable", true);
+        return m;
     }
 
-    private static List<String> taskPath(TaskChain chain) {
+    /** What moves (or holds) the player in this tick: needed to tell "no path" from "paused" from "keys in the way". */
+    private static Map<String, Object> controlState() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        AltoClef mod = AltoClef.getInstance();
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (mod == null || player == null) return m;
+        var pathing = mod.getClientBaritone().getPathingBehavior();
+        m.put("pathing", pathing.isPathing());
+        m.put("calculating", pathing.getInProgress().isPresent());
+        m.put("goal", mod.getClientBaritone().getCustomGoalProcess().isActive());
+        m.put("safeToCancel", pathing.isSafeToCancel());
+        m.put("paused", mod.getExtraBaritoneSettings().isInteractionPaused());
+        m.put("pausedBy", mod.getBotState().interactionPause().owners());
+        m.put("useKey", mod.getBotState().useKey().owner() == null ? null : mod.getBotState().useKey().owner().name());
+        m.put("shielding", mod.getBotState().is(adris.altoclef.botstate.BotState.Flag.SHIELDING));
+        m.put("blocking", player.isBlocking());
+        m.put("eating", mod.getBotState().isEating());
+        var screen = MinecraftClient.getInstance().currentScreen;
+        m.put("screen", screen == null ? null : screen.getClass().getSimpleName());
+        m.put("usingItem", player.isUsingItem());
+        m.put("hints", mod.getBotState().hints().toLog());
+        m.put("lava", player.isInLava());
+        m.put("ground", player.isOnGround());
+        List<String> keys = new ArrayList<>();
+        for (Input input : List.of(Input.MOVE_FORWARD, Input.JUMP, Input.SNEAK, Input.SPRINT, Input.CLICK_LEFT, Input.CLICK_RIGHT)) {
+            if (mod.getInputControls().isHeldDown(input)
+                    || mod.getClientBaritone().getInputOverrideHandler().isInputForcedDown(input)) keys.add(input.name());
+        }
+        m.put("keys", keys);
+        m.put("hand", MinecraftItemIds.id(player.getMainHandStack().getItem()));
+        return m;
+    }
+
+    private static List<String> taskPath(TaskSource chain) {
         List<String> path = new ArrayList<>();
         for (Task task : chain.getTasks()) path.add(String.valueOf(task));
         return path;
@@ -627,12 +682,6 @@ public final class Diagnostics implements TaskSystemListener {
         return Math.round(v * 10) / 10.0;
     }
 
-    /**
-     * JSON has no infinity: -inf ("doesn't want to run") is written as null.
-     */
-    private static Object finite(float v) {
-        return Float.isFinite(v) ? (Object) (double) v : null;
-    }
 
     private static String modVersion(String modId) {
         return FabricLoader.getInstance().getModContainer(modId)

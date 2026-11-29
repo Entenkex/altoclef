@@ -3,7 +3,7 @@ package adris.altoclef.tasksystem.strategy;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.FailReason;
 import adris.altoclef.tasksystem.Task;
-import adris.altoclef.tasksystem.TaskChain;
+import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.selection.Score;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,12 +20,12 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class StrategyTaskTest {
 
-    private TestChain chain;
+    private TestSource chain;
     private List<String> started;
 
     @BeforeEach
     void setUp() {
-        chain = new TestChain(new TaskRunner(null));
+        chain = new TestSource(new TaskRunner(null));
         started = new ArrayList<>();
     }
 
@@ -218,8 +218,8 @@ class StrategyTaskTest {
         }
     }
 
-    private static class TestChain extends TaskChain {
-        TestChain(TaskRunner runner) {
+    private static class TestSource extends TaskSource {
+        TestSource(TaskRunner runner) {
             super(runner);
         }
 
@@ -233,7 +233,7 @@ class StrategyTaskTest {
         }
 
         @Override
-        public void onInterrupt(TaskChain other) {
+        public void onInterrupt(TaskSource other) {
         }
 
         @Override
@@ -241,8 +241,8 @@ class StrategyTaskTest {
         }
 
         @Override
-        public float getPriority() {
-            return 0;
+        public adris.altoclef.tasksystem.scheduler.Proposal propose() {
+            return adris.altoclef.tasksystem.scheduler.Proposal.NONE;
         }
 
         @Override

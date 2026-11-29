@@ -1,13 +1,15 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.multiversion.entity.PlayerVer;
 import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.GetOutOfWaterTask;
 import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
@@ -24,16 +26,19 @@ import net.minecraft.util.math.Vec3d;
 import java.util.LinkedList;
 import java.util.Optional;
 
-public class UnstuckChain extends SingleTaskChain {
+public class UnstuckSource extends SingleTaskSource {
+
+    // Just above collecting food (0.55): being stuck is dealt with first.
+    private static final Proposal UNSTUCK = Proposal.survival(0.56, "unstuck");
 
     private final LinkedList<Vec3d> posHistory = new LinkedList<>();
     private boolean isProbablyStuck = false;
     private int eatingTicks = 0;
-    private boolean interruptedEating = false;
+    private int lastFoodLevel = 20;
     private TimerGame shimmyTaskTimer = new TimerGame(5);
     private boolean startedShimmying = false;
 
-    public UnstuckChain(TaskRunner runner) {
+    public UnstuckSource(TaskRunner runner) {
         super(runner);
     }
 
@@ -105,7 +110,7 @@ public class UnstuckChain extends SingleTaskChain {
 
         // if we are standing on an end portal frame that is NOT filled, get off otherwise we will get stuck
         if (state.getBlock() == Blocks.END_PORTAL_FRAME && !state.get(EndPortalFrameBlock.EYE)) {
-            if (!mod.getFoodChain().isTryingToEat()) {
+            if (!mod.getBotState().isEating()) {
                 isProbablyStuck = true;
 
                 // for now let's just hope the other mechanisms will take care of cases where moving forward will get us in danger
@@ -115,44 +120,43 @@ public class UnstuckChain extends SingleTaskChain {
     }
 
     private void checkEatingGlitch() {
-        FoodChain foodChain = AltoClef.getInstance().getFoodChain();
+        BotState state = AltoClef.getInstance().getBotState();
+        int foodLevel = AltoClef.getInstance().getPlayer().getHungerManager().getFoodLevel();
+        boolean ateSomething = foodLevel > lastFoodLevel;
+        lastFoodLevel = foodLevel;
 
-        if (interruptedEating) {
-            foodChain.shouldStop(false);
-            interruptedEating = false;
-        }
-
-        if (foodChain.isTryingToEat()) {
-            eatingTicks++;
-        } else {
+        // Several meals in a row are no glitch, and with a screen open (chat) the use key does nothing.
+        if (!state.isEating() || ateSomething) {
             eatingTicks = 0;
+        } else if (MinecraftClient.getInstance().currentScreen == null) {
+            eatingTicks++;
         }
 
         if (eatingTicks > 7*20) {
             Debug.logMessage("the bot is probably stuck trying to eat... resetting action");
-            foodChain.shouldStop(true);
+            adris.altoclef.diagnostics.Diagnostics.get().ifPresent(d -> d.dump("eating_stuck", "trying to eat for 7 s without eating"));
+            state.interruptEating();
 
             eatingTicks = 0;
-            interruptedEating = true;
             isProbablyStuck = true;
         }
     }
 
     @Override
-    public float getPriority() {
+    public Proposal propose() {
         if (mainTask instanceof GetOutOfWaterTask && mainTask.isActive()) {
-            return 55;
+            return UNSTUCK;
         }
 
         isProbablyStuck = false;
 
         AltoClef mod = AltoClef.getInstance();
 
-        if (!AltoClef.inGame() || MinecraftClient.getInstance().isPaused() || !mod.getUserTaskChain().isActive())
-            return Float.NEGATIVE_INFINITY;
+        if (!AltoClef.inGame() || MinecraftClient.getInstance().isPaused() || !mod.getUserTaskSource().isActive())
+            return Proposal.NONE;
 
         if (StorageHelper.isBlastFurnaceOpen() || StorageHelper.isSmokerOpen() || StorageHelper.isChestOpen() || StorageHelper.isBigCraftingOpen()) {
-            return Float.NEGATIVE_INFINITY;
+            return Proposal.NONE;
         }
 
         PlayerEntity player = mod.getPlayer();
@@ -168,16 +172,16 @@ public class UnstuckChain extends SingleTaskChain {
 
 
         if (isProbablyStuck) {
-            return 55;
+            return UNSTUCK;
         }
 
         if (startedShimmying && !shimmyTaskTimer.elapsed()) {
             setTask(new SafeRandomShimmyTask());
-            return 55;
+            return UNSTUCK;
         }
         startedShimmying = false;
 
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     @Override

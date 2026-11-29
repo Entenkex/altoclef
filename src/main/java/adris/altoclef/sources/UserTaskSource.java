@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -6,11 +6,14 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.TaskFinishedEvent;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Priority;
+import adris.altoclef.tasksystem.scheduler.Proposal;
+import adris.altoclef.tasksystem.scheduler.Tier;
 import adris.altoclef.util.time.Stopwatch;
 
-// A task chain that runs a user defined task at the same priority.
+// A task source that runs a user defined task at the same priority.
 // This basically replaces our old Task Runner.
-public class UserTaskChain extends SingleTaskChain {
+public class UserTaskSource extends SingleTaskSource {
 
     private final Stopwatch taskStopwatch = new Stopwatch();
     private Runnable currentOnFinish = null;
@@ -18,7 +21,7 @@ public class UserTaskChain extends SingleTaskChain {
     private boolean runningIdleTask;
     private boolean nextTaskIdleFlag;
 
-    public UserTaskChain(TaskRunner runner) {
+    public UserTaskSource(TaskRunner runner) {
         super(runner);
     }
 
@@ -66,8 +69,8 @@ public class UserTaskChain extends SingleTaskChain {
     }
 
     @Override
-    public float getPriority() {
-        return 50;
+    public Proposal propose() {
+        return runningIdleTask ? Proposal.of(new Priority(Tier.IDLE, 1), "idle") : Proposal.of(new Priority(Tier.NORMAL, 1), "user");
     }
 
     @Override
@@ -97,7 +100,7 @@ public class UserTaskChain extends SingleTaskChain {
 
     @Override
     protected void onTaskFinish(AltoClef mod) {
-        // Remember the task before disabling the runner: disable() stops all chains, which clears mainTask.
+        // Remember the task before disabling the runner: disable() stops all sources, which clears mainTask.
         Task oldTask = mainTask;
         boolean shouldIdle = mod.getModSettings().shouldRunIdleCommandWhenNotActive();
         if (!shouldIdle) {

@@ -1,16 +1,19 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.tasks.movement.MLGBucketTask;
+import adris.altoclef.services.ChorusFruitService;
 import adris.altoclef.tasksystem.ITaskOverridesGrounded;
 import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.time.TimerGame;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -19,16 +22,21 @@ import net.minecraft.world.RaycastContext;
 import java.util.Optional;
 
 @SuppressWarnings("UnnecessaryLocalVariable")
-public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverridesGrounded {
+public class MLGBucketFallSource extends SingleTaskSource implements ITaskOverridesGrounded {
 
     private final TimerGame tryCollectWaterTimer = new TimerGame(4);
     private final TimerGame pickupRepeatTimer = new TimerGame(0.25);
     private MLGBucketTask lastMLG = null;
     private boolean wasPickingUp = false;
-    private boolean doingChorusFruit = false;
+    private final ChorusFruitService chorusFruit = new ChorusFruitService();
 
-    public MLGBucketFallChain(TaskRunner runner) {
+    public MLGBucketFallSource(TaskRunner runner) {
         super(runner);
+        runner.addService(chorusFruit);
+        BotState state = runner.getMod().getBotState();
+        state.provide(BotState.Flag.FALLING, () -> isFalling(runner.getMod()));
+        state.provide(BotState.Flag.BUCKET_SAVE, () -> lastMLG != null);
+        state.provide(BotState.Flag.CHORUS_FRUIT, chorusFruit::isActive);
     }
 
     @Override
@@ -37,8 +45,8 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     }
 
     @Override
-    public float getPriority() {
-        if (!AltoClef.inGame()) return Float.NEGATIVE_INFINITY;
+    public Proposal propose() {
+        if (!AltoClef.inGame()) return Proposal.NONE;
 
         AltoClef mod = AltoClef.getInstance();
 
@@ -46,7 +54,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             tryCollectWaterTimer.reset();
             setTask(new MLGBucketTask());
             lastMLG = (MLGBucketTask) mainTask;
-            return 100;
+            return Proposal.emergency(Emergency.FALL);
         } else if (!tryCollectWaterTimer.elapsed()) { // Why -0.5? Cause it's slower than -0.7.
             // We just placed water, try to collect it.
             if (mod.getItemStorage().hasItem(Items.BUCKET) && !mod.getItemStorage().hasItem(Items.WATER_BUCKET)) {
@@ -85,7 +93,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
                             setTask(TaskCatalogue.getItemTask(Items.WATER_BUCKET, 1));
                         }
                         mod.getBehaviour().pop();
-                        return 60;
+                        return Proposal.survival(0.58, "pick_up_water");
                     }
                 }
             }
@@ -94,22 +102,8 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             wasPickingUp = false;
             lastMLG = null;
         }
-        if (mod.getPlayer().hasStatusEffect(StatusEffects.LEVITATION) &&
-                !mod.getPlayer().getItemCooldownManager().isCoolingDown(Items.CHORUS_FRUIT) &&
-                mod.getPlayer().getActiveStatusEffects().get(StatusEffects.LEVITATION).getDuration() <= 70 &&
-                mod.getItemStorage().hasItemInventoryOnly(Items.CHORUS_FRUIT) &&
-                !mod.getItemStorage().hasItemInventoryOnly(Items.WATER_BUCKET)) {
-            doingChorusFruit = true;
-            mod.getSlotHandler().forceEquipItem(Items.CHORUS_FRUIT);
-            mod.getInputControls().hold(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
-        } else if (doingChorusFruit) {
-            doingChorusFruit = false;
-            mod.getInputControls().release(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
-        }
         lastMLG = null;
-        return Float.NEGATIVE_INFINITY;
+        return Proposal.NONE;
     }
 
     @Override
@@ -123,15 +117,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
         return true;
     }
 
-    public boolean doneMLG() {
-        return lastMLG == null;
-    }
-
-    public boolean isChorusFruiting() {
-        return doingChorusFruit;
-    }
-
-    public boolean isFalling(AltoClef mod) {
+    private boolean isFalling(AltoClef mod) {
         if (!mod.getModSettings().shouldAutoMLGBucket()) {
             return false;
         }

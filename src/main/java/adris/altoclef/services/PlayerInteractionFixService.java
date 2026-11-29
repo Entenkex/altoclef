@@ -1,9 +1,8 @@
-package adris.altoclef.chains;
+package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
-import adris.altoclef.tasksystem.TaskChain;
-import adris.altoclef.tasksystem.TaskRunner;
+import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
@@ -24,7 +23,7 @@ import net.minecraft.screen.slot.SlotActionType;
 
 import java.util.Optional;
 
-public class PlayerInteractionFixChain extends TaskChain {
+public class PlayerInteractionFixService implements BackgroundService {
     private final TimerGame stackHeldTimeout = new TimerGame(1);
     private final TimerGame generalDuctTapeSwapTimeout = new TimerGame(30);
     private final TimerGame shiftDepressTimeout = new TimerGame(10);
@@ -35,31 +34,13 @@ public class PlayerInteractionFixChain extends TaskChain {
     private Screen lastScreen;
     private Rotation lastLookRotation;
 
-    public PlayerInteractionFixChain(TaskRunner runner) {
-        super(runner);
-    }
-
     @Override
-    protected void onStop() {
-
-    }
-
-    @Override
-    public void onInterrupt(TaskChain other) {
-
-    }
-
-    @Override
-    protected void onTick() {
-    }
-
-    @Override
-    public float getPriority() {
-        if (!AltoClef.inGame()) return Float.NEGATIVE_INFINITY;
+    public void tick() {
+        if (!AltoClef.inGame()) return;
 
         AltoClef mod = AltoClef.getInstance();
 
-        if (mod.getUserTaskChain().isActive() && betterToolTimer.elapsed()) {
+        if (mod.getUserTaskSource().isActive() && betterToolTimer.elapsed()) {
             // Equip the right tool for the job if we're not using one.
             betterToolTimer.reset();
             if (mod.getControllerExtras().isBreakingBlock()) {
@@ -73,7 +54,7 @@ public class PlayerInteractionFixChain extends TaskChain {
                     // ONLY equip if the item class is STRICTLY different (otherwise we swap around a lot)
                     if (StorageHelper.getItemStackInSlot(currentEquipped).getItem() != StorageHelper.getItemStackInSlot(bestToolSlot.get()).getItem()) {
                         boolean isAllowedToManage = (!mod.getClientBaritone().getPathingBehavior().isPathing() ||
-                                bestToolSlot.get().getInventorySlot() >= 9) && !mod.getFoodChain().isTryingToEat();
+                                bestToolSlot.get().getInventorySlot() >= 9) && !mod.getBotState().isEating();
                         if (isAllowedToManage) {
                             Debug.logMessage("Found better tool in inventory, equipping.");
                             ItemStack bestToolItemStack = StorageHelper.getItemStackInSlot(bestToolSlot.get());
@@ -100,7 +81,7 @@ public class PlayerInteractionFixChain extends TaskChain {
                 Debug.logMessage("Refreshed inventory...");
                 mod.getSlotHandler().refreshInventory();
                 generalDuctTapeSwapTimeout.reset();
-                return Float.NEGATIVE_INFINITY;
+                return;
             }
         }
 
@@ -123,20 +104,20 @@ public class PlayerInteractionFixChain extends TaskChain {
             Optional<Slot> moveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(lastHandStack, false);
             if (moveTo.isPresent()) {
                 mod.getSlotHandler().clickSlot(moveTo.get(), 0, SlotActionType.PICKUP);
-                return Float.NEGATIVE_INFINITY;
+                return;
             }
             if (ItemHelper.canThrowAwayStack(mod, StorageHelper.getItemStackInCursorSlot())) {
                 mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-                return Float.NEGATIVE_INFINITY;
+                return;
             }
             Optional<Slot> garbage = StorageHelper.getGarbageSlot(mod);
             // Try throwing away cursor slot if it's garbage
             if (garbage.isPresent()) {
                 mod.getSlotHandler().clickSlot(garbage.get(), 0, SlotActionType.PICKUP);
-                return Float.NEGATIVE_INFINITY;
+                return;
             }
             mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-            return Float.NEGATIVE_INFINITY;
+            return;
         }
 
         if (shouldCloseOpenScreen()) {
@@ -146,26 +127,25 @@ public class PlayerInteractionFixChain extends TaskChain {
                 Optional<Slot> moveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursorStack, false);
                 if (moveTo.isPresent()) {
                     mod.getSlotHandler().clickSlot(moveTo.get(), 0, SlotActionType.PICKUP);
-                    return Float.NEGATIVE_INFINITY;
+                    return;
                 }
                 if (ItemHelper.canThrowAwayStack(mod, cursorStack)) {
                     mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-                    return Float.NEGATIVE_INFINITY;
+                    return;
                 }
                 Optional<Slot> garbage = StorageHelper.getGarbageSlot(mod);
                 // Try throwing away cursor slot if it's garbage
                 if (garbage.isPresent()) {
                     mod.getSlotHandler().clickSlot(garbage.get(), 0, SlotActionType.PICKUP);
-                    return Float.NEGATIVE_INFINITY;
+                    return;
                 }
                 mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
             } else {
                 StorageHelper.closeScreen();
             }
-            return Float.NEGATIVE_INFINITY;
+            return;
         }
 
-        return Float.NEGATIVE_INFINITY;
     }
 
     private boolean shouldCloseOpenScreen() {
@@ -196,11 +176,6 @@ public class PlayerInteractionFixChain extends TaskChain {
         }
         lastScreen = openScreen;
         return false;
-    }
-
-    @Override
-    public boolean isActive() {
-        return true;
     }
 
     @Override

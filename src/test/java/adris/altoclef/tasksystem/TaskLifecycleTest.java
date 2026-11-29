@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class TaskLifecycleTest {
 
     private List<String> log;
-    private TestChain chain;
+    private TestSource chain;
 
     @BeforeEach
     void setUp() {
         log = new ArrayList<>();
-        chain = new TestChain(new TaskRunner(null));
+        chain = new TestSource(new TaskRunner(null));
     }
 
     @Test
@@ -217,8 +217,8 @@ class TaskLifecycleTest {
         }
     }
 
-    private static class TestChain extends TaskChain {
-        TestChain(TaskRunner runner) {
+    private static class TestSource extends TaskSource {
+        TestSource(TaskRunner runner) {
             super(runner);
         }
 
@@ -232,7 +232,7 @@ class TaskLifecycleTest {
         }
 
         @Override
-        public void onInterrupt(TaskChain other) {
+        public void onInterrupt(TaskSource other) {
         }
 
         @Override
@@ -240,8 +240,8 @@ class TaskLifecycleTest {
         }
 
         @Override
-        public float getPriority() {
-            return 0;
+        public adris.altoclef.tasksystem.scheduler.Proposal propose() {
+            return adris.altoclef.tasksystem.scheduler.Proposal.NONE;
         }
 
         @Override

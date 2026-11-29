@@ -102,7 +102,7 @@ public class CollectBucketLiquidTask extends ResourceTask {
                 tryImmediatePickupTimer.reset();
                 if (mod.getSlotHandler().forceEquipItem(Items.BUCKET)) {
                     mod.getInputControls().tryPress(Input.CLICK_RIGHT);
-                    mod.getExtraBaritoneSettings().setInteractionPaused(true);
+                    mod.getBotState().interactionPause().pause("bucket");
                     pickedUpTimer.reset();
                     progressChecker.reset();
                 }
@@ -111,7 +111,7 @@ public class CollectBucketLiquidTask extends ResourceTask {
         }
 
         if (!pickedUpTimer.elapsed()) {
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("bucket");
             progressChecker.reset();
             // Wait for force pickup
             return null;
@@ -212,7 +212,7 @@ public class CollectBucketLiquidTask extends ResourceTask {
     protected void onResourceStop(AltoClef mod, Task interruptTask) {
         mod.getBehaviour().pop();
         //mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, false);
-        mod.getExtraBaritoneSettings().setInteractionPaused(false);
+        mod.getBotState().interactionPause().resume("bucket");
 
         mod.getClientBaritoneSettings().avoidUpdatingFallingBlocks.value = false;
     }

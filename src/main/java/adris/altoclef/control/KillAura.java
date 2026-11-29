@@ -1,6 +1,7 @@
 package adris.altoclef.control;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.util.helpers.LookHelper;
@@ -82,8 +83,7 @@ public class KillAura {
                 !mod.getEntityTracker().entityFound(PotionEntity.class) &&
                 (Double.isInfinite(forceFieldRange) || entities.get().squaredDistanceTo(mod.getPlayer()) < forceFieldRange * forceFieldRange ||
                         entities.get().squaredDistanceTo(mod.getPlayer()) < 40) &&
-                !mod.getMLGBucketChain().isFalling(mod) && mod.getMLGBucketChain().doneMLG() &&
-                !mod.getMLGBucketChain().isChorusFruiting()) {
+                !mod.getBotState().isLanding()) {
             PlayerSlot offhandSlot = PlayerSlot.OFFHAND_SLOT;
             Item offhandItem = StorageHelper.getItemStackInSlot(offhandSlot).getItem();
             if (entities.get().getClass() != CreeperEntity.class && entities.get().getClass() != HoglinEntity.class &&
@@ -116,8 +116,7 @@ public class KillAura {
                     break;
                 }
 
-                if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                        mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+                if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
                     performDelayedAttack(mod);
                 }
                 break;
@@ -130,8 +129,7 @@ public class KillAura {
     }
 
     private void performDelayedAttack(AltoClef mod) {
-        if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+        if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
             if (forceHit != null) {
                 attack(mod, forceHit, true);
             }
@@ -151,8 +149,7 @@ public class KillAura {
     }
 
     private void performFastestAttack(AltoClef mod) {
-        if (!mod.getFoodChain().needsToEat() && !mod.getMLGBucketChain().isFalling(mod) &&
-                mod.getMLGBucketChain().doneMLG() && !mod.getMLGBucketChain().isChorusFruiting()) {
+        if (!mod.getBotState().needsToEat() && !mod.getBotState().isLanding()) {
             // Just attack whenever you can
             for (Entity entity : targets) {
                 attack(mod, entity);
@@ -195,9 +192,13 @@ public class KillAura {
     }
 
     public void startShielding(AltoClef mod) {
+        if (!mod.getBotState().useKey().acquire(UseKeyArbiter.User.SHIELD, false, mod.getBotState().tick(), mod.getPlayer().getHealth())) {
+            stopShielding(mod);
+            return;
+        }
         shielding = true;
         mod.getClientBaritone().getPathingBehavior().requestPause();
-        mod.getExtraBaritoneSettings().setInteractionPaused(true);
+        mod.getBotState().interactionPause().pause("killAura");
         if (!mod.getPlayer().isBlocking()) {
             ItemStack handItem = StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot());
             if (ItemVer.isFood(handItem)) {
@@ -231,7 +232,8 @@ public class KillAura {
             mod.getInputControls().release(Input.SNEAK);
             mod.getInputControls().release(Input.CLICK_RIGHT);
             mod.getInputControls().release(Input.JUMP);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("killAura");
+            mod.getBotState().useKey().release(UseKeyArbiter.User.SHIELD);
             shielding = false;
         }
     }

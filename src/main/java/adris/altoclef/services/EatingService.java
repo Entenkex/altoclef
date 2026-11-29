@@ -1,23 +1,21 @@
-package adris.altoclef.chains;
+package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.Settings;
+import adris.altoclef.botstate.BotState;
+import adris.altoclef.botstate.UseKeyArbiter;
+import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.settings.Setting;
 import adris.altoclef.settings.SettingsManager;
 import adris.altoclef.settings.SettingsService;
 import adris.altoclef.multiversion.FoodComponentWrapper;
 import adris.altoclef.multiversion.item.ItemVer;
-import adris.altoclef.tasks.resources.CollectFoodTask;
 import adris.altoclef.tasks.speedrun.DragonBreathTracker;
-import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.util.helpers.*;
 import adris.altoclef.util.slots.PlayerSlot;
 import baritone.api.utils.input.Input;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -27,25 +25,126 @@ import net.minecraft.util.math.BlockPos;
 import java.util.Objects;
 import java.util.Optional;
 
-@SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-public class FoodChain extends SingleTaskChain {
-    private static final FoodChainConfig config = new FoodChainConfig(SettingsService.manager());
-    private static boolean hasFood;
+/**
+ * Eats in the background, whoever controls the player. Collecting food is the food source's job.
+ */
+public class EatingService implements BackgroundService {
+
+    private static final EatingConfig config = new EatingConfig(SettingsService.manager());
 
     private final DragonBreathTracker dragonBreathTracker = new DragonBreathTracker();
     private boolean isTryingToEat = false;
     private boolean requestFillup = false;
-    private boolean needsFood = false;
+    private boolean hasFood = false;
+    private boolean blocked = true;
+    private int foodScore = 0;
+    private int lastFoodLevel = 20;
+    /** When the needed meal in progress began, -1 if there is none. */
+    private long mealStart = -1;
     private Optional<Item> cachedPerfectFood = Optional.empty();
-    private boolean shouldStop = false;
 
-    public FoodChain(TaskRunner runner) {
-        super(runner);
+    @Override
+    public String getName() {
+        return "Eating";
     }
 
     @Override
-    protected void onTaskFinish(AltoClef mod) {
-        // Nothing.
+    public void tick() {
+        AltoClef mod = AltoClef.getInstance();
+        int foodLevel = mod.getPlayer().getHungerManager().getFoodLevel();
+        boolean ateSomething = foodLevel > lastFoodLevel;
+        lastFoodLevel = foodLevel;
+        if (speaksAgainstEating(mod)) {
+            blocked = true;
+            stopEat();
+            return;
+        }
+        blocked = false;
+
+        Pair<Integer, Optional<Item>> calculation = calculateFood(mod);
+        foodScore = calculation.getLeft();
+        cachedPerfectFood = calculation.getRight();
+        hasFood = foodScore > 0;
+        // If we requested a fillup but we're full, stop.
+        if (requestFillup && mod.getPlayer().getHungerManager().getFoodLevel() >= 20) {
+            requestFillup = false;
+        }
+        // If we no longer have food, we no longer can eat.
+        if (!hasFood) {
+            requestFillup = false;
+        }
+
+        /*
+        - Eats if:
+        - We're hungry and have food that fits
+            - We're low on health and maybe a little bit hungry
+            - We're very low on health and are even slightly hungry
+        - We're kind of hungry and have food that fits perfectly
+         */
+        //FIXME should check if currently fighting
+        if (hasFood && (needsToEat() || requestFillup) && cachedPerfectFood.isPresent() &&
+                !mod.getBotState().is(BotState.Flag.CHORUS_FRUIT)) {
+            // The shield may go first. Asking also tells it that we are waiting.
+            UseKeyArbiter useKey = mod.getBotState().useKey();
+            boolean needed = needsToEat();
+            if (!useKey.acquire(UseKeyArbiter.User.EAT, needed, mod.getBotState().tick(), mod.getPlayer().getHealth())) {
+                blocked = true;
+                stopEat();
+                return;
+            }
+            boolean tookTooLong = mealStart >= 0 && mod.getBotState().tick() - mealStart >= UseKeyArbiter.MEAL_MAX_TICKS;
+            if (ateSomething || tookTooLong) {
+                if (ateSomething) useKey.mealFinished();
+                mealStart = -1;
+            } else if (needed && mealStart < 0) {
+                mealStart = mod.getBotState().tick();
+            }
+            // Make sure we're not facing a container
+            if (!LookHelper.tryAvoidingInteractable(mod)) {
+                blocked = true;
+                return;
+            }
+            startEat(mod, cachedPerfectFood.get());
+        } else {
+            stopEat();
+        }
+    }
+
+    private boolean speaksAgainstEating(AltoClef mod) {
+        if (WorldHelper.isInNetherPortal()) return true;
+        // do not interrupt defending from mobs by eating
+        if (mod.getBotState().is(BotState.Flag.PUTTING_OUT_FIRE)
+                || mod.getBotState().is(BotState.Flag.ACROBATICS)) {
+            return true;
+        }
+        dragonBreathTracker.updateBreath(mod);
+        for (BlockPos playerIn : WorldHelper.getBlocksTouchingPlayer()) {
+            if (dragonBreathTracker.isTouchingDragonBreath(playerIn)) return true;
+        }
+        if (!mod.getModSettings().isAutoEat()) return true;
+        // do NOT eat while in lava if we are escaping it
+        if (mod.getPlayer().isInLava()) return true;
+        // We're in danger, don't eat now!!
+        return mod.getBotState().is(BotState.Flag.BUCKET_SAVE) || mod.getBotState().is(BotState.Flag.FALLING)
+                || mod.getBotState().isEatingSuppressed();
+    }
+
+    /** Something speaks against eating right now (shielding, falling, lava, portal, switched off, ...). */
+    public boolean isBlocked() {
+        return blocked;
+    }
+
+    /** Food units in the inventory, as of the last tick that was not blocked. */
+    public int foodScore() {
+        return foodScore;
+    }
+
+    public boolean isTryingToEat() {
+        return isTryingToEat;
+    }
+
+    public boolean hasFood() {
+        return hasFood;
     }
 
     private void startEat(AltoClef mod, Item food) {
@@ -60,10 +159,11 @@ public class FoodChain extends SingleTaskChain {
         requestFillup = true;
         mod.getSlotHandler().forceEquipItem(new Item[]{food}, true); //"true" because it's food
         mod.getInputControls().hold(Input.CLICK_RIGHT);
-        mod.getExtraBaritoneSettings().setInteractionPaused(true);
+        mod.getBotState().interactionPause().pause("eat");
     }
 
-    private void stopEat() {
+    public void stopEat() {
+        mealStart = -1;
         if (isTryingToEat) {
             AltoClef altoClef = AltoClef.getInstance();
 
@@ -78,142 +178,18 @@ public class FoodChain extends SingleTaskChain {
                 isTryingToEat = false;
                 requestFillup = false;
             }
-            altoClef.getInputControls().release(Input.CLICK_RIGHT);
-            altoClef.getExtraBaritoneSettings().setInteractionPaused(false);
+            UseKeyArbiter useKey = altoClef.getBotState().useKey();
+            // Not if the shield already took the key over: this would lower it again.
+            if (!useKey.isOwner(UseKeyArbiter.User.SHIELD)) altoClef.getInputControls().release(Input.CLICK_RIGHT);
+            useKey.release(UseKeyArbiter.User.EAT);
+            altoClef.getBotState().interactionPause().resume("eat");
         }
-    }
-
-    public boolean isTryingToEat() {
-        return isTryingToEat;
-    }
-
-    @Override
-    public float getPriority() {
-        AltoClef mod = AltoClef.getInstance();
-
-        if (WorldHelper.isInNetherPortal()) {
-            stopEat();
-            return Float.NEGATIVE_INFINITY;
-        }
-        // do not interrupt defending from mobs by eating
-        if (mod.getMobDefenseChain().isPuttingOutFire()
-                || mod.getMobDefenseChain().isShielding()
-                || mod.getPlayer().isBlocking()
-                || mod.getMobDefenseChain().isDoingAcrobatics()
-        ) {
-            stopEat();
-            return Float.NEGATIVE_INFINITY;
-        }
-        dragonBreathTracker.updateBreath(mod);
-        for (BlockPos playerIn : WorldHelper.getBlocksTouchingPlayer()) {
-            if (dragonBreathTracker.isTouchingDragonBreath(playerIn)) {
-                stopEat();
-                return Float.NEGATIVE_INFINITY;
-            }
-        }
-        if (!mod.getModSettings().isAutoEat()) {
-            stopEat();
-            return Float.NEGATIVE_INFINITY;
-        }
-
-        // do NOT eat while in lava if we are escaping it (spaghetti code dependencies go brrrr)
-        if (mod.getPlayer().isInLava()) {
-            stopEat();
-            return Float.NEGATIVE_INFINITY;
-        }
-
-        /*
-        - Eats if:
-        - We're hungry and have food that fits
-            - We're low on health and maybe a little bit hungry
-            - We're very low on health and are even slightly hungry
-        - We're kind of hungry and have food that fits perfectly
-         */
-        // We're in danger, don't eat now!!
-        if (!mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isFalling(mod) ||
-                mod.getPlayer().isBlocking() || shouldStop) {
-            stopEat();
-            return Float.NEGATIVE_INFINITY;
-        }
-        Pair<Integer, Optional<Item>> calculation = calculateFood(mod);
-        int cachedFoodScore = calculation.getLeft();
-        cachedPerfectFood = calculation.getRight();
-        hasFood = cachedFoodScore > 0;
-        // If we requested a fillup but we're full, stop.
-        if (requestFillup && mod.getPlayer().getHungerManager().getFoodLevel() >= 20) {
-            requestFillup = false;
-        }
-        // If we no longer have food, we no longer can eat.
-        if (!hasFood) {
-            requestFillup = false;
-        }
-
-        //FIXME should check if currently fighting
-        if (hasFood && (needsToEat() || requestFillup) && cachedPerfectFood.isPresent() &&
-                !mod.getMLGBucketChain().isChorusFruiting() && !mod.getPlayer().isBlocking()/* &&
-                !areEnemiesNearby(mod)*/) {
-
-            Item toUse = cachedPerfectFood.get();
-
-            // Make sure we're not facing a container
-            if (!LookHelper.tryAvoidingInteractable(mod)) {
-                return Float.NEGATIVE_INFINITY;
-            }
-            startEat(mod, toUse);
-        } else {
-            stopEat();
-        }
-
-        Settings settings = mod.getModSettings();
-
-        if (needsFood || cachedFoodScore < settings.getMinimumFoodAllowed()) {
-            needsFood = cachedFoodScore < settings.getFoodUnitsToCollect();
-
-            // Only collect if we don't have enough food.
-            // If the user inputs invalid settings, the bot would get stuck here.
-            if (cachedFoodScore < settings.getFoodUnitsToCollect()) {
-                setTask(new CollectFoodTask(settings.getFoodUnitsToCollect()));
-                return 55f;
-            }
-        }
-
-
-        // Food eating is handled asynchronously.
-        return Float.NEGATIVE_INFINITY;
-    }
-
-    private boolean areEnemiesNearby(AltoClef mod) {
-        for (Entity entity : mod.getEntityTracker().getCloseEntities()) {
-            if (entity instanceof HostileEntity hostile && hostile.distanceTo(mod.getPlayer()) < (isTryingToEat?14:7)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    @Override
-    public boolean isActive() {
-        // We're always checking for food.
-        return true;
-    }
-
-    @Override
-    public String getName() {
-        return "Food";
-    }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
-        stopEat();
     }
 
     public boolean needsToEat() {
-        if (!hasFood() || shouldStop) {
+        if (!hasFood() || AltoClef.getInstance().getBotState().isEatingSuppressed()) {
             return false;
         }
-
 
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         assert player != null;
@@ -223,6 +199,12 @@ public class FoodChain extends SingleTaskChain {
         if (foodLevel >= 20) {
             // We can't eat.
             return false;
+        }
+
+        // Once begun it stays needed: "fits perfectly" ends as soon as the hunger drops by one, and mob defense would
+        // swap the food for a sword (2026-11-29, hunger 12 -> 11 with a steak in hand).
+        if (mealStart >= 0 && AltoClef.getInstance().getBotState().tick() - mealStart < UseKeyArbiter.MEAL_MAX_TICKS) {
+            return true;
         }
 
         if (health <= 10) {
@@ -241,7 +223,6 @@ public class FoodChain extends SingleTaskChain {
             // We have half hunger
             return true;
         }
-
 
         // Eat if we're  units hungry and we have a perfect fit.
         if (foodLevel < config.alwaysEatWhenBelowHungerAndPerfectFit.get() && cachedPerfectFood.isPresent()) {
@@ -310,27 +291,10 @@ public class FoodChain extends SingleTaskChain {
         return new Pair<>(foodTotal, Optional.ofNullable(bestFood));
     }
 
-    // If we need to eat like, NOW.
-    public boolean needsToEatCritical() {
-        return false;
-    }
-
-    public boolean hasFood() {
-        return hasFood;
-    }
-
-    public void shouldStop(boolean shouldStopInput) {
-        shouldStop = shouldStopInput;
-    }
-
-    public boolean isShouldStop() {
-        return shouldStop;
-    }
-
     /**
      * Eating behaviour (key prefix {@code foodChain.}). Health and hunger are in half hearts / half drumsticks (0-20).
      */
-    static class FoodChainConfig {
+    static class EatingConfig {
         private static final String P = "foodChain.";
         final Setting<Integer> alwaysEatWhenWitherOrFireAndHealthBelow;
         final Setting<Integer> alwaysEatWhenBelowHunger;
@@ -347,7 +311,7 @@ public class FoodChain extends SingleTaskChain {
         final Setting<Integer> canTankHitsAndEatArmor;
         final Setting<Integer> canTankHitsAndEatMaxHunger;
 
-        FoodChainConfig(SettingsManager m) {
+        EatingConfig(SettingsManager m) {
             alwaysEatWhenWitherOrFireAndHealthBelow = Setting.integer(P + "alwaysEatWhenWitherOrFireAndHealthBelow", 6).range(0, 20)
                     .description("Always eat when burning or withering and health is below this.").register(m);
             alwaysEatWhenBelowHunger = Setting.integer(P + "alwaysEatWhenBelowHunger", 10).range(0, 20)

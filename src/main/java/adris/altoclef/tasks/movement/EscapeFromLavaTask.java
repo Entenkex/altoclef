@@ -5,6 +5,7 @@ import adris.altoclef.multiversion.FoodComponentWrapper;
 import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
+import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.Rotation;
@@ -19,13 +20,24 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.*;
 import net.minecraft.world.RaycastContext;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
 
     private final float strength;
-    private int ticks = 0;
+    private static final int MAX_WATER_TICKS = 15;
+    private static final int WATER_COOLDOWN_TICKS = 40;
+    private static final Direction[] SUPPORTS = {Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP};
+
+    private boolean holdingToEat = false;
+    private int waterTicks = 0;
+    private int waterCooldown = 0;
+    private BlockPos lastAimed = null;
+    private BlockPos waterPlacedPos = null;
     private final Predicate<BlockPos> avoidPlacingRiskyBlock;
 
     public EscapeFromLavaTask(AltoClef mod,float strength) {
@@ -42,6 +54,11 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     @Override
     protected void onStart() {
         AltoClef mod = AltoClef.getInstance();
+        holdingToEat = false;
+        waterTicks = 0;
+        waterCooldown = 0;
+        lastAimed = null;
+        waterPlacedPos = null;
 
         mod.getBehaviour().push();
         mod.getClientBaritone().getExploreProcess().onLostControl();
@@ -61,25 +78,25 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     protected Task onTick() {
         AltoClef mod = AltoClef.getInstance();
 
-       // if (mod.getWorld().getBlockState(mod.getPlayer().getBlockPos().up()).getBlock().equals(Blocks.LAVA)) {
-            mod.getInputControls().hold(Input.JUMP);
-            mod.getInputControls().hold(Input.SPRINT);
-           /* setDebugState("escaping submerged lava");
+        if (tryPlaceWater(mod)) {
+            setDebugState("putting water into the lava");
             return null;
-        }*/
-
-        Optional<Item> food = calculateFood(mod);
-        if (food.isPresent() && mod.getPlayer().getHungerManager().getFoodLevel() < 20) {
-            // can be interrupted by block placing, but we should try to eat whenever we can
-            if (mod.getPlayer().isBlocking()) {
-                mod.log("want to eat, trying to stop shielding...");
-                mod.getInputControls().release(Input.CLICK_RIGHT);
-            } else {
-                mod.getSlotHandler().forceEquipItem(new Item[]{food.get()}, true);
-                mod.getInputControls().hold(Input.CLICK_RIGHT);
-            }
         }
 
+        mod.getInputControls().hold(Input.JUMP);
+        mod.getInputControls().hold(Input.SPRINT);
+
+        // Eating slows us down to 20 %, so only once we are out and still burning. The key must not stay down when
+        // there is nothing to eat: it raises the shield, which slows us down just as much.
+        Optional<Item> food = calculateFood(mod);
+        if (!mod.getPlayer().isInLava() && food.isPresent() && mod.getPlayer().getHungerManager().getFoodLevel() < 20
+                && !mod.getPlayer().isBlocking()) {
+            mod.getSlotHandler().forceEquipItem(new Item[]{food.get()}, true);
+            mod.getInputControls().hold(Input.CLICK_RIGHT);
+            holdingToEat = true;
+        } else {
+            releaseEatKey(mod);
+        }
 
         // Sprint through lava + jump, it's faster
         if (mod.getPlayer().isInLava() || mod.getWorld().getBlockState(mod.getPlayer().getBlockPos().down()).getBlock() == Blocks.LAVA) {
@@ -138,7 +155,93 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         return super.onTick();
     }
 
-    // similar to FoodChain
+    private void releaseEatKey(AltoClef mod) {
+        if (holdingToEat || mod.getPlayer().isBlocking()) {
+            mod.getInputControls().release(Input.CLICK_RIGHT);
+            holdingToEat = false;
+        }
+    }
+
+    /** Where this task poured water on solid ground, so that the bucket can be filled again later. */
+    public Optional<BlockPos> getWaterPlacedPos() {
+        return Optional.ofNullable(waterPlacedPos);
+    }
+
+    /**
+     * Replaces the lava we are in with water: faster than running, and it puts out the fire.
+     *
+     * @return true if this tick is used for aiming / pouring
+     */
+    private boolean tryPlaceWater(AltoClef mod) {
+        if (!mod.getPlayer().isInLava() || !mod.getModSettings().shouldExtinguishSelfWithWater()
+                || mod.getWorld().getDimension().ultrawarm() || !mod.getItemStorage().hasItem(Items.WATER_BUCKET)) {
+            return false;
+        }
+        if (waterCooldown > 0) {
+            waterCooldown--;
+            return false;
+        }
+        Optional<WaterSpot> spot = findWaterSpot(mod);
+        // Too deep or nothing to pour against (yet): keep swimming up and out.
+        if (spot.isEmpty()) return false;
+        if (++waterTicks > MAX_WATER_TICKS) {
+            waterTicks = 0;
+            waterCooldown = WATER_COOLDOWN_TICKS;
+            return false;
+        }
+
+        mod.getClientBaritone().getPathingBehavior().requestPause();
+        mod.getInputControls().release(Input.JUMP);
+        mod.getInputControls().release(Input.SPRINT);
+        // While the key is down for eating / blocking, a click does nothing.
+        mod.getInputControls().release(Input.CLICK_RIGHT);
+        holdingToEat = false;
+        LookHelper.lookAt(spot.get().look());
+        boolean equipped = mod.getSlotHandler().forceEquipItem(new Item[]{Items.WATER_BUCKET}, true);
+        if (equipped && !mod.getPlayer().isUsingItem() && spot.get().cell().equals(lastAimed)) {
+            mod.getInputControls().tryPress(Input.CLICK_RIGHT);
+            boolean onGround = spot.get().side() == Direction.UP;
+            waterPlacedPos = onGround ? spot.get().cell() : null;
+        }
+        lastAimed = spot.get().cell();
+        return true;
+    }
+
+    private record WaterSpot(BlockPos cell, Direction side, Rotation look) {
+    }
+
+    /**
+     * A lava block we touch at the surface (lava above it would flow down and turn the water into stone around our
+     * head), with a solid block to pour against.
+     */
+    private Optional<WaterSpot> findWaterSpot(AltoClef mod) {
+        BlockPos feet = mod.getPlayer().getBlockPos();
+        Set<BlockPos> cells = new LinkedHashSet<>(List.of(feet.up(), feet));
+        for (BlockPos touching : WorldHelper.getBlocksTouchingPlayer()) cells.add(touching.toImmutable());
+        for (BlockPos cell : cells) {
+            if (!isLavaBlock(mod, cell) || isLavaBlock(mod, cell.up())) continue;
+            for (Direction toSupport : SUPPORTS) {
+                BlockPos support = cell.offset(toSupport);
+                if (!WorldHelper.isSolidBlock(support) || WorldHelper.isInteractableBlock(support)) continue;
+                Direction side = toSupport.getOpposite();
+                Optional<Rotation> look = LookHelper.getReach(support, side);
+                if (look.isEmpty()) continue;
+                // The bucket pours onto the side we hit, so it has to be this one.
+                HitResult hit = raycast(mod, 4.5, look.get().getPitch(), look.get().getYaw());
+                if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
+                        && block.getBlockPos().equals(support) && block.getSide() == side) {
+                    return Optional.of(new WaterSpot(cell, side, look.get()));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isLavaBlock(AltoClef mod, BlockPos pos) {
+        return mod.getWorld().getBlockState(pos).getBlock() == Blocks.LAVA;
+    }
+
+    // similar to FoodSource
     // TODO add config for this
     private Optional<Item> calculateFood(AltoClef mod) {
         Item bestFood = null;

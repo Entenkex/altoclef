@@ -1,7 +1,7 @@
 package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.chains.MobDefenseChain;
+import adris.altoclef.services.MobDefenseService;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalRunAwayFromEntities;
 import baritone.api.pathing.goals.Goal;
@@ -57,7 +57,7 @@ public class RunAwayFromCreepersTask extends CustomBaritoneGoalTask {
         @Override
         protected double getCostOfEntity(Entity entity, int x, int y, int z) {
             if (entity instanceof CreeperEntity) {
-                return MobDefenseChain.getCreeperSafety(new Vec3d(x + 0.5, y + 0.5, z + 0.5), (CreeperEntity) entity);
+                return MobDefenseService.getCreeperSafety(new Vec3d(x + 0.5, y + 0.5, z + 0.5), (CreeperEntity) entity);
             }
             return super.getCostOfEntity(entity, x, y, z);
         }

@@ -32,7 +32,7 @@ public class MovementProgressChecker {
     public boolean check(AltoClef mod) {
 
         // Allow pause on eat
-        if (mod.getFoodChain().needsToEat()) {
+        if (mod.getBotState().needsToEat()) {
             distanceChecker.reset();
             mineChecker.reset();
         }
