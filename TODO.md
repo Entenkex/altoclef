@@ -331,8 +331,6 @@ otherwise the smallest throwaway block stack while keeping
         does not), so eaten food stays in front and hay is the backup; hay also breaks a fall (80 % less damage).
         Today `CollectFoodTask` / `BeatMinecraftTask` collect hay but turn all of it into wheat and bread at once, and
         `EatingService` only counts food items, not hay.
-        Bug on the way: `CollectFoodTask.calculateFoodPotential` counts hay and wheat twice (per stack in
-        `getFoodPotential` and again as `potentialBread`), so it stops collecting too early with hay.
         Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
         minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
   - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.

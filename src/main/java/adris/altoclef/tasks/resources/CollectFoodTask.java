@@ -113,8 +113,7 @@ public class CollectFoodTask extends Task {
         for (ItemStack food : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
             potentialFood += getFoodPotential(food);
         }
-        int potentialBread = (int) (mod.getItemStorage().getItemCount(Items.WHEAT) / 3) + mod.getItemStorage().getItemCount(Items.HAY_BLOCK) * 3;
-        potentialFood += Objects.requireNonNull(ItemVer.getFoodComponent( Items.BREAD)).getHunger() * potentialBread;
+        // Hay and wheat are in getFoodPotential already (as the bread they make).
         // Check smelting
         ScreenHandler screen = mod.getPlayer().currentScreenHandler;
         if (screen instanceof SmokerScreenHandler) {
