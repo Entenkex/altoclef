@@ -55,6 +55,8 @@ public class TaskCatalogue {
 
             /// RAW RESOURCES
             mine("log", MiningRequirement.HAND, ItemHelper.LOG, ItemHelper.LOG).anyDimension();
+            // #logs_that_burn: without it charcoal asked for one wood type (acacia, the alphabetically first).
+            mine("overworld_log", MiningRequirement.HAND, ItemHelper.OVERWORLD_LOG, ItemHelper.OVERWORLD_LOG);
             woodTasks("log", wood -> wood.log, (wood, count) -> new MineAndCollectTask(wood.log, count, new Block[]{Block.getBlockFromItem(wood.log)}, MiningRequirement.HAND), true, Kind.MINE);
             mine("dirt", MiningRequirement.HAND, new Block[]{Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.DIRT_PATH}, Items.DIRT);
             simple("cobblestone", Items.COBBLESTONE, CollectBlockByOneTask.CollectCobblestoneTask::new).planned(Kind.MINE, MiningRequirement.WOOD).dontMineIfPresent();

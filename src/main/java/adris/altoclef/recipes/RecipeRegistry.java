@@ -24,6 +24,7 @@ public final class RecipeRegistry {
     private final Map<String, List<Recipe>> gameByOutput = new HashMap<>();
     private final Map<String, List<Recipe>> fallbackByOutput = new HashMap<>();
     private final Set<String> fallbackUsed = new TreeSet<>();
+    private int version;
 
     /**
      * Adds recipes; a recipe with an id that is already known replaces the old one.
@@ -33,6 +34,7 @@ public final class RecipeRegistry {
     }
 
     public synchronized void add(Recipe recipe) {
+        version++;
         Recipe old = byId.put(recipe.id(), recipe);
         if (old != null) mapFor(old).getOrDefault(old.output().item(), new ArrayList<>()).remove(old);
         mapFor(recipe).computeIfAbsent(recipe.output().item(), k -> new ArrayList<>()).add(recipe);
@@ -42,6 +44,7 @@ public final class RecipeRegistry {
      * Removes all game recipes (e.g. when leaving a world). Fallback recipes stay.
      */
     public synchronized void clearGameRecipes() {
+        version++;
         byId.values().removeIf(r -> r.source() == Recipe.Source.GAME);
         gameByOutput.clear();
         fallbackUsed.clear();
@@ -72,6 +75,13 @@ public final class RecipeRegistry {
 
     public synchronized Optional<Recipe> byId(String id) {
         return Optional.ofNullable(byId.get(id));
+    }
+
+    /**
+     * Changes whenever the recipes change (for caches).
+     */
+    public synchronized int version() {
+        return version;
     }
 
     public synchronized List<Recipe> all() {

@@ -3,6 +3,8 @@ package adris.altoclef.util;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.ResourceInfo;
+import adris.altoclef.recipes.CraftDepth;
 import adris.altoclef.recipes.IngredientResolver;
 import adris.altoclef.recipes.Recipe;
 import adris.altoclef.recipes.RecipeRegistry;
@@ -30,6 +32,7 @@ import java.util.function.Predicate;
 public final class RegistryCrafting {
 
     private static IngredientResolver resolver;
+    private static int resolverVersion;
 
     private RegistryCrafting() {
     }
@@ -186,10 +189,12 @@ public final class RegistryCrafting {
     }
 
     /**
-     * Built once from the catalogue (it is static and complete after class loading).
+     * Built from the catalogue (static, complete after class loading) and the recipes (anew when they change).
      */
     public static synchronized IngredientResolver resolver() {
-        if (resolver == null) {
+        RecipeRegistry registry = AltoClef.getInstance().getRecipeRegistryTracker().getRegistry();
+        int version = registry.version();
+        if (resolver == null || version != resolverVersion) {
             Map<String, Set<String>> catalogue = new LinkedHashMap<>();
             for (Map.Entry<String, Item[]> entry : TaskCatalogue.catalogueEntries().entrySet()) {
                 Set<String> ids = new LinkedHashSet<>();
@@ -200,7 +205,12 @@ public final class RegistryCrafting {
             for (Item item : TaskCatalogue.directlyObtainableItems()) obtainable.add(MinecraftItemIds.id(item));
             Set<String> otherDimension = new HashSet<>();
             for (Item item : TaskCatalogue.itemsOnlyOutsideOverworld()) otherDimension.add(MinecraftItemIds.id(item));
-            resolver = new IngredientResolver(catalogue, obtainable, otherDimension);
+            Set<String> raw = new HashSet<>();
+            for (ResourceInfo info : TaskCatalogue.resourceInfos().values()) {
+                if (!info.kind().fromRecipe()) raw.addAll(info.items());
+            }
+            resolver = new IngredientResolver(catalogue, obtainable, otherDimension, CraftDepth.compute(registry, raw));
+            resolverVersion = version;
         }
         return resolver;
     }

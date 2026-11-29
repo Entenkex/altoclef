@@ -1,6 +1,8 @@
 # Shopping list (roadmap step 4)
 
-Status: **4a built** (planner + `@plan`, no change in behaviour), unit tested, **in-game check open**.
+Status: **4a built** (planner + `@plan`, `@get` is not planned yet), unit tested. In game (1.21.1, 2026-11-29): `@plancheck`
+657 of 666 fine, `@plan` diamond / iron tools / wooden pickaxe as expected. The 9 others led to section 7; after the fixes 667 of 667
+fine. **Open:** a placed station nearby in game; `@get` itself with the fixed choice.
 4b–4d open. Branch `feature/shopping-list`.
 
 ## 1. Why
@@ -51,7 +53,7 @@ Recursive and greedy, `ShoppingPlanner.Run`:
 2. **Need**: take from the stock (all allowed items together, e.g. oak and birch planks), make only what is missing.
    What is made too much (4 sticks, 2 needed) stays in the stock for later.
 3. **CRAFT / SMELT**: one recipe, chosen by `RecipeRegistry.choose` as today, ingredients mapped by the same
-   `IngredientResolver`. Not allowed: recipes whose ingredients are being made right now (ingot ↔ block).
+   `IngredientResolver` (which prefers the alternative with the fewest crafting steps, `CraftDepth`). Not allowed: recipes whose ingredients are being made right now (ingot ↔ block).
    Multi-item entries ("any bed") use the recipe of all variants united per slot.
 4. **Others**: pickaxe first, then tools, inputs, station, then the step itself.
 5. **Stations** are placed once (the block is used up) and used by all later steps. A station nearby costs nothing.
@@ -85,3 +87,13 @@ every entry from an empty inventory and writes `altoclef/plan_check.txt`. Run it
 
 To check in game: `@plancheck`; `@plan diamond` with an empty inventory, then with a stone pickaxe;
 `@plan [iron_pickaxe, iron_sword, bucket]` (one iron step: 8); next to a crafting table (no table in the plan).
+
+## 7. Found by `@plancheck` (2026-11-29)
+
+All three came from `IngredientResolver`, which took the alphabetically first alternative. `@get` uses it too:
+- slabs of sandstone / red sandstone / quartz from the chiseled block, which is made from the slab (a circle, 9 entries);
+- torches from charcoal, smelted with the coal that could have been used directly;
+- charcoal from acacia logs (no catalogue entry for "any log that burns").
+
+Fixed: alternatives are chosen by crafting steps from raw materials (`CraftDepth`), new entry `overworld_log`.
+Still open: suspicious stew takes the first flower (allium); `stripped_logs` shows neither the axe nor the log.

@@ -2,6 +2,7 @@ package adris.altoclef.planning;
 
 import adris.altoclef.planning.ResourceInfo.Kind;
 import adris.altoclef.planning.ShoppingPlan.Step;
+import adris.altoclef.recipes.CraftDepth;
 import adris.altoclef.recipes.FallbackRecipes;
 import adris.altoclef.recipes.IngredientResolver;
 import adris.altoclef.recipes.RecipeRegistry;
@@ -39,6 +40,7 @@ class ShoppingPlannerTest {
         Map<String, ResourceInfo> map = new LinkedHashMap<>();
         for (ResourceInfo info : List.of(
                 ResourceInfo.of("log", Kind.MINE, LOGS),
+                ResourceInfo.of("sand", Kind.MINE, "sand"),
                 ResourceInfo.of("oak_log", Kind.MINE, "oak_log"),
                 ResourceInfo.of("planks", Kind.CRAFT, PLANKS),
                 ResourceInfo.of("oak_planks", Kind.CRAFT, "oak_planks"),
@@ -56,13 +58,15 @@ class ShoppingPlannerTest {
                 ResourceInfo.of("netherite_pickaxe", Kind.SMITH, "netherite_pickaxe")
                         .withInputs(Map.of("diamond_pickaxe", 1, "netherite_ingot", 1)).withStation("smithing_table"),
                 ResourceInfo.of("iron_ingot", Kind.SMELT, "iron_ingot"),
+                ResourceInfo.of("charcoal", Kind.SMELT, "charcoal"),
                 // a circle: the only recipe needs the block, the block needs the ingot
                 ResourceInfo.of("gold_ingot", Kind.CRAFT, "gold_ingot"),
                 ResourceInfo.of("gold_block", Kind.CRAFT, "gold_block"))) {
             map.put(info.name(), info);
         }
         for (String item : List.of("crafting_table", "furnace", "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe",
-                "diamond_pickaxe", "iron_sword", "bucket", "shears", "torch", "chest", "iron_block", "smithing_table", "beacon")) {
+                "diamond_pickaxe", "iron_sword", "bucket", "shears", "torch", "chest", "iron_block", "smithing_table", "beacon",
+                "sandstone", "chiseled_sandstone", "sandstone_slab", "sandstone_stairs")) {
             map.put(item, ResourceInfo.of(item, Kind.CRAFT, item));
         }
         return map;
@@ -75,7 +79,10 @@ class ShoppingPlannerTest {
             names.put(name, new LinkedHashSet<>(info.items()));
             if (info.items().size() == 1) single.addAll(info.items());
         });
-        return new ShoppingPlanner(CATALOGUE, REGISTRY, new IngredientResolver(names, single),
+        Set<String> raw = new HashSet<>();
+        CATALOGUE.values().stream().filter(i -> !i.kind().fromRecipe()).forEach(i -> raw.addAll(i.items()));
+        return new ShoppingPlanner(CATALOGUE, REGISTRY,
+                new IngredientResolver(names, single, Set.of(), CraftDepth.compute(REGISTRY, raw)),
                 Map.of("minecraft:coal", 8.0, "minecraft:charcoal", 8.0), "minecraft:coal");
     }
 
@@ -264,6 +271,20 @@ class ShoppingPlannerTest {
     void pickaxeIsNotUsedAsAnIngredientTwice() {
         ShoppingPlan plan = plan(inventory("diamond_pickaxe", 1), goal("diamond_pickaxe", 1), goal("diamond", 2));
         assertEquals(List.of("diamond"), names(plan));
+    }
+
+    @Test
+    void slabsAreNotMadeFromTheBlockThatIsMadeFromSlabs() {
+        for (String name : List.of("sandstone_slab", "chiseled_sandstone", "sandstone_stairs")) {
+            ShoppingPlan plan = plan(Map.of(), goal(name, 1));
+            assertTrue(plan.isComplete(), () -> name + ": " + plan.problems());
+            assertTrue(name.startsWith("chiseled") || !names(plan).contains("chiseled_sandstone"), name);
+        }
+    }
+
+    @Test
+    void torchesFromCoalNotCharcoal() {
+        assertFalse(names(plan(Map.of(), goal("torch", 1))).contains("charcoal"));
     }
 
     @Test

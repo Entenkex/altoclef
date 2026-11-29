@@ -239,7 +239,7 @@ Squashing (`CataloguedResourceTask`, `CraftSquasher`, `SmithingSquasher`) only
 merges top-level crafting/smithing tasks, never mining. Same items can be
 gathered in separate trips.
 - [x] 4a Planner (package `planning`, Minecraft-free, tested) with `@plan` and `@plancheck`; behaviour unchanged.
-      **In-game check open** (the real catalogue only loads in the game).
+      Checked in game (`@plancheck` 667 of 667 after `CraftDepth` / `overworld_log`); open: a placed station nearby.
   - [x] Resolve the full dependency tree from the recipe graph, including pickaxes, tools, stations and fuel.
   - [x] Aggregate raw material demand, subtract inventory; same work merged into one step.
   - [x] Greedy choice between alternative recipes (avoid planner explosion).
