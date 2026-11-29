@@ -53,6 +53,7 @@ public class Settings {
     private final Setting<Boolean> avoidOceanBlocks;
     private final Setting<Boolean> useShoppingList;
     private final Setting<Boolean> takeStationsAlong;
+    private final Setting<Boolean> chooseBlockByTime;
     private final Setting<Float> entityReachRange;
     private final Setting<Boolean> collectPickaxeFirst;
     private final Setting<Boolean> replantCrops;
@@ -132,6 +133,10 @@ public class Settings {
                 .description("""
                         With useShoppingList: break crafting tables and furnaces the bot placed itself and take them along
                         if they are needed again after a trip.""").register(m);
+        chooseBlockByTime = Setting.bool(P + "chooseBlockByTime", true)
+                .description("""
+                        Mine the block that is reached soonest (walking and digging) instead of the nearest one by
+                        distance.""").register(m);
         avoidOceanBlocks = Setting.bool(P + "avoidOceanBlocks", false)
                 .description("Ignore blocks below an ocean (ocean biome, below y=64). AltoClef can't handle oceans.").register(m);
         entityReachRange = Setting.floating(P + "entityReachRange", 4f).range(0f, 10f)
@@ -400,6 +405,10 @@ public class Settings {
 
     public boolean shouldTakeStationsAlong() {
         return takeStationsAlong.get();
+    }
+
+    public boolean shouldChooseBlockByTime() {
+        return chooseBlockByTime.get();
     }
 
     public boolean shouldAvoidOcean() {

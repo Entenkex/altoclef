@@ -32,4 +32,14 @@ class DropOrMineTest {
         assertFalse(DropOrMine.preferDrop(NONE, 50, 0, 5));
         assertFalse(DropOrMine.preferDrop(NONE, NONE, 0, 5));
     }
+
+    @Test
+    void whatCanBeMinedFromHereComesFirst() {
+        // 1 of 8 iron lies below, 3 more of the vein are in reach
+        assertTrue(DropOrMine.mineFirst(true, 1, 8));
+        // All that is needed lies there.
+        assertFalse(DropOrMine.mineFirst(true, 8, 8));
+        assertFalse(DropOrMine.mineFirst(true, 1, 0));
+        assertFalse(DropOrMine.mineFirst(false, 1, 8));
+    }
 }
