@@ -16,7 +16,7 @@ Ground rules:
 - No unit tests exist today. Each step should add tests for the parts that
   run without Minecraft (parsing, planning, validation).
 
-Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6.
+Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6. Open ideas from runs without a place in it yet: 11, 12, 13.
 
 Problems we ran into during development are recorded in [`DEVLOG.md`](DEVLOG.md).
 
@@ -64,6 +64,8 @@ Now (package `adris.altoclef.settings`, branch `feature/settings`):
       a different version. Relocate (`shadowJar { relocate ... }`) if that ever shows up.
 - [ ] Later: GUI (screen API differs per version -> needs a multiversion wrapper); `SettingsEditor` is the backend.
 - [ ] Make priority constants (see 3) configurable as settings.
+- [ ] Gamma as a setting (user, 2026-11-29): `@gamma` (`SetGammaCommand`) only lasts for the session, `BeatMinecraftTask` sets 20 on
+      its own. Setting with "leave alone" as default, applied on start / reload / change; `@gamma` and the speedrun go through it.
 
 ### 2. Unified recipe format
 Today: `util/CraftingRecipe` is a flat `ItemTarget[4|9]`; `shapeless` is never set.
@@ -244,7 +246,9 @@ gathered in separate trips.
   - [x] Aggregate raw material demand, subtract inventory; same work merged into one step.
   - [x] Greedy choice between alternative recipes (avoid planner explosion).
   - [ ] Dimensions: shown in the plan, but the way there (portal) is not planned yet (4c).
-- [ ] 4b `@get` carries out the plan (setting to switch it off).
+- [x] 4b `@get` carries out the plan (`ShoppingListTask`, `core.useShoppingList`), own tables / furnaces are taken along
+      (`core.takeStationsAlong`). Checked in game (2026-11-29, 15:34): iron things 3:05, then diamond pickaxe 1:45, no detours.
+      Open: taking a furnace along, dying on the way, a comparison at the same place.
 - [ ] 4c Plan the order by mining tier, dimension and distance; pick up nearby
       needed resources opportunistically (e.g. coal while mining iron).
 - [ ] 4d Armor as a prerequisite for combat-heavy targets.
@@ -337,6 +341,9 @@ otherwise the smallest throwaway block stack while keeping
         Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
         minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
   - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.
+- [ ] **Eat first, then plan** (user, 2026-11-29; run 14:05 went down to 10 hunger without food): a plan starts with eating what is
+      there, and food is part of the plan. Low hunger and no food → get some before the first trip, else as a background need
+      (opportunistic upkeep) with a threshold from the length of the plan. Goes with the food part of the wanted loadout.
 - [ ] Build as L2 tasks (compress, drop, store) on top of the slot tasks (see 3a).
 
 ### 8. World memory (per world / server)
@@ -384,6 +391,55 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
       to lava, arriving in a nether portal with soul sand around it, skeletons + hunger (meals finish), creeper during a
       meal, fall with bucket, several angry endermen, mobs around a spawner.
 - [ ] Pure logic stays in unit tests (scheduler, arbiter, goals with a fake world such as `EscapeFromLavaGoal`).
+
+### 11. Slot actions (inventory inputs)
+Today nearly everything is `SlotHandler.clickSlot(..., PICKUP)`: pick up, put down, each followed by
+`core.containerItemMoveDelay` (0.2 s). Taking the result out of a furnace costs two delays (`SmeltInFurnaceTask`: click the output,
+next tick find a slot for the cursor). Only a few places use a shift click (crafting output, smithing, `ExtraSmelting`).
+User, 2026-11-29.
+- [ ] **Intents instead of clicks**: "move N of this from here to there", "take everything out", "make this slot hold N",
+      "equip"; a planner turns them into the fewest actions. Pure and unit tested (slots + cursor + intent → list of actions,
+      result simulated), like `ShoppingPlan.check`.
+- [ ] Actions to choose from: shift click (QUICK_MOVE), right click (half / one), number keys and F (SWAP, no cursor needed), drag
+      (QUICK_CRAFT, spread a stack over crafting slots), double click (PICKUP_ALL), Q / ctrl+Q (THROW).
+- [ ] Where a shift click lands depends on the screen (furnace: fuel or input; player grid; hotbar first or last): table per screen
+      type, verified against the server's answer.
+- [ ] Afterwards: never leave something on the cursor at the end of an intent (source of the "breaking the cursor slot" tasks, of the
+      tools "lost" for a moment and of blocked replanning in the shopping list).
+- [ ] Delay per action type as a setting (some servers are picky), measured before / after: time in containers per run.
+- First uses: furnace output + refill, crafting grid fill (drag), moving tools to the hotbar (SWAP).
+
+### 12. Which block to mine (distance is not time)
+The choice is AltoClef's, not Baritone's: `MineAndCollectTask` takes the nearest known block by a straight-line estimate
+(`BlockScanner.getNearestBlock`, `BaritoneHelper.calculateGenericHeuristic`), `DestroyBlockTask` then gives Baritone that one
+goal. Baritone only finds the way there. So an ore behind 20 blocks of stone wins against one 25 blocks along an open cave
+(user, 2026-11-29).
+- [ ] Better estimate, cheap: cost = walking + digging. Sample the line to the candidate: solid blocks count with the mining time of
+      the tool in the inventory, air with walking, height extra (as `StationCosts.walk`), lava / water as a penalty.
+- [ ] Better, with Baritone: give it the best few candidates as one composite goal (`GoalComposite`), its path search knows the
+      real costs. Needs the target to be taken from where it arrived, and a hysteresis as in `AbstractDoToClosestObjectTask`.
+- [ ] Exposed ores (air next to them, seen from a cave) preferred; veins: count how many are next to each other, the trip
+      is shared (8 iron from one vein beats 8 single ones).
+- [ ] The same estimate for drops and for the order of the shopping list steps (4c).
+- [ ] Measure: log the estimate and the ticks it really took per target (the 12 walks behind `StationCosts` were enough to see the
+      factor 3), compare before / after.
+
+### 13. May AltoClef change Baritone's settings? (decision open)
+Today it does, from three sides: fixed values on start (`AltoClef.initializeBaritoneSettings`), a stack of states
+(`BotBehaviour`, push / pop, also `blockPlacementPenalty` and `blockBreakAdditionalPenalty`), and direct writes in tasks
+(`BeatMinecraftTask` sets the placement penalty by block count, 10 / 7.5 / 5; `LootDesertTempleTask`, `CollectBucketLiquidTask`,
+`ConstructIronGolemTask`). Direct writes and the stack can overwrite each other, and what the user set in Baritone is lost.
+User, 2026-11-29: wanted, e.g. penalties depending on the inventory.
+- [ ] Proposal: one owner (`BaritoneTuning`). Base = the user's Baritone settings, on top modifiers with a reason (task, inventory,
+      tools), computed anew when an input changes; never written to disk, all restored on stop. Tasks ask for a modifier,
+      nobody writes directly.
+- [ ] **Few blocks** → placing costs more (the speedrun's 10 / 7.5 / 5 for everyone, smooth, and "keep N blocks for later steps").
+- [ ] **Tools with low durability** → breaking costs more; with the last pickaxe that is needed for a goal, much more (also
+      plan a spare one, the shopping list doesn't know durability).
+- [ ] Further inputs: health / hunger (sprint, falls), no water bucket (falls, lava), night on the surface.
+- [ ] Pure function inventory → modifiers, unit tested; changes logged (`baritone_tuning`) so a strange path can be explained.
+- [ ] Setting to switch it off as a whole.
+- Careful: changing costs while a path is being walked makes Baritone replan; only change at steps and with a margin.
 
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to

@@ -179,6 +179,63 @@ class ShoppingPlannerTest {
     }
 
     @Test
+    void partOfTheIronIsNotSmeltedAlone() {
+        // The run of 2026-11-29 13:37: 3 of 8 iron were there, the plan smelted them and went for 5 more.
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 3, "cobblestone", 8, "raw_iron", 3, "oak_planks", 4);
+        Set<String> stations = Set.of("minecraft:crafting_table");
+        ShoppingPlan plan = plan(have, stations, goal("iron_pickaxe", 1), goal("iron_sword", 1), goal("bucket", 1));
+        assertEquals(1, plan.steps().stream().filter(s -> s.name().equals("iron_ingot")).count(), () -> names(plan).toString());
+        assertEquals(8, step(plan, "iron_ingot").count());
+        assertTrue(plan.canStartWith(step(plan, "raw_iron"), have, stations));
+        assertFalse(plan.canStartWith(step(plan, "raw_iron"), inventory("raw_iron", 3), stations), "pickaxe lost");
+    }
+
+    @Test
+    void ownTableIsTakenAlongSoOneIsEnough() {
+        ShoppingPlan plan = plan(Map.of(), goal("iron_pickaxe", 1));
+        assertEquals(1, step(plan, "crafting_table").count(), () -> names(plan).toString());
+        assertEquals(0, plan.tables());
+        assertFalse(plan.neededAfterFirst("minecraft:crafting_table"), "first the wood");
+    }
+
+    @Test
+    void foundTableStaysSoOneIsMade() {
+        ShoppingPlan plan = plan(Map.of(), Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
+        assertEquals(1, plan.tables());
+        assertEquals(1, step(plan, "crafting_table").count(), () -> names(plan).toString());
+        assertTrue(names(plan).indexOf("crafting_table") < names(plan).indexOf("raw_iron"), () -> names(plan).toString());
+        assertEquals(1, plan.steps().stream().filter(s -> s.name().equals("log")).count());
+        // the same table, but placed by the bot
+        ShoppingPlan own = planner().plan(List.of(goal("iron_pickaxe", 1)), Map.of(), Set.of("minecraft:crafting_table"),
+                Set.of("minecraft:crafting_table"), false);
+        assertEquals(0, own.tables());
+    }
+
+    @Test
+    void stationsNeededAfterATrip() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8, "coal", 1);
+        ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
+        assertTrue(plan.neededAfterFirst("minecraft:crafting_table"), () -> names(plan).toString());
+        assertTrue(plan.neededAfterFirst("minecraft:furnace"));
+        ShoppingPlan last = plan(inventory("iron_pickaxe", 1), goal("diamond", 1));
+        assertFalse(last.neededAfterFirst("minecraft:crafting_table"));
+    }
+
+    @Test
+    void noWoodTripForATableToTakeAlong() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8, "coal", 1);
+        ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
+        assertEquals(Map.of("raw_iron", 3), plan.raw());
+    }
+
+    @Test
+    void tableInTheInventoryIsTakenAlong() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8, "coal", 1, "crafting_table", 1);
+        ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
+        assertFalse(names(plan).contains("crafting_table"));
+    }
+
+    @Test
     void planksInTheInventoryAreNotCountedTwice() {
         // 5 planks are enough for 3 + 2 (sticks), the table still has to come from logs.
         ShoppingPlan plan = plan(inventory("oak_planks", 5), goal("wooden_pickaxe", 1));
@@ -316,6 +373,134 @@ class ShoppingPlannerTest {
                 ShoppingPlan plan = plan(Map.of(), goal(name, count));
                 assertFalse(plan.problems().stream().anyMatch(p -> p.startsWith("plan does not")), () -> name + ": " + plan.problems());
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ whole runs
+
+    /**
+     * Carries a plan out piece by piece, planning anew after every piece like ShoppingListTask. Ore trips lead away
+     * from all stations.
+     *
+     * @return the steps started, in order
+     */
+    private static List<String> run(Map<String, Integer> start, ShoppingPlanner.Goal... goals) {
+        return run(start, Set.of(), goals);
+    }
+
+    /** @param found stations at the start, not the bot's own */
+    private static List<String> run(Map<String, Integer> start, Set<String> found, ShoppingPlanner.Goal... goals) {
+        Map<String, Integer> have = new java.util.TreeMap<>(start);
+        Set<String> stations = new HashSet<>(found);
+        Set<String> own = new HashSet<>();
+        PlanProgress progress = new PlanProgress();
+        List<String> started = new ArrayList<>();
+        int target = 0;
+        boolean tables = false;
+        boolean tripDone = false;
+        for (int tick = 0; tick < 100000; tick += 5) {
+            Step running = progress.active().orElse(null);
+            tripDone |= running != null && running.isTrip();
+            ShoppingPlan plan = planner().plan(List.of(goals), have, stations, own, tables && !tripDone);
+            tables = plan.tables() > 0;
+            assertTrue(plan.isComplete(), () -> started + ": " + plan.problems());
+            if (plan.steps().isEmpty()) return started;
+            Step active = progress.active().orElse(null);
+            boolean finished = active != null && amount(have, active.key()) >= target;
+            boolean possible = active != null && !finished && plan.canStartWith(active, have, stations);
+            PlanProgress.Change change = progress.update(plan, finished, possible, tick);
+            if (change == PlanProgress.Change.STARTED) {
+                active = progress.active().orElseThrow();
+                target = amount(have, active.key()) + active.count();
+                started.add(active.name());
+                // Take along, as in ShoppingListTask.
+                for (String station : List.copyOf(own)) {
+                    if (!plan.neededAfterFirst(station)) continue;
+                    own.remove(station);
+                    stations.remove(station);
+                    have.merge(station, 1, Integer::sum);
+                }
+            } else if (change == PlanProgress.Change.WAIT) {
+                continue;
+            }
+            if (active.kind() == Kind.MINE) {
+                // One piece takes 50 ticks, long enough for a changed plan to be confirmed in between.
+                if (tick % 50 != 0) continue;
+                if (active.isTrip()) {
+                    stations.clear();
+                    own.clear();
+                }
+                have.merge(items(active.key()).get(0), 1, Integer::sum);
+                continue;
+            }
+            // All at once; the uses of the step as started, the station from the inventory if there is none here.
+            for (Map.Entry<String, Integer> use : active.uses().entrySet()) {
+                boolean station = active.places() && use.getKey().equals(active.station());
+                if (station && stations.contains(active.station())) continue;
+                for (int n = 0; n < use.getValue(); n++) {
+                    String item = items(use.getKey()).stream().filter(x -> have.getOrDefault(x, 0) > 0).findFirst()
+                            .orElseGet(() -> fail(use.getKey() + " missing after " + started));
+                    have.merge(item, -1, Integer::sum);
+                }
+            }
+            if (active.station() != null && !active.places() && !stations.contains(active.station())) {
+                int left = have.merge(active.station(), -1, Integer::sum);
+                assertTrue(left >= 0, active.station() + " missing for " + active.name() + " after " + started);
+            }
+            if (active.station() != null && stations.add(active.station())) own.add(active.station());
+            have.merge(items(active.key()).get(0), active.count(), Integer::sum);
+        }
+        return fail("does not end: " + started.subList(0, Math.min(40, started.size())));
+    }
+
+    /** "@log" → the logs it may be; what is collected is always the first one. */
+    private static List<String> items(String key) {
+        if (!key.startsWith("@")) return List.of(key);
+        return List.copyOf(CATALOGUE.get(key.substring(1)).items());
+    }
+
+    private static int amount(Map<String, Integer> have, String key) {
+        return items(key).stream().mapToInt(item -> have.getOrDefault(item, 0)).sum();
+    }
+
+    private static long count(List<String> started, String name) {
+        return started.stream().filter(name::equals).count();
+    }
+
+    @Test
+    void wholeRunCollectsEverythingOnce() {
+        for (Map<String, Integer> start : List.of(Map.<String, Integer>of(), inventory("oak_log", 1), inventory("cobblestone", 8))) {
+            List<String> started = run(start, goal("iron_pickaxe", 1), goal("iron_sword", 1), goal("bucket", 1));
+            for (String once : List.of("log", "raw_iron", "iron_ingot", "coal", "stone_pickaxe", "furnace")) {
+                assertEquals(1, count(started, once), () -> once + " in " + started);
+            }
+            assertEquals(1, count(started, "crafting_table"), started::toString);
+        }
+    }
+
+    @Test
+    void wholeRunToDiamondPickaxe() {
+        List<String> started = run(Map.of(), goal("diamond_pickaxe", 1));
+        for (String once : List.of("log", "raw_iron", "iron_ingot", "diamond", "stick", "crafting_table")) {
+            assertEquals(1, count(started, once), () -> once + " in " + started);
+        }
+    }
+
+    @Test
+    void wholeRunFromAFoundTable() {
+        List<String> started = run(Map.of(), Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1), goal("bucket", 1));
+        for (String once : List.of("log", "raw_iron", "iron_ingot", "crafting_table")) {
+            assertEquals(1, count(started, once), () -> once + " in " + started);
+        }
+    }
+
+    @Test
+    void wholeRunsOfEverything() {
+        for (String name : CATALOGUE.keySet()) {
+            if (List.of("gold_ingot", "gold_block", "beacon").contains(name)) continue;
+            List<String> started = run(Map.of(), goal(name, 3));
+            assertTrue(count(started, "log") <= 2, () -> name + ": " + started);
+            assertTrue(count(started, "raw_iron") <= 1, () -> name + ": " + started);
         }
     }
 }

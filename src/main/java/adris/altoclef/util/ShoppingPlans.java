@@ -5,11 +5,16 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
+import adris.altoclef.planning.StationCosts;
+import adris.altoclef.recipes.RecipeRegistry;
+import adris.altoclef.tasks.container.DoStuffInContainerTask;
 import adris.altoclef.util.helpers.ItemHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -25,15 +30,33 @@ import java.util.TreeMap;
  */
 public final class ShoppingPlans {
 
-    /** Crafting tables, furnaces, ... further away are not counted as available. */
-    private static final double STATION_RANGE = 32;
-    private static final Block[] STATIONS = {Blocks.CRAFTING_TABLE, Blocks.FURNACE, Blocks.SMITHING_TABLE};
+    private static ShoppingPlanner cached;
+    private static int cachedRecipes;
+    private static Map<String, Double> cachedFuels;
 
     private ShoppingPlans() {
     }
 
     public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets) {
-        return planner(mod).plan(goals(targets), RegistryCrafting.inventory(mod), nearbyStations(mod));
+        return plan(mod, targets, stations(mod, Map.of()), Set.of(), false);
+    }
+
+    public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
+                                    Set<String> ownStations, boolean keepTables) {
+        return planner(mod).plan(goals(targets), inventory(mod), stations, ownStations, keepTables);
+    }
+
+    public static boolean canStartWith(AltoClef mod, ShoppingPlan plan, ShoppingPlan.Step step, Set<String> stations) {
+        return plan.canStartWith(step, inventory(mod), stations);
+    }
+
+    /** With what lies in an open crafting grid, else a plan in the middle of crafting would collect it again. */
+    private static Map<String, Integer> inventory(AltoClef mod) {
+        Map<String, Integer> counts = RegistryCrafting.inventory(mod);
+        for (ItemStack stack : mod.getItemStorage().getConversionStacks()) {
+            counts.merge(MinecraftItemIds.id(stack.getItem()), stack.getCount(), Integer::sum);
+        }
+        return counts;
     }
 
     /**
@@ -66,17 +89,41 @@ public final class ShoppingPlans {
         for (Item fuel : new Item[]{Items.COAL, Items.CHARCOAL}) {
             if (mod.getModSettings().isSupportedFuel(fuel)) fuels.put(MinecraftItemIds.id(fuel), ItemHelper.getFuelAmount(fuel));
         }
-        return new ShoppingPlanner(TaskCatalogue.resourceInfos(), mod.getRecipeRegistryTracker().getRegistry(),
-                RegistryCrafting.resolver(), fuels, MinecraftItemIds.id(Items.COAL));
+        RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
+        if (cached == null || cachedRecipes != registry.version() || !fuels.equals(cachedFuels)) {
+            cached = new ShoppingPlanner(TaskCatalogue.resourceInfos(), registry, RegistryCrafting.resolver(), fuels,
+                    MinecraftItemIds.id(Items.COAL));
+            cachedRecipes = registry.version();
+            cachedFuels = fuels;
+        }
+        return cached;
     }
 
-    private static Set<String> nearbyStations(AltoClef mod) {
+    /**
+     * Stations close enough to be used.
+     *
+     * @param used station → where the bot stood when it used one (the scanner may not have seen it yet)
+     */
+    public static Set<String> stations(AltoClef mod, Map<String, Vec3d> used) {
+        // Used if walking is cheaper than making a new one, exactly as the tasks decide.
+        boolean hasTable = mod.getItemStorage().hasItem(Items.CRAFTING_TABLE);
+        boolean hasWood = DoStuffInContainerTask.hasWoodForTable(mod);
+        double toTable = walkCost(mod, Blocks.CRAFTING_TABLE, used);
         Set<String> result = new HashSet<>();
-        for (Block block : STATIONS) {
-            mod.getBlockScanner().getNearestBlock(block)
-                    .filter(pos -> pos.isWithinDistance(mod.getPlayer().getPos(), STATION_RANGE))
-                    .ifPresent(pos -> result.add(MinecraftItemIds.id(block.asItem())));
+        if (toTable <= StationCosts.newTable(hasTable, hasWood)) result.add(MinecraftItemIds.id(Items.CRAFTING_TABLE));
+        if (walkCost(mod, Blocks.FURNACE, used) <= StationCosts.newFurnace(mod.getItemStorage().hasItem(Items.FURNACE), true, true,
+                toTable, hasTable, hasWood)) {
+            result.add(MinecraftItemIds.id(Items.FURNACE));
+        }
+        if (walkCost(mod, Blocks.SMITHING_TABLE, used) <= StationCosts.CRAFT_SMITHING_TABLE) {
+            result.add(MinecraftItemIds.id(Items.SMITHING_TABLE));
         }
         return result;
+    }
+
+    private static double walkCost(AltoClef mod, Block block, Map<String, Vec3d> used) {
+        double cost = DoStuffInContainerTask.walkCost(mod, block);
+        Vec3d usedAt = used.get(MinecraftItemIds.id(block.asItem()));
+        return usedAt == null ? cost : Math.min(cost, DoStuffInContainerTask.walkCost(mod.getPlayer().getPos(), usedAt));
     }
 }

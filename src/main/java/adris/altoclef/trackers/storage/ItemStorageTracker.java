@@ -51,6 +51,14 @@ public class ItemStorageTracker extends Tracker {
     }
 
     /**
+     * What lies in the input slots of the open crafting grid / furnace.
+     */
+    public List<ItemStack> getConversionStacks() {
+        return Arrays.stream(getCurrentConversionSlots()).map(StorageHelper::getItemStackInSlot)
+                .filter(stack -> !stack.isEmpty()).toList();
+    }
+
+    /**
      * Gets the number of items in the player's inventory OR if the player is USING IT in a conversion process
      * (ex. crafting table slots/furnace input, stuff the player is use )
      */

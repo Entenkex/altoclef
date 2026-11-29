@@ -16,9 +16,14 @@ import java.util.TreeMap;
  *
  * @param steps    in order
  * @param delivers what the goals need at the end (key → count)
+ * @param tables   crafting tables made to be taken along
  * @param problems things the planner could not resolve (empty: the plan is complete)
  */
-public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List<String> problems) {
+public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List<String> problems, int tables) {
+
+    public ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List<String> problems) {
+        this(steps, delivers, problems, 0);
+    }
 
     /**
      * @param kind      how
@@ -40,6 +45,11 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
             return kind == other.kind && name.equals(other.name) && java.util.Objects.equals(recipe, other.recipe)
                     && key.equals(other.key) && tier == other.tier && tools.equals(other.tools)
                     && java.util.Objects.equals(station, other.station) && java.util.Objects.equals(dimension, other.dimension);
+        }
+
+        /** Leads away (ore, mobs, ...), not just to the next tree or stone. */
+        public boolean isTrip() {
+            return !kind.fromRecipe() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
         }
 
         Step plus(Step other) {
@@ -115,6 +125,87 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
     }
 
     /**
+     * Moves what is collected for {@code keys} between two steps in front of the first one: mine all the iron before
+     * smelting it, also if the first part is already in the inventory.
+     */
+    private static List<Step> collectBefore(List<Step> steps, int earlier, int later, Set<String> keys) {
+        List<Step> moved = new ArrayList<>();
+        List<Step> rest = new ArrayList<>();
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            boolean collects = !step.kind().fromRecipe() && step.uses().isEmpty() && keys.contains(step.key());
+            (i > earlier && i < later && collects ? moved : rest).add(step);
+        }
+        rest.addAll(earlier, moved);
+        return rest;
+    }
+
+    /**
+     * Moves the last step that makes {@code key}, with everything it alone needs, as far forward as it works out.
+     */
+    ShoppingPlan craftFirst(String key, Map<String, Integer> inventory, Collection<String> nearbyStations) {
+        List<Step> result = new ArrayList<>(steps);
+        Set<String> wanted = new HashSet<>(Set.of(key));
+        for (int i = result.size() - 1; i > 0; i--) {
+            Step step = result.get(i);
+            if (!wanted.contains(step.key())) continue;
+            wanted.addAll(step.uses().keySet());
+        }
+        for (int i = 1; i < result.size(); i++) {
+            if (!wanted.contains(result.get(i).key())) continue;
+            for (int to = 0; to < i; to++) {
+                List<Step> moved = new ArrayList<>(result);
+                moved.add(to, moved.remove(i));
+                if (check(moved, delivers, inventory, nearbyStations).isPresent()) continue;
+                result = moved;
+                break;
+            }
+        }
+        return new ShoppingPlan(merge(result, delivers, inventory, nearbyStations), delivers, problems);
+    }
+
+    /**
+     * The plan also works out if the step with this work is done first: no reason to leave it unfinished.
+     */
+    public boolean canStartWith(Step active, Map<String, Integer> inventory, Collection<String> nearbyStations) {
+        List<Step> reordered = new ArrayList<>(steps);
+        for (Step step : steps) {
+            if (!step.sameWork(active)) continue;
+            reordered.remove(step);
+            reordered.add(0, step);
+            return check(reordered, delivers, inventory, nearbyStations).isEmpty();
+        }
+        return false;
+    }
+
+    /**
+     * A table is needed again after a trip (ore, mobs, ...) and there is only a found one, which stays where it is.
+     * Own ones are taken along ({@link #neededAfterFirst}).
+     *
+     * @param own there is a placed table that is taken along
+     */
+    boolean needsTableForTrip(boolean own) {
+        boolean away = false;
+        for (Step step : steps) {
+            if (step.isTrip()) {
+                away = true;
+            } else if (ShoppingPlanner.CRAFTING_TABLE.equals(step.station())) {
+                if (step.places()) own = true;
+                else if (away) return !own;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The first step leads away and this station is needed again afterwards: take it along.
+     */
+    public boolean neededAfterFirst(String station) {
+        if (steps.isEmpty() || !steps.get(0).isTrip()) return false;
+        return steps.stream().skip(1).anyMatch(step -> station.equals(step.station()));
+    }
+
+    /**
      * Combines steps that do the same work into the earliest one (one trip for all the iron), wherever the plan still
      * works out afterwards.
      */
@@ -127,6 +218,9 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
                 List<Step> merged = new ArrayList<>(result);
                 merged.set(earlier, result.get(earlier).plus(result.get(later)));
                 merged.remove(later);
+                if (check(merged, delivers, inventory, nearbyStations).isPresent()) {
+                    merged = collectBefore(merged, earlier, later, result.get(later).uses().keySet());
+                }
                 if (check(merged, delivers, inventory, nearbyStations).isEmpty()) {
                     result = merged;
                     later--;

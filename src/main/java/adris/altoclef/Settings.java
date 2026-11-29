@@ -51,6 +51,8 @@ public class Settings {
     private final Setting<Float> resourceMineRange;
     private final Setting<Boolean> avoidSearchingDungeonChests;
     private final Setting<Boolean> avoidOceanBlocks;
+    private final Setting<Boolean> useShoppingList;
+    private final Setting<Boolean> takeStationsAlong;
     private final Setting<Float> entityReachRange;
     private final Setting<Boolean> collectPickaxeFirst;
     private final Setting<Boolean> replantCrops;
@@ -122,6 +124,14 @@ public class Settings {
                         0 disables it, -1 ALWAYS mines a catalogued block (not recommended, may travel very far).""").register(m);
         avoidSearchingDungeonChests = Setting.bool(P + "avoidSearchingDungeonChests", true)
                 .description("When storing items, check the area around a chest so the bot doesn't keep digging up dungeons.").register(m);
+        useShoppingList = Setting.bool(P + "useShoppingList", true)
+                .description("""
+                        get plans everything that is needed first and works through that list. If false, each task
+                        finds out on its own what it needs next (as before).""").register(m);
+        takeStationsAlong = Setting.bool(P + "takeStationsAlong", true)
+                .description("""
+                        With useShoppingList: break crafting tables and furnaces the bot placed itself and take them along
+                        if they are needed again after a trip.""").register(m);
         avoidOceanBlocks = Setting.bool(P + "avoidOceanBlocks", false)
                 .description("Ignore blocks below an ocean (ocean biome, below y=64). AltoClef can't handle oceans.").register(m);
         entityReachRange = Setting.floating(P + "entityReachRange", 4f).range(0f, 10f)
@@ -382,6 +392,14 @@ public class Settings {
 
     public boolean shouldAvoidSearchingForDungeonChests() {
         return avoidSearchingDungeonChests.get();
+    }
+
+    public boolean shouldUseShoppingList() {
+        return useShoppingList.get();
+    }
+
+    public boolean shouldTakeStationsAlong() {
+        return takeStationsAlong.get();
     }
 
     public boolean shouldAvoidOcean() {

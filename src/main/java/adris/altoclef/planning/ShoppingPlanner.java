@@ -37,7 +37,7 @@ import java.util.function.Function;
  */
 public final class ShoppingPlanner {
 
-    private static final String CRAFTING_TABLE = "minecraft:crafting_table";
+    static final String CRAFTING_TABLE = "minecraft:crafting_table";
     private static final String FURNACE = "minecraft:furnace";
 
     /**
@@ -76,6 +76,33 @@ public final class ShoppingPlanner {
      * @param nearbyStations item ids of crafting tables, furnaces, ... that are already placed and close enough
      */
     public ShoppingPlan plan(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations) {
+        return plan(goals, inventory, nearbyStations, Set.of(), false);
+    }
+
+    /**
+     * @param ownStations those of the nearby stations that are taken along on trips
+     * @param keepTables  make a table to take along on trips even if wood is needed only for that. For a plan that is being
+     *                   carried out: the wood for the rest is there first, the table must not drop out then.
+     */
+    public ShoppingPlan plan(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations,
+                             Collection<String> ownStations, boolean keepTables) {
+        ShoppingPlan plan = planOnce(goals, inventory, nearbyStations);
+        if (!plan.isComplete() || !plan.needsTableForTrip(ownStations.contains(CRAFTING_TABLE))) return plan;
+        // Make a table for crafting in the cave, but don't go for wood only because of that.
+        int tables = 1;
+        List<Goal> withTables = new ArrayList<>(goals);
+        withTables.add(new Goal(byItem.containsKey(CRAFTING_TABLE) ? byItem.get(CRAFTING_TABLE).name() : null,
+                Set.of(CRAFTING_TABLE), tables));
+        ShoppingPlan equipped = planOnce(withTables, inventory, nearbyStations);
+        if (!equipped.isComplete() || !keepTables && !plan.raw().keySet().containsAll(equipped.raw().keySet())) return plan;
+        ShoppingPlan early = equipped.craftFirst(CRAFTING_TABLE, inventory, nearbyStations);
+        // Not a goal: it is used on the way.
+        Map<String, Integer> delivers = new TreeMap<>(early.delivers());
+        delivers.computeIfPresent(CRAFTING_TABLE, (key, count) -> count > tables ? Integer.valueOf(count - tables) : null);
+        return new ShoppingPlan(early.steps(), delivers, early.problems(), tables);
+    }
+
+    private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations) {
         Run run = new Run(inventory, nearbyStations);
         Map<String, Integer> delivers = new TreeMap<>();
         // First what is already there, so that making one goal doesn't use up another one.
