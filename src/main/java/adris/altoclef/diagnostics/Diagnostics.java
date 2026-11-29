@@ -384,6 +384,16 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     @Override
+    public void sourceIdle(TaskSource source, String reason) {
+        if (log == null) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("source", source.getName());
+        fields.put("reason", reason);
+        event("source_idle", source.getName() + " kept control without a task (" + reason + ")", fields);
+        dump("source_idle", source.getName() + " kept control without a task (" + reason + ")");
+    }
+
+    @Override
     public void taskStarted(Task task, TaskSource chain) {
         if (log != null && config.logTasks.get()) {
             event("task_start", String.valueOf(task), Map.of("task", String.valueOf(task), "chain", chain == null ? "" : chain.getName()));

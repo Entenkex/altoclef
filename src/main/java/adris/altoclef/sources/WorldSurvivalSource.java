@@ -104,7 +104,9 @@ public class WorldSurvivalSource extends SingleTaskSource {
         if (service.isStuckInPortal()) {
             // We're stuck inside a portal, so get out.
             // Don't allow breaking while we're inside the portal.
-            setTask(new SafeRandomShimmyTask());
+            // The shimmy ends after a few seconds; still in the portal, so start over (in another direction).
+            if (mainTask instanceof SafeRandomShimmyTask && mainTask.isFinished()) setTask(null);
+            setTask(new SafeRandomShimmyTask(1));
             return Proposal.survival(0.59, "stuck_in_portal");
         }
 

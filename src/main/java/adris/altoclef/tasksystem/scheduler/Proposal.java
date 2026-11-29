@@ -46,6 +46,10 @@ public record Proposal(Kind kind, Priority priority, String reason, boolean ling
         return new Proposal(kind, priority, reason, true);
     }
 
+    public boolean isEmergency() {
+        return wants() && priority.tier() == Tier.EMERGENCY;
+    }
+
     public boolean wants() {
         return kind == Kind.WANTS;
     }
