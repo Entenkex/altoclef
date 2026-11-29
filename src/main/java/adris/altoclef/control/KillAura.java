@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.multiversion.item.ItemVer;
+import adris.altoclef.tasks.entity.HitEndermanTask;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StlHelper;
 import adris.altoclef.util.helpers.StorageHelper;
@@ -14,6 +15,7 @@ import baritone.api.utils.input.Input;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.mob.CreeperEntity;
+import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.mob.HoglinEntity;
 import net.minecraft.entity.mob.ZoglinEntity;
 import net.minecraft.entity.projectile.FireballEntity;
@@ -163,6 +165,8 @@ public class KillAura {
 
     private void attack(AltoClef mod, Entity entity, boolean equipSword) {
         if (entity == null) return;
+        // The enderman task takes care of hitting it without provoking the calm one next to it.
+        if (entity instanceof EndermanEntity && HitEndermanTask.sweepHitsCalmOne(mod, entity)) return;
         if (!(entity instanceof FireballEntity)) {
             double xAim = entity.getX();
             double yAim = entity.getY() + (entity.getHeight() / 1.4);

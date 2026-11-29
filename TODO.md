@@ -434,15 +434,13 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
   lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the
   enderman by looking at it and let it come. Today the bot sometimes does risky moves at cliff edges to reach one;
   baseline run 6 died to an enderman (HP 18.8 → 0 while Mob Defense stayed at 0).
-  - [ ] **One at a time, at most two** (user, 2026-11-29): lock on to one target until it is dead or gone (today the first
-        angry one in the list is taken anew every tick, the list order changes). Don't provoke another one while one is
-        angry and alive; a second angry one is fought, with more than two (setting `maxAngryEndermen`) retreat and eat
-        instead of hitting. Start no new fight below ~14 HP. Counts only angry endermen, so calm ones nearby are fine.
-  - [ ] Don't provoke by accident: while moving/aiming keep the look away from the eyes of the others (look at the target's
-        body; `AbstractKillEntityTask` looks at its eyes). A charged sword hit sweeps and also hits calm ones next to the
-        target (only since SMART / DELAY): hit with an axe, or only while nobody calm stands next to it. The force field
-        itself is fine, it only hits angry endermen.
-  - [ ] Run 2026-11-29 10:18: HP 6.3 and 9.7 during the hunt (ticks 50697, 51905). Split up and measure: how many were
-        angry at once (log it).
+  - [x] **One at a time, at most two** (branch `feature/enderman-hunt`, **in-game check open**): `combat.HuntPolicy` (pure,
+        tested) locks one target, never provokes another while one is angry, retreats with more than
+        `endermanHunt.maxAngry` (2) or at `retreatHealth` (8), starts nothing below `startHealth` (14, waits up to
+        `maxRecoverSeconds`). Decisions with the number of angry ones are logged as `hunt`.
+  - [x] Don't provoke by accident: `HitEndermanTask` looks at the body and avoids sword sweeps on calm ones (axe, or waits
+        up to 1 s); the force field skips such hits; mob defense's "kill" only goes for mobs that are hostile right now
+        (by class it chased calm endermen at low health).
+  - [ ] Left: look while walking (Baritone) can still meet the eyes of others; safe spot / roof before provoking.
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

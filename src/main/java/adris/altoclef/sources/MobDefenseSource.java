@@ -219,7 +219,7 @@ public class MobDefenseSource extends SingleTaskSource {
                     Entity toKill = toDealWithList.get(0);
                     lockedOnEntity = toKill;
 
-                    setTask(new KillEntitiesTask(toKill.getClass()));
+                    setTask(killHostiles(mod, toKill));
                     return Proposal.survival(0.65, "kill").lingering();
                 } else {
                     // We can't deal with it
@@ -240,7 +240,7 @@ public class MobDefenseSource extends SingleTaskSource {
         }
 
         if (needsChangeOnAttack && lockedOnEntity != null && lockedOnEntity.isAlive()) {
-            setTask(new KillEntitiesTask(lockedOnEntity.getClass()));
+            setTask(killHostiles(mod, lockedOnEntity));
             return Proposal.survival(0.65, "kill_locked_on").lingering();
         } else {
             needsChangeOnAttack = false;
@@ -248,6 +248,11 @@ public class MobDefenseSource extends SingleTaskSource {
         }
 
         return Proposal.RELEASED;
+    }
+
+    /** Only those that are hostile right now: by class alone it also went for calm endermen. */
+    private static KillEntitiesTask killHostiles(AltoClef mod, Entity like) {
+        return new KillEntitiesTask(entity -> EntityHelper.isProbablyHostileToPlayer(mod, entity), like.getClass());
     }
 
     /**

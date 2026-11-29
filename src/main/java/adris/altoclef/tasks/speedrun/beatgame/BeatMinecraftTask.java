@@ -1849,8 +1849,10 @@ public class BeatMinecraftTask extends Task {
 
         // Check if we have found an Enderman or Ender Pearl and have enough Twisting Vines.
         if (endermanFound || pearlDropped) {
-            Optional<Entity> toKill = mod.getEntityTracker().getClosestEntity(EndermanEntity.class);
-            if (toKill.isPresent() && mod.getEntityTracker().isEntityReachable(toKill.get())) {
+            // Also while one is angry (the closest one may be unreachable in the middle of a fight).
+            boolean worthIt = mod.getEntityTracker().getTrackedEntities(EndermanEntity.class).stream()
+                    .anyMatch(e -> e.isAngry() || mod.getEntityTracker().isEntityReachable(e));
+            if (worthIt) {
                 return new KillEndermanTask(count);
             }
         }
