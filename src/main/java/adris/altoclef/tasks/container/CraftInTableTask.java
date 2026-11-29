@@ -2,6 +2,7 @@ package adris.altoclef.tasks.container;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.recipemanager.WrappedRecipeEntry;
+import adris.altoclef.planning.StationCosts;
 import adris.altoclef.tasks.CraftGenericManuallyTask;
 import adris.altoclef.tasks.CraftGenericWithRecipeBooksTask;
 import adris.altoclef.tasks.CraftInInventoryTask;
@@ -22,6 +23,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
@@ -433,21 +435,8 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
      */
     @Override
     protected double getCostToMakeNew(AltoClef mod) {
-        // Get the nearest crafting table.
-        Optional<BlockPos> closestCraftingTable = mod.getBlockScanner().getNearestBlock(Blocks.CRAFTING_TABLE);
-
-        // If a crafting table is within 40 blocks of the player, return positive infinity.
-        if (closestCraftingTable.isPresent() && closestCraftingTable.get().isWithinDistance(mod.getPlayer().getPos(), 40)) {
-            return Double.POSITIVE_INFINITY;
-        }
-
-        // If the mod has logs or enough planks, return a cost of 10.
-        if (mod.getItemStorage().hasItem(ItemHelper.LOG) || mod.getItemStorage().getItemCount(ItemHelper.PLANKS) >= 4) {
-            return 10;
-        }
-
-        // Otherwise, return a cost of 100.
-        return 100;
+        // Before, a table within 40 blocks was always walked to, even out of a cave with a table in the inventory.
+        return StationCosts.newTable(mod.getItemStorage().hasItem(Items.CRAFTING_TABLE), hasWoodForTable(mod));
     }
 
     /**

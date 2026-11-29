@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.combat.DefenseConfig;
 import adris.altoclef.combat.SpawnerZones;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.StationCosts;
 import adris.altoclef.tasks.DoToClosestBlockTask;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.PlaceBlockNearbyTask;
@@ -100,7 +101,7 @@ public abstract class DoStuffInContainerTask extends Task {
             }
         }
         if (nearest.isPresent()) {
-            costToWalk = BaritoneHelper.calculateGenericHeuristic(currentPos, WorldHelper.toVec3d(nearest.get()));
+            costToWalk = walkCost(currentPos, WorldHelper.toVec3d(nearest.get()));
         }
 
         // If we're placing, keep on placing - unless a reachable container is cheaper to walk to.
@@ -219,4 +220,20 @@ public abstract class DoStuffInContainerTask extends Task {
     protected abstract Task containerSubTask(AltoClef mod);
 
     protected abstract double getCostToMakeNew(AltoClef mod);
+
+    /** See {@link StationCosts}: like Baritone's estimate, but height (caves) costs more. */
+    public static double walkCost(Vec3d from, Vec3d to) {
+        return StationCosts.walk(BaritoneHelper.calculateGenericHeuristic(from, to), to.y - from.y);
+    }
+
+    /** Walking cost to the nearest such block, infinite if none is known. */
+    public static double walkCost(AltoClef mod, Block block) {
+        Vec3d from = mod.getPlayer().getPos();
+        return mod.getBlockScanner().getNearestBlock(from, block)
+                .map(pos -> walkCost(from, WorldHelper.toVec3d(pos))).orElse(Double.POSITIVE_INFINITY);
+    }
+
+    public static boolean hasWoodForTable(AltoClef mod) {
+        return mod.getItemStorage().hasItem(ItemHelper.LOG) || mod.getItemStorage().getItemCount(ItemHelper.PLANKS) >= 4;
+    }
 }

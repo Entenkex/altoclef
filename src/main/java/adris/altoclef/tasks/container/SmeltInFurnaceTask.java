@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.BotBehaviour;
 import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.StationCosts;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.resources.CollectFuelTask;
 import adris.altoclef.tasks.slot.MoveInaccessibleItemToInventoryTask;
@@ -372,11 +373,12 @@ public class SmeltInFurnaceTask extends ResourceTask implements ExtraSmelting.Ho
                     !furnaceCache.outputSlot.isEmpty()) {
                 return 9999999.0;
             }
-            if (mod.getItemStorage().getItemCount(Items.COBBLESTONE) > 8) {
-                double cost = 100.0 - 90.0 * (double) mod.getItemStorage().getItemCount(new Item[]{Items.COBBLESTONE}) / 8.0;
-                return Math.max(cost, 10.0);
-            }
-            return StorageHelper.miningRequirementMetInventory(MiningRequirement.WOOD) ? 50.0 : 100.0;
+            // Before, 9 cobblestone made a new furnace nearly free, although it needs a table (maybe far up).
+            return StationCosts.newFurnace(mod.getItemStorage().hasItem(Items.FURNACE),
+                    mod.getItemStorage().getItemCount(Items.COBBLESTONE) >= 8
+                            || mod.getItemStorage().getItemCount(adris.altoclef.multiversion.versionedfields.Items.COBBLED_DEEPSLATE) >= 8,
+                    StorageHelper.miningRequirementMetInventory(MiningRequirement.WOOD),
+                    walkCost(mod, Blocks.CRAFTING_TABLE), mod.getItemStorage().hasItem(Items.CRAFTING_TABLE), hasWoodForTable(mod));
         }
 
         @Override
