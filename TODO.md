@@ -265,6 +265,9 @@ Design and details: `docs/task-architecture.md` (there this is step 4, with 4a�
 - [ ] `switchMargin` > 0 once the SURVIVAL scores are spread out (20 % would keep mob defense from interrupting food).
 - [ ] Extension point for external task sources (swarm): a source registers itself with the runner, nothing more yet.
 - [ ] Left in `propose()`: MLG water scooping, pouring the extinguish water, the unstuck presses.
+- [ ] Water poured to extinguish next to lava was never picked up again (baseline run 2026-11-29 10:18, tick 19940): lava
+      within 2 blocks made it forget the spot at once. Fixed on `fix/water-pickup` (waits up to 15 s, only touching lava
+      counts), in-game check open.
 - [ ] Extinguish without a full bucket: stood 14 s trying to reach water 3 blocks below (2026-11-29).
 - [ ] Low health and a meal that is too dangerous: flee first, then eat (with 2 HP a hit during the meal kills).
 - [ ] `getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
@@ -310,6 +313,26 @@ otherwise the smallest throwaway block stack while keeping
       2026-11-28 carried 17 raw meat all run while hunting sheep for food.
 - [ ] Make `ExtraSmelting` a setting (on/off, maybe max wait time per furnace and which item groups: food, ores),
       so speedruns can switch it off and save the waiting time at the furnace.
+- [ ] **Opportunistic upkeep**: track a wanted loadout and restore it when it is cheap, e.g. an empty bucket and water
+      nearby → refill it (baseline run 2026-11-29 10:18: lost its water at tick 19940 and ran on with 2 empty buckets).
+  - [ ] Wanted loadout as settings: item, minimum, how important (water bucket 1, food, blocks, shield, spare pickaxe, ...);
+        the speedrun and other plans can raise or lower it.
+  - [ ] Remember useful places instead of searching anew: water / lava sources seen, own water left behind, dropped
+        items, chests, furnaces (per dimension; later persisted with the world memory, step 8).
+  - [ ] Score = importance × need × proximity (as in 3b): a detour only if it is short for what it brings; no detour in
+        a fight, while falling, or in the nether for water.
+  - [ ] Runs as a source with a low score in NORMAL (next to the user task), not as SURVIVAL; a task can forbid detours
+        with a hint (e.g. bed cycle, one-cycle, timed phases).
+  - [ ] **Compact reserves**: keep food as hay bales and craft bread when needed. One slot: 64 hay = 192 bread = 960 hunger,
+        against 512 for 64 cooked beef and 320 for 64 bread. Needs a crafting table for the bread (wheat fits 2x2, bread
+        does not), so eaten food stays in front and hay is the backup; hay also breaks a fall (80 % less damage).
+        Today `CollectFoodTask` / `BeatMinecraftTask` collect hay but turn all of it into wheat and bread at once, and
+        `EatingService` only counts food items, not hay.
+        Bug on the way: `CollectFoodTask.calculateFoodPotential` counts hay and wheat twice (per stack in
+        `getFoodPotential` and again as `potentialBread`), so it stops collecting too early with hay.
+        Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
+        minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
+  - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.
 - [ ] Build as L2 tasks (compress, drop, store) on top of the slot tasks (see 3a).
 
 ### 8. World memory (per world / server)
@@ -362,6 +385,19 @@ for a clear line. Nobody picks a target.
   - ~~Item drops not visible in the decision log~~ → done: inventory snapshot every minute, `item_lost` / `item_drop`
     for tools, weapons, armor (branch `feature/baseline-metrics`).
 
+
+- **Spawners and trial chambers** (baseline run 2026-11-29 10:18: in for beds at tick ~28000, fights with breezes, spiders,
+  bogged at 28000–28700 and 33600–34900, still in there at 37000; user: mob defense traps itself in there). The code
+  knows spawners only for blazes, silverfish and chests; trial spawners / vaults not at all (1.21+, version guard).
+  Decided: only these two; no avoiding of beds, no breaking of spawners.
+  - [ ] **Near a spawner only defend** (force field, shield, creeper, flee at low health), no chasing; the user task goes
+        on, and long work (smelting, crafting, portal) moves out first. Needs the spawner positions (normal and trial,
+        1.21+ version guard) from the block scanner as danger zones (~16 blocks).
+  - [ ] **General net**, also without spawners: mob defense in control for long in the same area without the area getting
+        quiet → leave it (flee / move away), log `defense_stalled`.
+  - [ ] Both off while the task is there on purpose: hint `farmingMobs()` from the active path (blaze rods at the spawner,
+        `@hero`, mob drops, later a trial chamber task); kept while mob defense itself is in control, otherwise the hint
+        would end exactly when it is needed. Emergencies and fleeing at low health stay.
 
 ## Common death causes
 - Improve escaping from lava. (2026-11-28, 4b test: 72 ticks "Completing goal" without moving. Cause: the eat
