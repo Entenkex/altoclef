@@ -1,6 +1,7 @@
 package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.settings.Setting;
 import adris.altoclef.settings.SettingsManager;
@@ -37,6 +38,9 @@ public class EatingService implements BackgroundService {
     private boolean shouldStop = false;
     private boolean blocked = true;
     private int foodScore = 0;
+    private int lastFoodLevel = 20;
+    /** When the needed meal in progress began, -1 if there is none. */
+    private long mealStart = -1;
     private Optional<Item> cachedPerfectFood = Optional.empty();
 
     @Override
@@ -47,6 +51,9 @@ public class EatingService implements BackgroundService {
     @Override
     public void tick() {
         AltoClef mod = AltoClef.getInstance();
+        int foodLevel = mod.getPlayer().getHungerManager().getFoodLevel();
+        boolean ateSomething = foodLevel > lastFoodLevel;
+        lastFoodLevel = foodLevel;
         if (speaksAgainstEating(mod)) {
             blocked = true;
             stopEat();
@@ -76,7 +83,22 @@ public class EatingService implements BackgroundService {
          */
         //FIXME should check if currently fighting
         if (hasFood && (needsToEat() || requestFillup) && cachedPerfectFood.isPresent() &&
-                !mod.getMLGBucketChain().isChorusFruiting() && !mod.getPlayer().isBlocking()) {
+                !mod.getMLGBucketChain().isChorusFruiting()) {
+            // The shield may go first. Asking also tells it that we are waiting.
+            UseKeyArbiter useKey = mod.getBotState().useKey();
+            boolean needed = needsToEat();
+            if (!useKey.acquire(UseKeyArbiter.User.EAT, needed, mod.getBotState().tick(), mod.getPlayer().getHealth())) {
+                blocked = true;
+                stopEat();
+                return;
+            }
+            boolean tookTooLong = mealStart >= 0 && mod.getBotState().tick() - mealStart >= UseKeyArbiter.MEAL_MAX_TICKS;
+            if (ateSomething || tookTooLong) {
+                if (ateSomething) useKey.mealFinished();
+                mealStart = -1;
+            } else if (needed && mealStart < 0) {
+                mealStart = mod.getBotState().tick();
+            }
             // Make sure we're not facing a container
             if (!LookHelper.tryAvoidingInteractable(mod)) {
                 blocked = true;
@@ -92,8 +114,6 @@ public class EatingService implements BackgroundService {
         if (WorldHelper.isInNetherPortal()) return true;
         // do not interrupt defending from mobs by eating
         if (mod.getMobDefenseChain().isPuttingOutFire()
-                || mod.getMobDefenseChain().isShielding()
-                || mod.getPlayer().isBlocking()
                 || mod.getMobDefenseChain().isDoingAcrobatics()) {
             return true;
         }
@@ -146,10 +166,11 @@ public class EatingService implements BackgroundService {
         requestFillup = true;
         mod.getSlotHandler().forceEquipItem(new Item[]{food}, true); //"true" because it's food
         mod.getInputControls().hold(Input.CLICK_RIGHT);
-        mod.getExtraBaritoneSettings().setInteractionPaused(true);
+        mod.getBotState().interactionPause().pause("eat");
     }
 
     public void stopEat() {
+        mealStart = -1;
         if (isTryingToEat) {
             AltoClef altoClef = AltoClef.getInstance();
 
@@ -164,8 +185,11 @@ public class EatingService implements BackgroundService {
                 isTryingToEat = false;
                 requestFillup = false;
             }
-            altoClef.getInputControls().release(Input.CLICK_RIGHT);
-            altoClef.getExtraBaritoneSettings().setInteractionPaused(false);
+            UseKeyArbiter useKey = altoClef.getBotState().useKey();
+            // Not if the shield already took the key over: this would lower it again.
+            if (!useKey.isOwner(UseKeyArbiter.User.SHIELD)) altoClef.getInputControls().release(Input.CLICK_RIGHT);
+            useKey.release(UseKeyArbiter.User.EAT);
+            altoClef.getBotState().interactionPause().resume("eat");
         }
     }
 
@@ -182,6 +206,12 @@ public class EatingService implements BackgroundService {
         if (foodLevel >= 20) {
             // We can't eat.
             return false;
+        }
+
+        // Once begun it stays needed: "fits perfectly" ends as soon as the hunger drops by one, and mob defense would
+        // swap the food for a sword (2026-11-29, hunger 12 -> 11 with a steak in hand).
+        if (mealStart >= 0 && AltoClef.getInstance().getBotState().tick() - mealStart < UseKeyArbiter.MEAL_MAX_TICKS) {
+            return true;
         }
 
         if (health <= 10) {

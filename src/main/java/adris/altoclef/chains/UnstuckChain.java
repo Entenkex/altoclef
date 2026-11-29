@@ -33,6 +33,7 @@ public class UnstuckChain extends SingleTaskChain {
     private final LinkedList<Vec3d> posHistory = new LinkedList<>();
     private boolean isProbablyStuck = false;
     private int eatingTicks = 0;
+    private int lastFoodLevel = 20;
     private boolean interruptedEating = false;
     private TimerGame shimmyTaskTimer = new TimerGame(5);
     private boolean startedShimmying = false;
@@ -126,14 +127,20 @@ public class UnstuckChain extends SingleTaskChain {
             interruptedEating = false;
         }
 
-        if (foodChain.isTryingToEat()) {
-            eatingTicks++;
-        } else {
+        int foodLevel = AltoClef.getInstance().getPlayer().getHungerManager().getFoodLevel();
+        boolean ateSomething = foodLevel > lastFoodLevel;
+        lastFoodLevel = foodLevel;
+
+        // Several meals in a row are no glitch, and with a screen open (chat) the use key does nothing.
+        if (!foodChain.isTryingToEat() || ateSomething) {
             eatingTicks = 0;
+        } else if (MinecraftClient.getInstance().currentScreen == null) {
+            eatingTicks++;
         }
 
         if (eatingTicks > 7*20) {
             Debug.logMessage("the bot is probably stuck trying to eat... resetting action");
+            adris.altoclef.diagnostics.Diagnostics.get().ifPresent(d -> d.dump("eating_stuck", "trying to eat for 7 s without eating"));
             foodChain.shouldStop(true);
 
             eatingTicks = 0;

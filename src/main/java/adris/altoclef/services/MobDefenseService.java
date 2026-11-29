@@ -1,6 +1,7 @@
 package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.tasksystem.BackgroundService;
 import adris.altoclef.tasksystem.scheduler.Emergency;
 import adris.altoclef.Debug;
@@ -129,6 +130,7 @@ public class MobDefenseService implements BackgroundService {
                     && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
                     && blowingUp.getClientFuseTime(blowingUp.getFuseSpeed()) > 0.5) {
                 LookHelper.lookAt(mod, blowingUp.getEyePos());
+                mayShield(mod, true);
                 equipOrRaiseShield(mod);
             } else {
                 doingAcrobatics = true;
@@ -142,11 +144,12 @@ public class MobDefenseService implements BackgroundService {
                     && hasShield(mod)
                     && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
                     && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
-                    && !mod.getEntityTracker().entityFound(PotionEntity.class) && isProjectileClose(mod)) {
+                    && !mod.getEntityTracker().entityFound(PotionEntity.class) && (isProjectileClose(mod) || keepShieldUp(mod)) && mayShield(mod, false)) {
                 equipOrRaiseShield(mod);
                 return Phase.SHIELDING;
             }
-            if (blowingUp == null && !isProjectileClose(mod)) {
+            // Also down if a meal goes first.
+            if (blowingUp == null && (!mod.getBotState().useKey().isOwner(UseKeyArbiter.User.SHIELD) || !isProjectileClose(mod))) {
                 stopShielding(mod);
             }
         }
@@ -192,6 +195,24 @@ public class MobDefenseService implements BackgroundService {
         killAura.setRange(range);
     }
 
+    /** Eating may go first (see {@link UseKeyArbiter}). */
+    private static boolean mayShield(AltoClef mod, boolean urgent) {
+        return mod.getBotState().useKey().acquire(UseKeyArbiter.User.SHIELD, urgent, mod.getBotState().tick(), mod.getPlayer().getHealth());
+    }
+
+    /** Against flicker between two arrows. */
+    private boolean keepShieldUp(AltoClef mod) {
+        return shielding && mod.getBotState().useKey().heldTicks(UseKeyArbiter.User.SHIELD, mod.getBotState().tick()) < UseKeyArbiter.SHIELD_MIN_TICKS;
+    }
+
+    /** The runner stops: let go of everything. */
+    public void stop() {
+        AltoClef mod = AltoClef.getInstance();
+        if (mod.getPlayer() == null) return;
+        killAura.stopShielding(mod);
+        stopShielding(mod);
+    }
+
     private void equipOrRaiseShield(AltoClef mod) {
         ItemStack shieldSlot = StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT);
         if (shieldSlot.getItem() != Items.SHIELD) {
@@ -213,7 +234,7 @@ public class MobDefenseService implements BackgroundService {
     private void startShielding(AltoClef mod) {
         shielding = true;
         mod.getClientBaritone().getPathingBehavior().requestPause();
-        mod.getExtraBaritoneSettings().setInteractionPaused(true);
+        mod.getBotState().interactionPause().pause("shield");
         if (!mod.getPlayer().isBlocking()) {
             ItemStack handItem = StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot());
             if (ItemVer.isFood(handItem)) {
@@ -244,7 +265,8 @@ public class MobDefenseService implements BackgroundService {
             }
             mod.getInputControls().release(Input.SNEAK);
             mod.getInputControls().release(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("shield");
+            mod.getBotState().useKey().release(UseKeyArbiter.User.SHIELD);
             shielding = false;
         }
     }

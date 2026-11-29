@@ -332,6 +332,12 @@ public class MobDefenseChain extends SingleTaskChain {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        service.stop();
+    }
+
+    @Override
     public boolean isActive() {
         // We're always checking for mobs
         return true;

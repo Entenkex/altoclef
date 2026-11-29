@@ -59,6 +59,7 @@ public class AltoClef implements ModInitializer {
     private BotBehaviour botBehaviour;
     private PlayerExtraController extraController;
     // Task chains
+    private adris.altoclef.botstate.BotState botState;
     private UserTaskChain userTaskChain;
     private FoodChain foodChain;
     private MobDefenseChain mobDefenseChain;
@@ -123,6 +124,7 @@ public class AltoClef implements ModInitializer {
 
         // Central Managers
         commandExecutor = new CommandExecutor(this);
+        botState = new adris.altoclef.botstate.BotState(paused -> getExtraBaritoneSettings().setInteractionPaused(paused));
         taskRunner = new TaskRunner(this);
         trackerManager = new TrackerManager(this);
         botBehaviour = new BotBehaviour(this);
@@ -347,6 +349,13 @@ public class AltoClef implements ModInitializer {
      */
     public TaskRunner getTaskRunner() {
         return taskRunner;
+    }
+
+    /**
+     * State shared between task sources, services and tasks
+     */
+    public adris.altoclef.botstate.BotState getBotState() {
+        return botState;
     }
 
     /**

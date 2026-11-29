@@ -456,8 +456,9 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 2 ✓ (checked in game, kept) | **`StrategyTask` + pilot `CollectObsidianTask`** → speedruns → keep or revise (decision 4). Built: `tasksystem.strategy` (`Strategy`, `StrategyRunner` for composition, e.g. in a `ResourceTask`, `StrategyTask`); obsidian = mine (weight 1, proximity over 256 blocks) / trade (0.5, nether only) / cast (0.2, not in the nether); selections logged as `strategy` | ″ |
 | 3 ✓ | **More ports**: `ResourceTask` cascade as default strategies; crafting: recipe book vs. manual as strategies; `CollectFoodTask`. The variant task (2.4c) moved behind the shopping list planner (decision 12) | `feature/strategies`, `feature/crafting-strategies` |
 | 4a ✓ (checked in game) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
-| 4b (built, in-game check open) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
-| 4c | `BotState` replaces chain-to-chain calls; hints (2.3a) | ″ |
+| 4b ✓ (checked in game) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
+| 4c-1 ✓ (checked in game) | `BotState` with one owner for the use key (`UseKeyArbiter`: eating vs. shield) and for the interaction pause (`InteractionPause`) | ″ |
+| 4c-2 | `BotState` replaces the remaining chain-to-chain calls; hints (2.3a); then rename chains to sources | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |
@@ -490,8 +491,18 @@ Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On 
   player, mob defense keeps the shield down and does not turn to mobs (`TaskRunner.runningEmergency()`). Flight
   recorder snapshots have a `control` part (Baritone pathing / calculating / goal, paused, shielding, keys, lava).
 - Still in `propose()`: looking at and scooping the MLG water, pouring the extinguish water, the unstuck presses.
-- Known, unchanged: `WorldSurvivalService` sets "interaction paused" to false every tick outside a portal and so undoes
-  the pause shielding just asked for (4c: one owner for that flag).
+
+### 4c-1: use key and interaction pause
+
+- `UseKeyArbiter`: a meal runs to its end (max 50 ticks) unless a creeper is about to blow, 5 health were lost since it
+  began, or it is stuck; a shield with a hungry bot behind it yields after 40 ticks and the next meal is protected; a
+  raised shield stays up at least 10 ticks. Replaces the "is shielding / is blocking" checks in the eating code.
+- A needed meal counts as needed until it is eaten (max 50 ticks): first test, hunger 12 → 11 ended "fits perfectly" and
+  mob defense took the sword mid-meal. Filling up beyond a needed meal gives way to the shield at once.
+- `InteractionPause`: owners (eat, shield, killAura, portal, chorus, bucket, killDragon); ends with the last one. New in
+  effect: the pause while shielding and eating now really holds (before, the portal check reset it every tick).
+- Stopping the bot lets go of the shield and of every pause.
+- Not arbitrated (they run as tasks, not in parallel): lava escape, bow, buckets.
 
 ## 5. Risks
 

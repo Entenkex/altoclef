@@ -34,11 +34,11 @@ public class ChorusFruitService implements BackgroundService {
             doingChorusFruit = true;
             mod.getSlotHandler().forceEquipItem(Items.CHORUS_FRUIT);
             mod.getInputControls().hold(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
+            mod.getBotState().interactionPause().pause("chorus");
         } else if (doingChorusFruit) {
             doingChorusFruit = false;
             mod.getInputControls().release(Input.CLICK_RIGHT);
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("chorus");
         }
     }
 }

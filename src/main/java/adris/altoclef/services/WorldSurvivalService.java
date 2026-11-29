@@ -28,10 +28,10 @@ public class WorldSurvivalService implements BackgroundService {
 
         if (isInNetherPortalByAccident(mod)) {
             // We can't break or place while inside a portal (not really)
-            mod.getExtraBaritoneSettings().setInteractionPaused(true);
+            mod.getBotState().interactionPause().pause("portal");
         } else {
             portalStuckTimer.reset();
-            mod.getExtraBaritoneSettings().setInteractionPaused(false);
+            mod.getBotState().interactionPause().resume("portal");
         }
     }
 

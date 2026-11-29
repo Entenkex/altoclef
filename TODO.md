@@ -381,7 +381,9 @@ for a clear line. Nobody picks a target.
   water bucket into the surface lava it touches (checked in game: out of the lava 2 ticks after
   aiming, 4 of 4, no damage; without a full bucket 39 ticks, 2 HP). More options: panic strategies in step 9.)
 - Shield ↔ eating at low health (2026-11-29, 6 switches in 10 s, HP 8 → 6.4): needing to eat suppresses mob defense, the
-  next arrow raises the shield and cancels the meal. Decide one owner for the right mouse button (4c).
+  next arrow raises the shield and cancels the meal. Built in 4c-1: one owner for the right mouse button
+  (`UseKeyArbiter`); in game no thrashing and 7 meals finished. Once 7 s
+  "trying to eat" without a meal (chat probably open): now dumped as `eating_stuck`.
 - Prevent from looking endermen in the eyes.
 - Enderman hunt (`KillEndermanTask`): don't chase and attack directly. Look for a safe spot first (flat, no cliff /
   lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the

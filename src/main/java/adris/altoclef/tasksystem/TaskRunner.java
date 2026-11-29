@@ -40,6 +40,7 @@ public class TaskRunner {
             return;
         }
         ticks++;
+        mod.getBotState().nextTick();
         SchedulerConfig config = SchedulerConfig.get();
         scheduler.configure(config.switchMargin.get(), config.lingerTicks.get(), config.maxCommitTicks.get());
 
@@ -103,6 +104,7 @@ public class TaskRunner {
         for (TaskChain chain : chains) {
             chain.stop();
         }
+        mod.getBotState().reset();
         scheduler.reset();
         lastDecision = null;
         active = false;
