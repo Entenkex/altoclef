@@ -5,6 +5,7 @@ import adris.altoclef.tasks.movement.GetToEntityTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasks.resources.KillAndLootTask;
+import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
@@ -16,7 +17,7 @@ import net.minecraft.entity.mob.SlimeEntity;
 
 import java.util.Optional;
 
-public class HeroTask extends Task {
+public class HeroTask extends Task implements IFarmsMobs {
     @Override
     protected void onStart() {
 

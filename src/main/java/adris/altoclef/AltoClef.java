@@ -169,6 +169,7 @@ public class AltoClef implements ModInitializer {
         adris.altoclef.diagnostics.DiagnosticsConfig.get();
         adris.altoclef.tasksystem.scheduler.SchedulerConfig.get();
         adris.altoclef.combat.EndermanHuntConfig.get();
+        adris.altoclef.combat.DefenseConfig.get();
 
         // Load settings
         adris.altoclef.Settings.load(newSettings -> {

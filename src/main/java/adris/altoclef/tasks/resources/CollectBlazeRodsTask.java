@@ -10,6 +10,7 @@ import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.RunAwayFromHostilesTask;
 import adris.altoclef.tasks.movement.SearchChunkForBlockTask;
+import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -25,7 +26,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-public class CollectBlazeRodsTask extends ResourceTask {
+public class CollectBlazeRodsTask extends ResourceTask implements IFarmsMobs {
 
     private static final double SPAWNER_BLAZE_RADIUS = 32;
     private static final double TOO_LITTLE_HEALTH_BLAZE = 10;

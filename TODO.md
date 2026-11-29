@@ -331,8 +331,6 @@ otherwise the smallest throwaway block stack while keeping
         does not), so eaten food stays in front and hay is the backup; hay also breaks a fall (80 % less damage).
         Today `CollectFoodTask` / `BeatMinecraftTask` collect hay but turn all of it into wheat and bread at once, and
         `EatingService` only counts food items, not hay.
-        Bug on the way: `CollectFoodTask.calculateFoodPotential` counts hay and wheat twice (per stack in
-        `getFoodPotential` and again as `potentialBread`), so it stops collecting too early with hay.
         Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
         minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
   - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.
@@ -407,14 +405,13 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
   bogged at 28000–28700 and 33600–34900, still in there at 37000; user: mob defense traps itself in there). The code
   knows spawners only for blazes, silverfish and chests; trial spawners / vaults not at all (1.21+, version guard).
   Decided: only these two; no avoiding of beds, no breaking of spawners.
-  - [ ] **Near a spawner only defend** (force field, shield, creeper, flee at low health), no chasing; the user task goes
-        on, and long work (smelting, crafting, portal) moves out first. Needs the spawner positions (normal and trial,
-        1.21+ version guard) from the block scanner as danger zones (~16 blocks).
-  - [ ] **General net**, also without spawners: mob defense in control for long in the same area without the area getting
-        quiet → leave it (flee / move away), log `defense_stalled`.
-  - [ ] Both off while the task is there on purpose: hint `farmingMobs()` from the active path (blaze rods at the spawner,
-        `@hero`, mob drops, later a trial chamber task); kept while mob defense itself is in control, otherwise the hint
-        would end exactly when it is needed. Emergencies and fleeing at low health stay.
+  - [x] **Near a spawner only defend** (branch `feature/spawner-defense`, **in-game check open**): `SpawnerZones` (normal and
+        trial spawners within `defense.spawnerRange` 16): no "kill" / "overwhelmed", the force field, shield, creeper and
+        fleeing at low health stay. Furnaces / smokers are not placed there (moves out, gives up after 30 s).
+  - [x] **General net**: `DefenseStall` (pure, tested): mob defense in control for `defense.stallSeconds` (60) within 24 blocks
+        → leaves (`leave_area`, max 20 s), then only defends there for 2 min; logged as `defense_stalled`.
+  - [x] Both off while the user task (even interrupted) contains an `IFarmsMobs` task (mob drops, blaze rods, endermen, hero).
+  - [ ] Left: moving out before building a nether portal (it needs the lava that may be in the zone).
 
 ## Common death causes
 - Improve escaping from lava. (2026-11-28, 4b test: 72 ticks "Completing goal" without moving. Cause: the eat

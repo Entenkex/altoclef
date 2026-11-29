@@ -13,6 +13,8 @@ public class Blocks {
 
     public static final Block UNSUPPORTED = VersionedFieldHelper.createUnsafeUnsupportedBlock();
 
+    public static final Block TRIAL_SPAWNER = UNSUPPORTED;
+
     public static final Block MANGROVE_PROPAGULE = UNSUPPORTED;
     public static final Block CHERRY_LEAVES = UNSUPPORTED;
     public static final Block MANGROVE_SIGN = UNSUPPORTED;

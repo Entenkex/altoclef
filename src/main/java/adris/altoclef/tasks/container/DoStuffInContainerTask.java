@@ -1,11 +1,14 @@
 package adris.altoclef.tasks.container;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.combat.DefenseConfig;
+import adris.altoclef.combat.SpawnerZones;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.DoToClosestBlockTask;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.PlaceBlockNearbyTask;
 import adris.altoclef.tasks.slot.EnsureFreeInventorySlotTask;
+import adris.altoclef.tasks.movement.RunAwayFromPositionTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BaritoneHelper;
@@ -15,6 +18,7 @@ import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.time.TimerGame;
 import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -35,6 +39,7 @@ public abstract class DoStuffInContainerTask extends Task {
     // If we decided on placing, force place for at least 1 second
     // (originally 10)
     private final TimerGame placeForceTimer = new TimerGame(1);
+    private final TimerGame leaveSpawnerTimer = new TimerGame(30);
 
     // If we just placed something, stop placing and try going to the nearest container.
     private final TimerGame justPlacedTimer = new TimerGame(3);
@@ -56,6 +61,7 @@ public abstract class DoStuffInContainerTask extends Task {
     protected void onStart() {
         AltoClef mod = AltoClef.getInstance();
         mod.getBehaviour().push();
+        leaveSpawnerTimer.reset();
         if (openTableTask == null) {
             openTableTask = new DoToClosestBlockTask(InteractWithBlockTask::new, containerBlocks);
         }
@@ -124,6 +130,15 @@ public abstract class DoStuffInContainerTask extends Task {
                 return TaskCatalogue.getItemTask(containerTarget);
             }
 
+            Optional<BlockPos> spawner = isSmelter() ? SpawnerZones.current(mod) : Optional.empty();
+            if (spawner.isEmpty()) {
+                leaveSpawnerTimer.reset();
+            } else if (!leaveSpawnerTimer.elapsed()) {
+                // Smelting takes long, not next to a spawner. After a while place it anyway (can't get out?).
+                setDebugState("Leaving the spawner before placing");
+                return new RunAwayFromPositionTask(DefenseConfig.get().spawnerRange.get() + 6, spawner.get());
+            }
+
             setDebugState("Placing container...");
 
             justPlacedTimer.reset();
@@ -158,6 +173,10 @@ public abstract class DoStuffInContainerTask extends Task {
         }
         return openTableTask;
         //return new GetToBlockTask(nearest, true);
+    }
+
+    private boolean isSmelter() {
+        return Arrays.stream(containerBlocks).anyMatch(block -> block == Blocks.FURNACE || block == Blocks.SMOKER || block == Blocks.BLAST_FURNACE);
     }
 
     public ItemTarget getContainerTarget() {
