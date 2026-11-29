@@ -33,12 +33,16 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     private static final int WATER_COOLDOWN_TICKS = 40;
     private static final Direction[] SUPPORTS = {Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP};
 
-    private static final int STUCK_TICKS = 15;
+    private static final int STUCK_TICKS = 10;
+    private static final int STUCK_TICKS_PATHING = 40;
+    private static final int KEEP_YAW_TICKS = 15;
 
     private boolean holdingToEat = false;
     private Vec3d stuckAnchor = null;
     private int stuckTicks = 0;
     private boolean steppingAway = false;
+    private float stepYaw = 0;
+    private int keepYawTicks = 0;
     private int waterTicks = 0;
     private int waterCooldown = 0;
     private BlockPos lastAimed = null;
@@ -91,8 +95,11 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
             return null;
         }
 
-        // Only swim up in lava: on the ground next to it, jumping on the spot lands in it again and again.
-        if (mod.getPlayer().isInLava() || isLavaBlock(mod, mod.getPlayer().getBlockPos().down())) {
+        // Only swim up when we are really in it: on the ground next to lava (isInLava() is already true if the edge of the
+        // hitbox touches it) jumping on the spot lands in it again and again.
+        Vec3d playerPos = mod.getPlayer().getPos();
+        BlockPos feetBlock = new BlockPos(MathHelper.floor(playerPos.x), MathHelper.floor(playerPos.y + 0.2), MathHelper.floor(playerPos.z));
+        if (isLavaBlock(mod, feetBlock) || isLavaBlock(mod, feetBlock.down())) {
             mod.getInputControls().hold(Input.JUMP);
         } else {
             mod.getInputControls().release(Input.JUMP);
@@ -190,22 +197,28 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
             }
             return false;
         }
-        if (++stuckTicks < STUCK_TICKS) return false;
+        // Soul sand and lava are slow: give a running path more time than "nothing to do".
+        int limit = mod.getClientBaritone().getPathingBehavior().isPathing() ? STUCK_TICKS_PATHING : STUCK_TICKS;
+        stuckTicks++;
+        if (!steppingAway && stuckTicks < limit) return false;
 
-        float bestYaw = 0;
-        double bestCost = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < 16; i++) {
-            float yaw = i * 22.5f - 180;
-            double cost = walkCost(mod, pos, yaw);
-            if (cost < bestCost) {
-                bestCost = cost;
-                bestYaw = yaw;
+        // Keep a direction for a while, choosing anew every tick just wobbles.
+        if (!steppingAway || --keepYawTicks <= 0 || walkCost(mod, pos, stepYaw) >= 10) {
+            double bestCost = Double.POSITIVE_INFINITY;
+            for (int i = 0; i < 16; i++) {
+                float yaw = i * 22.5f - 180;
+                double cost = walkCost(mod, pos, yaw);
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    stepYaw = yaw;
+                }
             }
+            keepYawTicks = KEEP_YAW_TICKS;
         }
         steppingAway = true;
         mod.getClientBaritone().getPathingBehavior().requestPause();
         releaseEatKey(mod);
-        LookHelper.lookAt(new Rotation(bestYaw, 0));
+        LookHelper.lookAt(new Rotation(stepYaw, 0));
         mod.getInputControls().hold(Input.MOVE_FORWARD);
         if (mod.getPlayer().horizontalCollision) mod.getInputControls().hold(Input.JUMP);
         return true;

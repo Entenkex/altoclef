@@ -424,7 +424,8 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
 - Lava edge (baseline run 2026-11-29 10:18, the death at tick 62430): on soul sand beside a lava lake in the nether, hitbox
   touching it; the escape goal only looked at the same height, so Baritone was "at goal", and the bot jumped on the spot
   for 320 ticks, catching fire at every landing. Built: goal also checks one block lower, no jumping outside lava,
-  walks by hand after 15 ticks without moving; **in-game check open**. Also: `GetWithinRange…` led along that edge.
+  walks by hand after a while without moving. Reproduced in game (session 2026-11-29 11:24): out after 48 and
+  76 ticks, 1 HP lost (before: dead); then less wobbling (path gets 40 ticks, direction kept, jumps only when really in it). Also: `GetWithinRange…` led along that edge.
 - Shield ↔ eating at low health (2026-11-29, 6 switches in 10 s, HP 8 → 6.4): needing to eat suppresses mob defense, the
   next arrow raises the shield and cancels the meal. Built in 4c-1: one owner for the right mouse button
   (`UseKeyArbiter`); in game no thrashing and 7 meals finished. Once 7 s
