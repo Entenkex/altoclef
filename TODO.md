@@ -232,19 +232,22 @@ forth, never covers distance, the infinite variant never ends.
 - Design: `docs/task-architecture.md` 2.7.
 
 ### 4. Resource shopping list
+Design, limits and steps 4a–4d: [`docs/shopping-list.md`](docs/shopping-list.md) (branch `feature/shopping-list`).
 Today: on-demand recursion. `CollectRecipeCataloguedResourcesTask` recomputes one
 recipe's needs every tick (TODO cache) and returns the first missing item.
 Squashing (`CataloguedResourceTask`, `CraftSquasher`, `SmithingSquasher`) only
 merges top-level crafting/smithing tasks, never mining. Same items can be
 gathered in separate trips.
-- [ ] Resolve the full dependency tree from the recipe graph (needs 2),
-      including tool requirements (`MiningRequirement`) and dimensions.
-- [ ] Aggregate raw material demand, subtract inventory.
-- [ ] Plan the order by mining tier, dimension and distance; pick up nearby
+- [x] 4a Planner (package `planning`, Minecraft-free, tested) with `@plan` and `@plancheck`; behaviour unchanged.
+      **In-game check open** (the real catalogue only loads in the game).
+  - [x] Resolve the full dependency tree from the recipe graph, including pickaxes, tools, stations and fuel.
+  - [x] Aggregate raw material demand, subtract inventory; same work merged into one step.
+  - [x] Greedy choice between alternative recipes (avoid planner explosion).
+  - [ ] Dimensions: shown in the plan, but the way there (portal) is not planned yet (4c).
+- [ ] 4b `@get` carries out the plan (setting to switch it off).
+- [ ] 4c Plan the order by mining tier, dimension and distance; pick up nearby
       needed resources opportunistically (e.g. coal while mining iron).
-- [ ] Greedy choice between alternative recipes (avoid planner explosion).
-- [ ] `@get <item>` uses the shopping list → plans prerequisites automatically
-      (tools, maybe armor for combat-heavy targets).
+- [ ] 4d Armor as a prerequisite for combat-heavy targets.
 
 ### 5. Task runner / scheduler (together with 3)
 Design and details: `docs/task-architecture.md` (there this is step 4, with 4a–4d). Branch `feature/scheduler`.

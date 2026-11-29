@@ -1,5 +1,7 @@
 package adris.altoclef;
 
+import adris.altoclef.planning.ResourceInfo;
+import adris.altoclef.planning.ResourceInfo.Kind;
 import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.multiversion.versionedfields.Items;
@@ -37,6 +39,7 @@ public class TaskCatalogue {
 
     private static final HashMap<String, Item[]> nameToItemMatches = new HashMap<>();
     private static final HashMap<String, CataloguedResource> nameToResourceTask = new HashMap<>();
+    private static final HashMap<String, String> nameToOriginal = new HashMap<>();
     private static final HashMap<Item, CataloguedResource> itemToResourceTask = new HashMap<>();
     private static final HashSet<Item> resourcesObtainable = new HashSet<>();
     private static final Map<String, Item> craftedEntries = new TreeMap<>();
@@ -52,10 +55,10 @@ public class TaskCatalogue {
 
             /// RAW RESOURCES
             mine("log", MiningRequirement.HAND, ItemHelper.LOG, ItemHelper.LOG).anyDimension();
-            woodTasks("log", wood -> wood.log, (wood, count) -> new MineAndCollectTask(wood.log, count, new Block[]{Block.getBlockFromItem(wood.log)}, MiningRequirement.HAND), true);
+            woodTasks("log", wood -> wood.log, (wood, count) -> new MineAndCollectTask(wood.log, count, new Block[]{Block.getBlockFromItem(wood.log)}, MiningRequirement.HAND), true, Kind.MINE);
             mine("dirt", MiningRequirement.HAND, new Block[]{Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.DIRT_PATH}, Items.DIRT);
-            simple("cobblestone", Items.COBBLESTONE, CollectBlockByOneTask.CollectCobblestoneTask::new).dontMineIfPresent();
-            simple("cobbled_deepslate", Items.COBBLED_DEEPSLATE, CollectBlockByOneTask.CollectCobbledDeepslateTask::new).dontMineIfPresent();
+            simple("cobblestone", Items.COBBLESTONE, CollectBlockByOneTask.CollectCobblestoneTask::new).planned(Kind.MINE, MiningRequirement.WOOD).dontMineIfPresent();
+            simple("cobbled_deepslate", Items.COBBLED_DEEPSLATE, CollectBlockByOneTask.CollectCobbledDeepslateTask::new).planned(Kind.MINE, MiningRequirement.WOOD).dontMineIfPresent();
             // Any stone for stone tools / furnaces (#stone_tool_materials, #stone_crafting_materials): mine whatever
             // is closest, like "log". Without it the recipe picked blackstone and sent the bot to the nether.
             mine("stone_tool_materials", MiningRequirement.WOOD,
@@ -99,18 +102,18 @@ public class TaskCatalogue {
             mine("mangrove_propagule", Blocks.MANGROVE_PROPAGULE, Items.MANGROVE_PROPAGULE);
             mine("cherry_sapling", Blocks.CHERRY_LEAVES, Items.CHERRY_SAPLING);
             simple("sapling", ItemHelper.SAPLINGS, CollectSaplingsTask::new);
-            simple("sandstone", Items.SANDSTONE, CollectSandstoneTask::new).dontMineIfPresent();
-            simple("red_sandstone", Items.RED_SANDSTONE, CollectRedSandstoneTask::new).dontMineIfPresent();
-            simple("coarse_dirt", Items.COARSE_DIRT, CollectCoarseDirtTask::new).dontMineIfPresent();
-            simple("amethyst_block", Items.AMETHYST_BLOCK, CollectAmethystBlockTask::new).dontMineIfPresent();
-            simple("dripstone_block", Items.DRIPSTONE_BLOCK, CollectDripstoneBlockTask::new).dontMineIfPresent();
+            simple("sandstone", Items.SANDSTONE, CollectSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("red_sandstone", Items.RED_SANDSTONE, CollectRedSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("coarse_dirt", Items.COARSE_DIRT, CollectCoarseDirtTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("amethyst_block", Items.AMETHYST_BLOCK, CollectAmethystBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("dripstone_block", Items.DRIPSTONE_BLOCK, CollectDripstoneBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
             simple("flint", Items.FLINT, CollectFlintTask::new);
-            simple("obsidian", Items.OBSIDIAN, CollectObsidianTask::new).dontMineIfPresent();
+            simple("obsidian", Items.OBSIDIAN, CollectObsidianTask::new).planned(Kind.MINE, MiningRequirement.DIAMOND).dontMineIfPresent();
             simple("wool", ItemHelper.WOOL, CollectWoolTask::new);
             simple("egg", Items.EGG, CollectEggsTask::new);
             mob("bone", Items.BONE, SkeletonEntity.class);
             mob("gunpowder", Items.GUNPOWDER, CreeperEntity.class);
-            simple("ender_pearl", Items.ENDER_PEARL, KillEndermanTask::new);
+            simple("ender_pearl", Items.ENDER_PEARL, KillEndermanTask::new).plannedAs(Kind.MOB);
             mob("spider_eye", Items.SPIDER_EYE, SpiderEntity.class);
             mob("leather", Items.LEATHER, CowEntity.class);
             mob("feather", Items.FEATHER, ChickenEntity.class);
@@ -139,12 +142,12 @@ public class TaskCatalogue {
             mine("nether_wart_block", MiningRequirement.HAND, Blocks.NETHER_WART_BLOCK, Items.NETHER_WART_BLOCK).forceDimension(Dimension.NETHER);
             mine("warped_wart_block", MiningRequirement.HAND, Blocks.WARPED_WART_BLOCK, Items.WARPED_WART_BLOCK).forceDimension(Dimension.NETHER);
             mine("shroomlight", MiningRequirement.HAND, Blocks.SHROOMLIGHT, Items.SHROOMLIGHT).forceDimension(Dimension.NETHER);
-            simple("blaze_rod", Items.BLAZE_ROD, CollectBlazeRodsTask::new).forceDimension(Dimension.NETHER); // Not super simple tbh lmao
+            simple("blaze_rod", Items.BLAZE_ROD, CollectBlazeRodsTask::new).plannedAs(Kind.MOB).forceDimension(Dimension.NETHER); // Not super simple tbh lmao
             //simple("quartz", Items.QUARTZ, CollectQuartzTask::new);
             mine("quartz", MiningRequirement.WOOD, Blocks.NETHER_QUARTZ_ORE, Items.QUARTZ).forceDimension(Dimension.NETHER);
             simple("cocoa_beans", Items.COCOA_BEANS, CollectCocoaBeansTask::new);
             shear("cobweb", Blocks.COBWEB, Items.COBWEB).dontMineIfPresent();
-            colorfulTasks("wool", color -> color.wool, (color, count) -> new CollectWoolTask(color.color, count));
+            colorfulTasks("wool", color -> color.wool, (color, count) -> new CollectWoolTask(color.color, count), Kind.OTHER);
             // Misc greenery
             shear("leaves", ItemHelper.itemsToBlocks(ItemHelper.LEAVES), ItemHelper.LEAVES).dontMineIfPresent();
             for (CataloguedResource resource : woodTasks(
@@ -190,7 +193,7 @@ public class TaskCatalogue {
             mine("sunflower", Items.SUNFLOWER);
             mine("white_tulip", Items.WHITE_TULIP);
             // Crops
-            simple("wheat", Items.WHEAT, CollectWheatTask::new);
+            simple("wheat", Items.WHEAT, CollectWheatTask::new).plannedAs(Kind.CROP);
             crop("carrot", Items.CARROT, Blocks.CARROTS, Items.CARROT);
             crop("potato", Items.POTATO, Blocks.POTATOES, Items.POTATO);
             crop("poisonous_potato", Items.POISONOUS_POTATO, Blocks.POTATOES, Items.POTATO);
@@ -203,7 +206,7 @@ public class TaskCatalogue {
             //mine("netherite_upgrade_smithing_template", MiningRequirement.HAND, Blocks.CHEST, Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE).forceDimension(Dimension.NETHER);
             simple("netherite_upgrade_smithing_template", Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, GetSmithingTemplateTask::new);
             alias("netherite_upgrade", "netherite_upgrade_smithing_template");
-            simple("planks", ItemHelper.PLANKS, CollectPlanksTask::new).dontMineIfPresent();
+            simple("planks", ItemHelper.PLANKS, CollectPlanksTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
             // Per-tree Planks. At the moment, nether planks need to be specified that their logs are in the nether.
             for (CataloguedResource woodCatalogue : woodTasks("planks", wood -> wood.planks, (wood, count) -> {
                 CollectPlanksTask result = new CollectPlanksTask(wood.planks, count);
@@ -214,7 +217,7 @@ public class TaskCatalogue {
                 return result;
             }, true)) {
                 // Don't mine individual planks either!! Handled internally.
-                woodCatalogue.dontMineIfPresent();
+                woodCatalogue.plannedAs(Kind.CRAFT).dontMineIfPresent();
             }
             simple("stripped_logs", ItemHelper.STRIPPED_LOGS, CollectStrippedLogTask::new).dontMineIfPresent();
             for (CataloguedResource woodCatalogue : woodTasks("stripped_logs", wood -> wood.strippedLog,
@@ -222,20 +225,20 @@ public class TaskCatalogue {
                 woodCatalogue.dontMineIfPresent();
             }
             // crafted("stick", Items.STICK);
-            simple("stick", Items.STICK, CollectSticksTask::new);
+            simple("stick", Items.STICK, CollectSticksTask::new).plannedAs(Kind.CRAFT);
             smelted("stone", Items.STONE).dontMineIfPresent();
             smelted("deepslate", Items.DEEPSLATE).dontMineIfPresent();
             smelted("smooth_stone", Items.SMOOTH_STONE);
             smelted("smooth_quartz", Items.SMOOTH_QUARTZ);
             smelted("smooth_basalt", Items.SMOOTH_BASALT);
             smelted("glass", Items.GLASS).dontMineIfPresent();
-            simple("iron_ingot", Items.IRON_INGOT, CollectIronIngotTask::new).forceDimension(Dimension.OVERWORLD);
+            simple("iron_ingot", Items.IRON_INGOT, CollectIronIngotTask::new).plannedAs(Kind.SMELT).forceDimension(Dimension.OVERWORLD);
             smelted("copper_ingot", Items.COPPER_INGOT);
             smelted("charcoal", Items.CHARCOAL);
             smelted("brick", Items.BRICK);
             smelted("nether_brick", Items.NETHER_BRICK);
             smelted("green_dye", Items.GREEN_DYE);
-            simple("gold_ingot", Items.GOLD_INGOT, CollectGoldIngotTask::new).anyDimension(); // accounts for nether too
+            simple("gold_ingot", Items.GOLD_INGOT, CollectGoldIngotTask::new).plannedAs(Kind.SMELT).anyDimension(); // accounts for nether too
             crafted("iron_block", Items.IRON_BLOCK);
             crafted("gold_block", Items.GOLD_BLOCK);
             crafted("copper_block", Items.COPPER_BLOCK);
@@ -253,7 +256,7 @@ public class TaskCatalogue {
             crafted("clay", Items.CLAY).dontMineIfPresent();
             smelted("netherite_scrap", Items.NETHERITE_SCRAP);
             crafted("netherite_ingot", Items.NETHERITE_INGOT);
-            simple("gold_nugget", Items.GOLD_NUGGET, CollectGoldNuggetsTask::new);
+            simple("gold_nugget", Items.GOLD_NUGGET, CollectGoldNuggetsTask::new).plannedAs(Kind.CRAFT);
             {
                 String g = "gold_nugget";
                 crafted("glistering_melon_slice", Items.GLISTERING_MELON_SLICE);
@@ -263,7 +266,7 @@ public class TaskCatalogue {
             crafted("melon_seeds", Items.MELON_SEEDS);
             crafted("bamboo_planks", Items.BAMBOO_PLANKS);
             crafted("bamboo_block", Items.BAMBOO_BLOCK);
-            simple("hay_block", Items.HAY_BLOCK, CollectHayBlockTask::new).dontMineIfPresent();
+            simple("hay_block", Items.HAY_BLOCK, CollectHayBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
             crafted("polished_andesite", Items.POLISHED_ANDESITE);
             crafted("polished_diorite", Items.POLISHED_DIORITE);
             crafted("polished_granite", Items.POLISHED_GRANITE);
@@ -282,7 +285,7 @@ public class TaskCatalogue {
             crafted("stone_bricks", Items.STONE_BRICKS);
             crafted("mossy_stone_bricks", Items.MOSSY_STONE_BRICKS);
             crafted("mossy_cobblestone", Items.MOSSY_COBBLESTONE);
-            simple("nether_bricks", Items.NETHER_BRICKS, CollectNetherBricksTask::new).dontMineIfPresent();
+            simple("nether_bricks", Items.NETHER_BRICKS, CollectNetherBricksTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
             crafted("red_nether_bricks", Items.RED_NETHER_BRICKS);
             smelted("cracked_stone_bricks", Items.CRACKED_STONE_BRICKS);
             smelted("cracked_nether_bricks", Items.CRACKED_NETHER_BRICKS);
@@ -307,7 +310,7 @@ public class TaskCatalogue {
             crafted("fermented_spider_eye", Items.FERMENTED_SPIDER_EYE);
             crafted("fire_charge", Items.FIRE_CHARGE);
             crafted("flower_banner_pattern", Items.FLOWER_BANNER_PATTERN);
-            simple("magma_cream", Items.MAGMA_CREAM, CollectMagmaCreamTask::new);
+            simple("magma_cream", Items.MAGMA_CREAM, CollectMagmaCreamTask::new).plannedAs(Kind.CRAFT);
             // Slabs + Stairs + Walls
             crafted("cobblestone_slab", Items.COBBLESTONE_SLAB);
             crafted("cobblestone_stairs", Items.COBBLESTONE_STAIRS);
@@ -422,8 +425,8 @@ public class TaskCatalogue {
                 String g = "gold_ingot";
                 crafted("clock", Items.CLOCK);
             }
-            simple("water_bucket", Items.WATER_BUCKET, CollectBucketLiquidTask.CollectWaterBucketTask::new);
-            simple("lava_bucket", Items.LAVA_BUCKET, CollectBucketLiquidTask.CollectLavaBucketTask::new);
+            simple("water_bucket", Items.WATER_BUCKET, CollectBucketLiquidTask.CollectWaterBucketTask::new).uses("bucket");
+            simple("lava_bucket", Items.LAVA_BUCKET, CollectBucketLiquidTask.CollectLavaBucketTask::new).uses("bucket");
             {
                 crafted("map", Items.MAP);
             }
@@ -442,8 +445,8 @@ public class TaskCatalogue {
             alias("gold_pick", "golden_pickaxe");
             alias("diamond_pick", "diamond_pickaxe");
             alias("netherite_pick", "netherite_pickaxe");
-            simple("boat", ItemHelper.WOOD_BOAT, CollectBoatTask::new);
-            woodTasks("boat", woodItems -> woodItems.boat, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.boat, count));
+            simple("boat", ItemHelper.WOOD_BOAT, CollectBoatTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("boat", woodItems -> woodItems.boat);
             crafted("lead", Items.LEAD);
 
             simple("honeycomb", Items.HONEYCOMB, CollectHoneycombTask::new);
@@ -457,16 +460,16 @@ public class TaskCatalogue {
             crafted("crafting_table", Items.CRAFTING_TABLE).dontMineIfPresent();
             crafted("smithing_table", Items.SMITHING_TABLE);
             crafted("grindstone", Items.GRINDSTONE);
-            simple("wooden_pressure_plate", ItemHelper.WOOD_PRESSURE_PLATE, CollectWoodenPressurePlateTask::new);
-            woodTasks("pressure_plate", woodItems -> woodItems.pressurePlate, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.pressurePlate, count));
-            simple("wooden_button", ItemHelper.WOOD_BUTTON, CollectWoodenButtonTask::new);
-            woodTasks("button", woodItems -> woodItems.button, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.button, count));
+            simple("wooden_pressure_plate", ItemHelper.WOOD_PRESSURE_PLATE, CollectWoodenPressurePlateTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("pressure_plate", woodItems -> woodItems.pressurePlate);
+            simple("wooden_button", ItemHelper.WOOD_BUTTON, CollectWoodenButtonTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("button", woodItems -> woodItems.button);
             crafted("stone_pressure_plate", Items.STONE_PRESSURE_PLATE);
             crafted("stone_button", Items.STONE_BUTTON);
             crafted("polished_blackstone_pressure_plate", Items.POLISHED_BLACKSTONE_PRESSURE_PLATE);
             crafted("polished_blackstone_button", Items.POLISHED_BLACKSTONE_BUTTON);
-            simple("sign", ItemHelper.WOOD_SIGN, CollectSignTask::new).dontMineIfPresent(); // By default, we save signs round these parts.
-            woodTasks("sign", woodItems -> woodItems.sign, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.sign, count));
+            simple("sign", ItemHelper.WOOD_SIGN, CollectSignTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent(); // By default, we save signs round these parts.
+            woodCrafted("sign", woodItems -> woodItems.sign);
             {
                 String c = "cobblestone";
                 crafted("furnace", Items.FURNACE).dontMineIfPresent();
@@ -477,12 +480,12 @@ public class TaskCatalogue {
                 crafted("observer", Items.OBSERVER);
                 crafted("lever", Items.LEVER);
             }
-            simple("hanging_sign", ItemHelper.WOOD_HANGING_SIGN, CollectHangingSignTask::new).dontMineIfPresent();
-            woodTasks("hanging_sign", woodItems -> woodItems.hangingSign, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.hangingSign, count));
+            simple("hanging_sign", ItemHelper.WOOD_HANGING_SIGN, CollectHangingSignTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            woodCrafted("hanging_sign", woodItems -> woodItems.hangingSign);
             crafted("chest", Items.CHEST).dontMineIfPresent();
             crafted("torch", Items.TORCH);
-            simple("bed", ItemHelper.BED, CollectBedTask::new);
-            colorfulTasks("bed", colors -> colors.bed, (colors, count) -> RegistryCrafting.craftTask(colors.bed, count));
+            simple("bed", ItemHelper.BED, CollectBedTask::new).plannedAs(Kind.CRAFT);
+            colorfulTasks("bed", colors -> colors.bed, (colors, count) -> RegistryCrafting.craftTask(colors.bed, count), Kind.CRAFT);
             {
                 String i = "iron_ingot";
                 String b = "iron_block";
@@ -519,7 +522,7 @@ public class TaskCatalogue {
                 String g = "glass";
                 crafted("glass_pane", Items.GLASS_PANE).dontMineIfPresent();
             }
-            simple("carved_pumpkin", Items.CARVED_PUMPKIN, count -> new CarveThenCollectTask(Items.CARVED_PUMPKIN, count, Blocks.CARVED_PUMPKIN, Items.PUMPKIN, Blocks.PUMPKIN, Items.SHEARS));
+            simple("carved_pumpkin", Items.CARVED_PUMPKIN, count -> new CarveThenCollectTask(Items.CARVED_PUMPKIN, count, Blocks.CARVED_PUMPKIN, Items.PUMPKIN, Blocks.PUMPKIN, Items.SHEARS)).uses("pumpkin").needsTool("shears");
             crafted("jack_o_lantern", Items.JACK_O_LANTERN);
             crafted("target", Items.TARGET);
             crafted("campfire", Items.CAMPFIRE);
@@ -541,18 +544,18 @@ public class TaskCatalogue {
             crafted("tinted_glass", Items.TINTED_GLASS);
 
             // A BUNCH OF WOODEN STUFF
-            simple("wooden_stairs", ItemHelper.WOOD_STAIRS, CollectWoodenStairsTask::new);
-            woodTasks("stairs", woodItems -> woodItems.stairs, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.stairs, count));
-            simple("wooden_slab", ItemHelper.WOOD_SLAB, CollectWoodenSlabTask::new);
-            woodTasks("slab", woodItems -> woodItems.slab, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.slab, count));
-            simple("wooden_door", ItemHelper.WOOD_DOOR, CollectWoodenDoorTask::new);
-            woodTasks("door", woodItems -> woodItems.door, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.door, count));
-            simple("wooden_trapdoor", ItemHelper.WOOD_TRAPDOOR, CollectWoodenTrapDoorTask::new);
-            woodTasks("trapdoor", woodItems -> woodItems.trapdoor, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.trapdoor, count));
-            simple("wooden_fence", ItemHelper.WOOD_FENCE, CollectFenceTask::new);
-            woodTasks("fence", woodItems -> woodItems.fence, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.fence, count));
-            simple("wooden_fence_gate", ItemHelper.WOOD_FENCE_GATE, CollectFenceGateTask::new);
-            woodTasks("fence_gate", woodItems -> woodItems.fenceGate, (woodItems, count) -> RegistryCrafting.craftTask(woodItems.fenceGate, count));
+            simple("wooden_stairs", ItemHelper.WOOD_STAIRS, CollectWoodenStairsTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("stairs", woodItems -> woodItems.stairs);
+            simple("wooden_slab", ItemHelper.WOOD_SLAB, CollectWoodenSlabTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("slab", woodItems -> woodItems.slab);
+            simple("wooden_door", ItemHelper.WOOD_DOOR, CollectWoodenDoorTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("door", woodItems -> woodItems.door);
+            simple("wooden_trapdoor", ItemHelper.WOOD_TRAPDOOR, CollectWoodenTrapDoorTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("trapdoor", woodItems -> woodItems.trapdoor);
+            simple("wooden_fence", ItemHelper.WOOD_FENCE, CollectFenceTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("fence", woodItems -> woodItems.fence);
+            simple("wooden_fence_gate", ItemHelper.WOOD_FENCE_GATE, CollectFenceGateTask::new).plannedAs(Kind.CRAFT);
+            woodCrafted("fence_gate", woodItems -> woodItems.fenceGate);
             {
                 crafted("chiseled_bookshelf", Items.CHISELED_BOOKSHELF).dontMineIfPresent();
                 crafted("barrel", Items.BARREL);
@@ -611,7 +614,7 @@ public class TaskCatalogue {
             mobCook("rabbit", Items.RABBIT, Items.COOKED_RABBIT, RabbitEntity.class);
             mobCook("salmon", Items.SALMON, Items.COOKED_SALMON, SalmonEntity.class);
             mobCook("cod", Items.COD, Items.COOKED_COD, CodEntity.class);
-            simple("milk", Items.MILK_BUCKET, CollectMilkTask::new);
+            simple("milk", Items.MILK_BUCKET, CollectMilkTask::new).uses("bucket");
             mine("apple", Blocks.OAK_LEAVES, Items.APPLE);
             smelted("baked_potato", Items.BAKED_POTATO);
             crafted("mushroom_stew", Items.MUSHROOM_STEW);
@@ -651,6 +654,7 @@ public class TaskCatalogue {
             throw new IllegalStateException("Tried cataloguing " + name + " twice!");
         }
         nameToResourceTask.put(name, result);
+        nameToOriginal.put(name, name);
         nameToItemMatches.put(name, matches);
         resourcesObtainable.addAll(Arrays.asList(matches));
 
@@ -696,6 +700,21 @@ public class TaskCatalogue {
         for (Map.Entry<Item, CataloguedResource> entry : itemToResourceTask.entrySet()) {
             if (entry.getValue().forcesOtherDimensionThanOverworld()) result.add(entry.getKey());
         }
+        return result;
+    }
+
+    /**
+     * What the planner knows about every entry. Aliases map to the info of the original entry.
+     */
+    public static Map<String, ResourceInfo> resourceInfos() {
+        Map<CataloguedResource, ResourceInfo> infos = new IdentityHashMap<>();
+        Map<String, ResourceInfo> result = new TreeMap<>();
+        nameToOriginal.forEach((name, original) -> {
+            CataloguedResource resource = nameToResourceTask.get(original);
+            // Not in this Minecraft version.
+            if (resource._targets.length == 0) return;
+            result.put(name, infos.computeIfAbsent(resource, r -> r.info(original)));
+        });
         return result;
     }
 
@@ -774,7 +793,7 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource mine(String name, MiningRequirement requirement, Block[] toMine, Item... targets) {
-        return put(name, targets, count -> new MineAndCollectTask(new ItemTarget(targets, count), toMine, requirement)).dontMineIfPresent(); // Mining already taken care of!!
+        return put(name, targets, count -> new MineAndCollectTask(new ItemTarget(targets, count), toMine, requirement)).planned(Kind.MINE, requirement).dontMineIfPresent(); // Mining already taken care of!!
     }
 
     private static CataloguedResource mine(String name, MiningRequirement requirement, Block toMine, Item target) {
@@ -790,7 +809,7 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource shear(String name, Block[] toShear, Item... targets) {
-        return put(name, targets, count -> new ShearAndCollectBlockTask(new ItemTarget[]{new ItemTarget(targets, count)}, toShear)).dontMineIfPresent();
+        return put(name, targets, count -> new ShearAndCollectBlockTask(new ItemTarget[]{new ItemTarget(targets, count)}, toShear)).plannedAs(Kind.SHEAR).needsTool("shears").dontMineIfPresent();
     }
 
     private static CataloguedResource shear(String name, Block toShear, Item... targets) {
@@ -803,7 +822,7 @@ public class TaskCatalogue {
      */
     private static CataloguedResource crafted(String name, Item match) {
         craftedEntries.put(name, match);
-        return put(name, new Item[]{match}, count -> RegistryCrafting.craftTask(match, count));
+        return put(name, new Item[]{match}, count -> RegistryCrafting.craftTask(match, count)).plannedAs(Kind.CRAFT);
     }
 
     /**
@@ -819,7 +838,7 @@ public class TaskCatalogue {
      */
     private static CataloguedResource smelted(String name, Item match) {
         smeltedEntries.put(name, match);
-        return put(name, new Item[]{match}, count -> RegistryCrafting.smeltTask(match, count));
+        return put(name, new Item[]{match}, count -> RegistryCrafting.smeltTask(match, count)).plannedAs(Kind.SMELT);
     }
 
     /**
@@ -830,7 +849,10 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource smith(String name, Item[] matches, String materials, String tool) {
-        return put(name, matches, count -> new UpgradeInSmithingTableTask(new ItemTarget(tool, count), new ItemTarget(materials, count), new ItemTarget(matches, count)));//new SmeltInFurnaceTask(new SmeltTarget(new ItemTarget(matches, count), new ItemTarget(materials, count))));
+        CataloguedResource result = put(name, matches, count -> new UpgradeInSmithingTableTask(new ItemTarget(tool, count), new ItemTarget(materials, count), new ItemTarget(matches, count)))
+                .plannedAs(Kind.SMITH).uses(tool).uses(materials).needsStation("smithing_table");
+        // Before 1.20 there is no template.
+        return Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE == Items.UNSUPPORTED ? result : result.uses("netherite_upgrade_smithing_template");
     }
 
     private static CataloguedResource smith(String name, Item match, String materials, String tool) {
@@ -838,7 +860,7 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource mob(String name, Item[] matches, Class mobClass) {
-        return put(name, matches, count -> new KillAndLootTask(mobClass, new ItemTarget(matches, count)));
+        return put(name, matches, count -> new KillAndLootTask(mobClass, new ItemTarget(matches, count))).plannedAs(Kind.MOB);
     }
 
     private static CataloguedResource mob(String name, Item match, Class mobClass) {
@@ -855,19 +877,19 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource crop(String name, Item[] matches, Block[] cropBlocks, Item[] cropSeeds) {
-        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds));
+        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds)).plannedAs(Kind.CROP);
     }
 
     public static CataloguedResource crop(String name, Item match, Block cropBlock, Item cropSeed) {
         return crop(name, new Item[]{match}, new Block[]{cropBlock}, new Item[]{cropSeed});
     }
 
-    private static void colorfulTasks(String baseName, Function<ItemHelper.ColorfulItems, Item> getMatch, BiFunction<ItemHelper.ColorfulItems, Integer, ResourceTask> getTask) {
+    private static void colorfulTasks(String baseName, Function<ItemHelper.ColorfulItems, Item> getMatch, BiFunction<ItemHelper.ColorfulItems, Integer, ResourceTask> getTask, Kind kind) {
         for (DyeColor dCol : DyeColor.values()) {
             MapColor mCol = dCol.getMapColor();
             ItemHelper.ColorfulItems color = ItemHelper.getColorfulItems(mCol);
             String prefix = color.colorName;
-            put(prefix + "_" + baseName, new Item[]{getMatch.apply(color)}, count -> getTask.apply(color, count));
+            put(prefix + "_" + baseName, new Item[]{getMatch.apply(color)}, count -> getTask.apply(color, count)).plannedAs(kind);
         }
     }
 
@@ -886,6 +908,15 @@ public class TaskCatalogue {
             result.add(t);
         }
         return result.toArray(CataloguedResource[]::new);
+    }
+
+    /** One crafted entry per wood type, recipe from the registry. */
+    private static void woodCrafted(String baseName, Function<ItemHelper.WoodItems, Item> getMatch) {
+        woodTasks(baseName, getMatch, (wood, count) -> RegistryCrafting.craftTask(getMatch.apply(wood), count), false, Kind.CRAFT);
+    }
+
+    private static void woodTasks(String baseName, Function<ItemHelper.WoodItems, Item> getMatch, BiFunction<ItemHelper.WoodItems, Integer, ResourceTask> getTask, boolean requireNetherForNetherStuff, Kind kind) {
+        for (CataloguedResource resource : woodTasks(baseName, getMatch, getTask, requireNetherForNetherStuff)) resource.plannedAs(kind);
     }
 
     private static CataloguedResource[] woodTasks(String baseName, Function<ItemHelper.WoodItems, Item> getMatch, BiFunction<ItemHelper.WoodItems, Integer, ResourceTask> getTask, boolean requireNetherForNetherStuff) {
@@ -916,6 +947,7 @@ public class TaskCatalogue {
             Debug.logWarning("Invalid resource: " + original + ". Will not create alias.");
         } else {
             nameToResourceTask.put(newName, nameToResourceTask.get(original));
+            nameToOriginal.put(newName, original);
             nameToItemMatches.put(newName, nameToItemMatches.get(original));
         }
     }
@@ -927,10 +959,49 @@ public class TaskCatalogue {
         private boolean _mineIfPresent;
         private boolean _forceDimension = false;
         private Dimension _targetDimension;
+        // What the planner needs to know (docs/shopping-list.md); no effect on the task itself.
+        private Kind _kind = Kind.OTHER;
+        private MiningRequirement _requirement = MiningRequirement.HAND;
+        private final Map<String, Integer> _inputs = new LinkedHashMap<>();
+        private final List<String> _tools = new ArrayList<>();
+        private String _station;
 
         public CataloguedResource(Item[] targets, Function<Integer, ResourceTask> getResource) {
             _targets = targets;
             _getResource = getResource;
+        }
+
+        CataloguedResource plannedAs(Kind kind) {
+            _kind = kind;
+            return this;
+        }
+
+        CataloguedResource planned(Kind kind, MiningRequirement requirement) {
+            _requirement = requirement;
+            return plannedAs(kind);
+        }
+
+        /** One of these (catalogue name) is used up per item. */
+        CataloguedResource uses(String input) {
+            _inputs.merge(input, 1, Integer::sum);
+            return this;
+        }
+
+        CataloguedResource needsTool(String tool) {
+            _tools.add(tool);
+            return this;
+        }
+
+        CataloguedResource needsStation(String station) {
+            _station = station;
+            return this;
+        }
+
+        ResourceInfo info(String name) {
+            Set<String> items = new TreeSet<>();
+            for (Item item : _targets) items.add(MinecraftItemIds.id(item));
+            return new ResourceInfo(name, items, _kind, _requirement.ordinal(),
+                    _forceDimension ? _targetDimension.name() : null, _inputs, _tools, _station);
         }
 
         public CataloguedResource mineIfPresent() {

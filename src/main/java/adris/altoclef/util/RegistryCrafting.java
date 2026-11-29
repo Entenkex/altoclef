@@ -176,7 +176,8 @@ public final class RegistryCrafting {
         return MinecraftItemIds.item(resolution.item()).map(item -> new ItemTarget(item, 1));
     }
 
-    private static Map<String, Integer> inventory(AltoClef mod) {
+    /** Item id → count in the player inventory. */
+    public static Map<String, Integer> inventory(AltoClef mod) {
         Map<String, Integer> counts = new HashMap<>();
         for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
             if (!stack.isEmpty()) counts.merge(MinecraftItemIds.id(stack.getItem()), stack.getCount(), Integer::sum);
@@ -187,7 +188,7 @@ public final class RegistryCrafting {
     /**
      * Built once from the catalogue (it is static and complete after class loading).
      */
-    private static synchronized IngredientResolver resolver() {
+    public static synchronized IngredientResolver resolver() {
         if (resolver == null) {
             Map<String, Set<String>> catalogue = new LinkedHashMap<>();
             for (Map.Entry<String, Item[]> entry : TaskCatalogue.catalogueEntries().entrySet()) {

@@ -59,7 +59,7 @@ Helpers on the model (all pure, all tested):
 - `Shaped.fitsInventory()` → width ≤ 2 and height ≤ 2.
 - `Shaped.toGrid(gridSize)` → the cells placed top-left into a 2x2 or 3x3 grid (fixes the width bug;
   replaces `getSlot(i)` for `CraftGenericManuallyTask`).
-- `Recipe.inputs()` → ingredient → count per craft (for the shopping list, step 4).
+- `Recipe.inputs()` → ingredient → count per craft (for the shopping list, step 4, see `shopping-list.md`).
 - `crafts(n)` → how many crafts are needed for `n` outputs.
 
 `RecipeRegistry`:
