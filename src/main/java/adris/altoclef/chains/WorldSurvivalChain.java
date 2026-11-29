@@ -53,6 +53,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // Lava Escape
         if (isInLavaOhShit(mod) && mod.getBehaviour().shouldEscapeLava()) {
             setTask(new EscapeFromLavaTask(mod));
+            if (mainTask instanceof EscapeFromLavaTask escape) {
+                escape.getWaterPlacedPos().ifPresent(pos -> _extinguishWaterPosition = pos);
+            }
             return Proposal.emergency(Emergency.LAVA);
         }
 
@@ -85,7 +88,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 }
                 setTask(new DoToClosestBlockTask(GetToBlockTask::new, Blocks.WATER));
                 return Proposal.survival(0.90, "extinguish");
-            } else if (mod.getItemStorage().hasItem(Items.BUCKET) && _extinguishWaterPosition != null && mod.getBlockScanner().isBlockAtPosition(_extinguishWaterPosition, Blocks.WATER)) {
+            } else if (mod.getItemStorage().hasItem(Items.BUCKET) && _extinguishWaterPosition != null && mod.getBlockScanner().isBlockAtPosition(_extinguishWaterPosition, Blocks.WATER)
+                    && !isLavaNear(mod, _extinguishWaterPosition)) {
                 // Pick up the water
                 setTask(new InteractWithBlockTask(new ItemTarget(Items.BUCKET, 1), Direction.UP, _extinguishWaterPosition.down(), true));
                 return Proposal.survival(0.58, "pick_up_water");
@@ -102,6 +106,14 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
 
         return Proposal.NONE;
+    }
+
+    /** Scooping up the water would let this lava flow back in. */
+    private static boolean isLavaNear(AltoClef mod, BlockPos center) {
+        for (BlockPos pos : BlockPos.iterate(center.add(-2, -1, -2), center.add(2, 1, 2))) {
+            if (mod.getWorld().getBlockState(pos).getBlock() == Blocks.LAVA) return true;
+        }
+        return false;
     }
 
     private boolean isInLavaOhShit(AltoClef mod) {
