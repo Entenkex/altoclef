@@ -171,6 +171,14 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     /**
+     * Other decisions worth a line (hunt targets, ...).
+     */
+    public static void note(String type, String msg, Map<String, Object> fields) {
+        if (instance == null || instance.log == null || !instance.config.logEvents.get()) return;
+        instance.event(type, msg, fields);
+    }
+
+    /**
      * A user task was set ({@code idle} = the idle command's task).
      */
     public static void userTaskStarted(Task task, boolean idle) {

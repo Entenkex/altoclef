@@ -1,34 +1,44 @@
 package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.combat.EndermanHuntConfig;
+import adris.altoclef.combat.HuntPolicy;
+import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.tasks.ResourceTask;
-import adris.altoclef.tasks.entity.KillEntitiesTask;
-import adris.altoclef.tasks.entity.KillEntityTask;
+import adris.altoclef.tasks.entity.HitEndermanTask;
 import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
+import adris.altoclef.tasks.movement.RunAwayFromHostilesTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
-import adris.altoclef.util.time.TimerGame;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.function.Predicate;
 
 public class KillEndermanTask extends ResourceTask {
 
     private final int _count;
 
-    private final TimerGame _lookDelay = new TimerGame(0.2);
+    private final HuntPolicy<EndermanEntity> policy;
+    private final Task retreatTask = new RunAwayFromHostilesTask(20, true);
+    private HuntPolicy.Decision<EndermanEntity> last = null;
+    private int maxAngrySeen = 0;
 
     public KillEndermanTask(int count) {
         super(new ItemTarget(Items.ENDER_PEARL, count));
         _count = count;
+        EndermanHuntConfig config = EndermanHuntConfig.get();
+        policy = new HuntPolicy<>(config.maxAngry.get(), config.startHealth.get(), config.retreatHealth.get(),
+                config.maxRecoverSeconds.get() * 20L);
         forceDimension(Dimension.NETHER);
     }
 
@@ -66,20 +76,46 @@ public class KillEndermanTask extends ResourceTask {
         }
 
 
-        Predicate<Entity> belowNetherRoof = (entity) -> WorldHelper.getCurrentDimension() != Dimension.NETHER || entity.getY() < 125;
-        final int TOO_FAR_AWAY = WorldHelper.getCurrentDimension() == Dimension.NETHER ? 10 : 256;
-
-
-        // Kill the angry one
+        boolean nether = WorldHelper.getCurrentDimension() == Dimension.NETHER;
+        List<HuntPolicy.Target<EndermanEntity>> targets = new ArrayList<>();
         for (EndermanEntity entity : mod.getEntityTracker().getTrackedEntities(EndermanEntity.class)) {
+            if (!entity.isAlive() || (nether && entity.getY() >= 125)) continue;
+            double distance = entity.distanceTo(mod.getPlayer());
+            // They teleport: one that is right here can be hit, even if there was no path to it before.
+            boolean reachable = distance < 5 || mod.getEntityTracker().isEntityReachable(entity);
+            targets.add(new HuntPolicy.Target<>(entity, distance, entity.isAngry(), reachable));
+        }
+        HuntPolicy.Decision<EndermanEntity> decision = policy.decide(targets, mod.getPlayer().getHealth(), mod.getBotState().tick());
+        logDecision(decision);
 
-            if (belowNetherRoof.test(entity) && entity.isAngry() && entity.getPos().isInRange(mod.getPlayer().getPos(), TOO_FAR_AWAY)) {
-                return new KillEntityTask(entity);
+        switch (decision.action()) {
+            case FIGHT -> {
+                return new HitEndermanTask(decision.target());
+            }
+            case RETREAT -> {
+                setDebugState("Too many angry endermen or low health (" + decision.angry() + " angry), retreating");
+                return retreatTask;
+            }
+            case RECOVER -> {
+                setDebugState("Recovering before the next enderman");
+                return null;
+            }
+            default -> {
+                setDebugState("No enderman to fight");
+                return new TravelExploreTask("endermen");
             }
         }
+    }
 
-        // Attack the closest one
-        return new KillEntitiesTask(belowNetherRoof, EndermanEntity.class);
+    private void logDecision(HuntPolicy.Decision<EndermanEntity> decision) {
+        maxAngrySeen = Math.max(maxAngrySeen, decision.angry());
+        if (last != null && last.action() == decision.action() && last.angry() == decision.angry()) return;
+        last = decision;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("action", decision.action().name());
+        fields.put("angry", decision.angry());
+        fields.put("maxAngrySeen", maxAngrySeen);
+        Diagnostics.note("hunt", "Enderman hunt: " + decision.action() + ", " + decision.angry() + " angry", fields);
     }
 
     @Override
