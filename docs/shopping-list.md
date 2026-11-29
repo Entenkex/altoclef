@@ -4,7 +4,7 @@ Status: **4a built** (planner + `@plan`), **4b built** (`@get` works through the
 4a in game (1.21.1, 2026-11-29): `@plancheck`
 657 of 666 fine, `@plan` diamond / iron tools / wooden pickaxe as expected. The 9 others led to section 7; after the fixes 667 of 667
 fine, `@get torch` from coal. **Open:** a placed station nearby in game.
-4c and 4d open. Branch `feature/shopping-list`.
+**4c built** (section 11, in-game check open), 4d open. Branch `feature/shopping-list`.
 
 ## 1. Why
 
@@ -21,7 +21,7 @@ missing item. Nobody knows the whole demand, so:
 |---|---|---|
 | 4a ✓ | Planner, `@plan`, `@plancheck` | unchanged |
 | 4b ✓ | `@get` carries out the plan and plans anew when the inventory changes; setting to switch it off for comparison | new |
-| 4c | Order by pickaxe level, dimension and distance; pick up what is needed and close by (coal while mining iron) | new |
+| 4c ✓ | Order by pickaxe level, dimension and distance; pick up what is needed and close by (coal while mining iron) | new |
 | 4d | Armor as a prerequisite for combat targets; then the variant task (2.4c) | new |
 
 ## 3. Parts
@@ -35,6 +35,7 @@ Package `adris.altoclef.planning`, Minecraft-free like `recipes/`.
 | `ShoppingPlan` | Steps in a workable order, `raw()` (what to collect), `check()` (plays the plan through), problems |
 | `util/ShoppingPlans` | Boundary to the game: inventory (with open crafting grids), fuel settings, placed stations nearby |
 | `StationCosts` | Walk to a table / furnace or make a new one; same numbers for planner and container tasks |
+| `CollectOrder` | What to collect first, detours (4c, Minecraft-free) |
 | `PlanProgress` | Which step to work on while the plan is made anew (4b, Minecraft-free) |
 | `tasks/ShoppingListTask` | Carries out the plan (4b) |
 | `PlanCommand`, `PlanCheckCommand` | `@plan <item> [count]`, `@plan [a, b 3]`; `@plancheck` |
@@ -178,3 +179,60 @@ the iron, every step once, no fallback. Then `@get [diamond_pickaxe, bucket]` in
 placed at Y 5 next to the diamonds). Without the list at another place 3:10: about 80 s of each is smelting, so the rest is down to the
 place (here the iron was close, there two fights). Compare at the same place and with longer goals before
 concluding anything. Not seen yet: a furnace taken along, a found table, dying on the way.
+
+## 11. Order and detours (4c), which block to mine
+
+**Order.** When a step ends and the plan goes on with collecting, everything that could be collected right now (`readyToCollect`: pickaxe
+there, uses nothing up, right dimension) is compared, the closest goes first; the planned one has a small bonus. Unknown places
+count as infinitely far, so without any knowledge the order of the plan stays. Only between steps, a running one isn't turned around.
+
+**Detours.** While something is mined, every 20 ticks: is there something else from the list within a walking cost of 30 (about 8
+blocks, height counts) and, by Baritone's estimate, at most 60 ticks away? Then that vein first, only as much as is there, and then on with the old step. Each block once, at
+most 20 s.
+
+**Dimensions**: steps for another dimension aren't pulled forward. The order across dimensions (all nether things in
+one go) and the way there are still open.
+
+**Which block** (TODO step 12, all tasks that mine, `@gamer` too; setting `core.chooseBlockByTime`). Before: the nearest by a straight
+line, so ore behind 20 blocks of stone won against ore 25 blocks along a cave. Now:
+- `MineTargets` starts for the nearest one at once; `PathEstimate` asks **Baritone's own path finder** (`AStarPathFinder` with a
+  `GoalComposite` over the nearest blocks, 3 per vein, up to 16) which is reached soonest. Nothing is walked, it runs on its own
+  thread (0.4 s, at most 1.2 s per path) and knows tools, placing, lava and falls with the costs Baritone walks with.
+- `TargetChoice`: changed only if the other one is at least 25 % and 40 ticks better, or the current one isn't reached at all.
+- Again every 100 ticks or with a new block; not within 5 blocks. A result is dropped if the bot moved on by 12 blocks.
+- Logged: `mine_target` (both estimates, distances, time of the search), `mine_done` (estimate against real ticks).
+
+Considered and dropped: a search of our own over the blocks. Baritone's public API only estimates the running path
+(`estimatedTicksToGoal`, `ticksRemainingInSegment`); the path finder itself isn't part of the API, its constructor differs between
+Baritone builds (`//#if` in `PathEstimate`; the build for 1.21 is an old one).
+
+To check in game: `@get [iron_pickaxe, iron_sword, bucket]` in a cave (coal on the way; `mine_target` changes make sense; no turning
+back and forth), frame rate while mining, `mine_done` estimate against reality. Compare with `@set chooseBlockByTime false`.
+
+## 12. First runs with 4c (2026-11-29 16:05) and what changed
+
+`@get [iron_pickaxe, iron_sword, bucket]` 3:23, then `@get [diamond_pickaxe, bucket]` 2:19, then (block choice off) stopped after 4:02, going in
+circles. The path finder's estimates were good (estimate → real ticks): 697 → 689, 432 → 458, 157 → 212, 67 → 81, 42 → 54. The rest was not:
+- **Back and forth between the table and the wood** until stopped: "walk 100 blocks to a table" and "find wood for a new one" cost
+  about the same and swapped places with every few steps (in small at the first table, too: place / walk / place / walk). Now
+  `StationCosts.preferWalking`: once decided, the other one has to be clearly better.
+- **The own table was broken** to place the furnace in a narrow cave, the item was lost. Own stations aren't broken any more (except
+  to take them along), and one that is gone is forgotten by the plan.
+- **After a detour** the plan went on with the next thing for which 3 of 8 iron were enough (table, furnace, take the table along, 100
+  ticks). Now the interrupted step goes on.
+- **Detours by distance**: 6 blocks took 286 ticks. Now Baritone's estimate decides (60 ticks).
+- **One block per vein** as candidate: the top of a tree out of reach → another tree 20 blocks away. Now 3 per vein.
+- **Around the vein instead of into it**: at the first iron the bot stood on the ore, the drop below was too deep, it ran away (67 ticks),
+  twice, then went down for the first drop and did the rest from below. Now a block that can be mined from where the bot stands
+  (5 blocks, in reach and in sight, not a dangerous one under its feet) is taken at once without looking for a way, also in passing,
+  and drops wait until then, unless they are all that is needed (`MineTargets.findDirect`, `DropOrMine.mineFirst`).
+
+## 13. Run of 2026-11-29 16:32
+
+`@get [iron_pickaxe, iron_sword, bucket]` in 4:00, every step once, no back and forth, no fights. Mining veins from one place works (5 iron in
+116 ticks, then picked up). Estimates: 373 → 384, 451 → 480. Two mistakes, about 35 s:
+- **The table was left behind**: coal close by came first, so the first step was no trip; when the iron trip started the table was already too
+  far away. In the cave a log had to be found (546 ticks). Now `takeAlong` looks ahead: a trip before the next use.
+- **A second log** while the table placed a moment ago was being opened: in the plan it was neither in the inventory nor standing.
+  Now a station that has just been placed counts (the placing was possibly refused by the server, the table was in the
+  inventory again afterwards).

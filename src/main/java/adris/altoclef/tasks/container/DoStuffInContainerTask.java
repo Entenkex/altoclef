@@ -45,6 +45,8 @@ public abstract class DoStuffInContainerTask extends Task {
     // If we just placed something, stop placing and try going to the nearest container.
     private final TimerGame justPlacedTimer = new TimerGame(3);
     private BlockPos cachedContainerPosition = null;
+    /** Decided to walk to a placed one (true) or to make one (false), null: not decided. */
+    private Boolean walking;
     private Task openTableTask;
 
     public DoStuffInContainerTask(Block[] containerBlocks, ItemTarget containerTarget) {
@@ -75,6 +77,7 @@ public abstract class DoStuffInContainerTask extends Task {
     protected Task onTick() {
         AltoClef mod = AltoClef.getInstance();
         if (isContainerOpen(mod)) {
+            walking = null;
             return containerSubTask(mod);
         }
 
@@ -107,7 +110,8 @@ public abstract class DoStuffInContainerTask extends Task {
         // If we're placing, keep on placing - unless a reachable container is cheaper to walk to.
         // (Before, this was checked first: once placing had started, an existing container was never considered,
         // e.g. stuck in water trying to place while a crafting table stood on land.)
-        boolean existingIsCheaper = nearest.isPresent() && costToWalk <= getCostToMakeNew(mod);
+        walking = StationCosts.preferWalking(walking, costToWalk, getCostToMakeNew(mod));
+        boolean existingIsCheaper = nearest.isPresent() && walking;
         if (!existingIsCheaper && mod.getItemStorage().hasItem(ItemHelper.blocksToItems(containerBlocks))
                 && placeTask.isActive() && !placeTask.isFinished()) {
             setDebugState("Placing container");
@@ -116,7 +120,7 @@ public abstract class DoStuffInContainerTask extends Task {
 
         // Make a new container if going to the container is a pretty bad cost.
         // Also keep on making the container if we're stuck in some
-        if (costToWalk > getCostToMakeNew(mod)) {
+        if (!walking) {
             placeForceTimer.reset();
         }
         if (nearest.isEmpty() || (!placeForceTimer.elapsed() && justPlacedTimer.elapsed())) {

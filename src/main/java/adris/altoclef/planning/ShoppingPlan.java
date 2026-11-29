@@ -41,7 +41,7 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
     public record Step(ResourceInfo.Kind kind, String name, String recipe, String key, int count, Map<String, Integer> uses,
                        int tier, Set<String> tools, String station, boolean places, String dimension) {
 
-        boolean sameWork(Step other) {
+        public boolean sameWork(Step other) {
             return kind == other.kind && name.equals(other.name) && java.util.Objects.equals(recipe, other.recipe)
                     && key.equals(other.key) && tier == other.tier && tools.equals(other.tools)
                     && java.util.Objects.equals(station, other.station) && java.util.Objects.equals(dimension, other.dimension);
@@ -50,6 +50,15 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
         /** Leads away (ore, mobs, ...), not just to the next tree or stone. */
         public boolean isTrip() {
             return !kind.fromRecipe() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
+        }
+
+        /** Found in the world, uses nothing up. */
+        boolean collects() {
+            return kind == ResourceInfo.Kind.MINE && uses.isEmpty() && station == null;
+        }
+
+        Step withCount(int count) {
+            return new Step(kind, name, recipe, key, count, uses, tier, tools, station, places, dimension);
         }
 
         Step plus(Step other) {
@@ -165,6 +174,38 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
     }
 
     /**
+     * Collecting steps that could be done right now just as well (nothing used up, pickaxe there), the first step included.
+     * Empty if the first step is not such a step: then what it makes is needed first.
+     */
+    public List<Step> readyToCollect(Map<String, Integer> inventory, Collection<String> nearbyStations) {
+        List<Step> result = new ArrayList<>();
+        if (steps.isEmpty() || !steps.get(0).collects()) return result;
+        for (Step step : steps) {
+            if (step.collects() && canStartWith(step, inventory, nearbyStations)) result.add(step);
+        }
+        return result;
+    }
+
+    /**
+     * The same plan with this step first, see {@link #canStartWith}.
+     *
+     * @param count how much of it now, the rest stays where it was
+     */
+    public ShoppingPlan startingWith(Step step, int count) {
+        List<Step> reordered = new ArrayList<>(steps);
+        int index = reordered.indexOf(step);
+        if (index < 0) return this;
+        if (count >= step.count()) {
+            reordered.remove(index);
+            reordered.add(0, step);
+        } else {
+            reordered.set(index, step.withCount(step.count() - count));
+            reordered.add(0, step.withCount(count));
+        }
+        return new ShoppingPlan(reordered, delivers, problems, tables);
+    }
+
+    /**
      * The plan also works out if the step with this work is done first: no reason to leave it unfinished.
      */
     public boolean canStartWith(Step active, Map<String, Integer> inventory, Collection<String> nearbyStations) {
@@ -180,7 +221,7 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
 
     /**
      * A table is needed again after a trip (ore, mobs, ...) and there is only a found one, which stays where it is.
-     * Own ones are taken along ({@link #neededAfterFirst}).
+     * Own ones are taken along ({@link #takeAlong}).
      *
      * @param own there is a placed table that is taken along
      */
@@ -198,10 +239,20 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
     }
 
     /**
-     * The first step leads away and this station is needed again afterwards: take it along.
+     * A trip comes before this station is used again, and it is used again: take it along now. The trip need not be the
+     * first step: with coal close by before it the table was left behind (2026-11-29 16:32).
      */
-    public boolean neededAfterFirst(String station) {
-        if (steps.isEmpty() || !steps.get(0).isTrip()) return false;
+    public boolean takeAlong(String station) {
+        boolean trip = false;
+        for (Step step : steps) {
+            if (station.equals(step.station())) return trip;
+            trip |= step.isTrip();
+        }
+        return false;
+    }
+
+    /** This station is needed after the first step. */
+    public boolean neededLater(String station) {
         return steps.stream().skip(1).anyMatch(step -> station.equals(step.station()));
     }
 

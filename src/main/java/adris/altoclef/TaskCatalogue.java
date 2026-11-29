@@ -59,8 +59,8 @@ public class TaskCatalogue {
             mine("overworld_log", MiningRequirement.HAND, ItemHelper.OVERWORLD_LOG, ItemHelper.OVERWORLD_LOG);
             woodTasks("log", wood -> wood.log, (wood, count) -> new MineAndCollectTask(wood.log, count, new Block[]{Block.getBlockFromItem(wood.log)}, MiningRequirement.HAND), true, Kind.MINE);
             mine("dirt", MiningRequirement.HAND, new Block[]{Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.DIRT_PATH}, Items.DIRT);
-            simple("cobblestone", Items.COBBLESTONE, CollectBlockByOneTask.CollectCobblestoneTask::new).planned(Kind.MINE, MiningRequirement.WOOD).dontMineIfPresent();
-            simple("cobbled_deepslate", Items.COBBLED_DEEPSLATE, CollectBlockByOneTask.CollectCobbledDeepslateTask::new).planned(Kind.MINE, MiningRequirement.WOOD).dontMineIfPresent();
+            simple("cobblestone", Items.COBBLESTONE, CollectBlockByOneTask.CollectCobblestoneTask::new).planned(Kind.MINE, MiningRequirement.WOOD).mines(Blocks.STONE, Blocks.COBBLESTONE).dontMineIfPresent();
+            simple("cobbled_deepslate", Items.COBBLED_DEEPSLATE, CollectBlockByOneTask.CollectCobbledDeepslateTask::new).planned(Kind.MINE, MiningRequirement.WOOD).mines(Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE).dontMineIfPresent();
             // Any stone for stone tools / furnaces (#stone_tool_materials, #stone_crafting_materials): mine whatever
             // is closest, like "log". Without it the recipe picked blackstone and sent the bot to the nether.
             mine("stone_tool_materials", MiningRequirement.WOOD,
@@ -706,6 +706,14 @@ public class TaskCatalogue {
     }
 
     /**
+     * The blocks an entry is mined from, empty if it isn't (or not known).
+     */
+    public static Block[] blocksToMine(String name) {
+        CataloguedResource resource = nameToResourceTask.get(name);
+        return resource == null ? new Block[0] : resource._mines;
+    }
+
+    /**
      * What the planner knows about every entry. Aliases map to the info of the original entry.
      */
     public static Map<String, ResourceInfo> resourceInfos() {
@@ -795,7 +803,7 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource mine(String name, MiningRequirement requirement, Block[] toMine, Item... targets) {
-        return put(name, targets, count -> new MineAndCollectTask(new ItemTarget(targets, count), toMine, requirement)).planned(Kind.MINE, requirement).dontMineIfPresent(); // Mining already taken care of!!
+        return put(name, targets, count -> new MineAndCollectTask(new ItemTarget(targets, count), toMine, requirement)).planned(Kind.MINE, requirement).mines(toMine).dontMineIfPresent(); // Mining already taken care of!!
     }
 
     private static CataloguedResource mine(String name, MiningRequirement requirement, Block toMine, Item target) {
@@ -967,6 +975,7 @@ public class TaskCatalogue {
         private final Map<String, Integer> _inputs = new LinkedHashMap<>();
         private final List<String> _tools = new ArrayList<>();
         private String _station;
+        private Block[] _mines = new Block[0];
 
         public CataloguedResource(Item[] targets, Function<Integer, ResourceTask> getResource) {
             _targets = targets;
@@ -981,6 +990,11 @@ public class TaskCatalogue {
         CataloguedResource planned(Kind kind, MiningRequirement requirement) {
             _requirement = requirement;
             return plannedAs(kind);
+        }
+
+        CataloguedResource mines(Block... blocks) {
+            _mines = blocks;
+            return this;
         }
 
         /** One of these (catalogue name) is used up per item. */

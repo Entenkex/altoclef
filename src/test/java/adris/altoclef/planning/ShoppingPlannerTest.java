@@ -195,7 +195,7 @@ class ShoppingPlannerTest {
         ShoppingPlan plan = plan(Map.of(), goal("iron_pickaxe", 1));
         assertEquals(1, step(plan, "crafting_table").count(), () -> names(plan).toString());
         assertEquals(0, plan.tables());
-        assertFalse(plan.neededAfterFirst("minecraft:crafting_table"), "first the wood");
+        assertFalse(plan.takeAlong("minecraft:crafting_table"), "used for the pickaxes before the trip");
     }
 
     @Test
@@ -215,10 +215,10 @@ class ShoppingPlannerTest {
     void stationsNeededAfterATrip() {
         Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8, "coal", 1);
         ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
-        assertTrue(plan.neededAfterFirst("minecraft:crafting_table"), () -> names(plan).toString());
-        assertTrue(plan.neededAfterFirst("minecraft:furnace"));
+        assertTrue(plan.takeAlong("minecraft:crafting_table"), () -> names(plan).toString());
+        assertTrue(plan.takeAlong("minecraft:furnace"));
         ShoppingPlan last = plan(inventory("iron_pickaxe", 1), goal("diamond", 1));
-        assertFalse(last.neededAfterFirst("minecraft:crafting_table"));
+        assertFalse(last.takeAlong("minecraft:crafting_table"));
     }
 
     @Test
@@ -376,6 +376,85 @@ class ShoppingPlannerTest {
         }
     }
 
+    // ------------------------------------------------------------------ order
+
+    @Test
+    void whatCanBeCollectedNow() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8);
+        ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1), goal("diamond", 1));
+        List<String> ready = plan.readyToCollect(have, Set.of("minecraft:crafting_table")).stream().map(Step::name).sorted().toList();
+        assertEquals(List.of("coal", "raw_iron"), ready, "no pickaxe for diamonds yet");
+    }
+
+    @Test
+    void nothingElseWhileSomethingIsMade() {
+        Map<String, Integer> have = inventory("oak_log", 3);
+        ShoppingPlan plan = plan(have, goal("stone_pickaxe", 1));
+        assertEquals("planks", names(plan).get(0));
+        assertEquals(List.of(), plan.readyToCollect(have, Set.of()));
+    }
+
+    @Test
+    void closestIsCollectedFirst() {
+        Step log = plan(Map.of(), goal("log", 1)).steps().get(0);
+        Step sand = plan(Map.of(), goal("sand", 1)).steps().get(0);
+        java.util.function.Function<Double, String> first = sandCost -> CollectOrder.closest(List.of(log, sand),
+                step -> step == log ? 100 : sandCost).orElseThrow().name();
+        assertEquals("sand", first.apply(30.0));
+        assertEquals("log", first.apply(90.0), "a little closer is no reason");
+        assertEquals("log", first.apply(Double.POSITIVE_INFINITY));
+        // Nothing known at all: as planned.
+        assertEquals("log", CollectOrder.closest(List.of(log, sand), step -> Double.POSITIVE_INFINITY).orElseThrow().name());
+    }
+
+    @Test
+    void detourOnlyToWhatIsClose() {
+        Step log = plan(Map.of(), goal("log", 1)).steps().get(0);
+        Step sand = plan(Map.of(), goal("sand", 1)).steps().get(0);
+        assertEquals(Optional.of(sand), CollectOrder.detour(List.of(log, sand), log, step -> 20));
+        assertEquals(Optional.empty(), CollectOrder.detour(List.of(log, sand), log, step -> 50));
+        assertEquals(Optional.empty(), CollectOrder.detour(List.of(log), log, step -> 5));
+    }
+
+    @Test
+    void tableIsTakenAlongAlsoIfCoalComesFirst() {
+        // The run of 2026-11-29 16:32: stone pickaxe made, coal close by first, then the iron far away.
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "stick", 2, "cobblestone", 8);
+        ShoppingPlan plan = plan(have, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1));
+        ShoppingPlan coalFirst = plan.startingWith(step(plan, "coal"), 1);
+        assertEquals("coal", names(coalFirst).get(0));
+        assertTrue(coalFirst.takeAlong("minecraft:crafting_table"), () -> names(coalFirst).toString());
+        // Before the stone pickaxe it is still needed here.
+        Map<String, Integer> before = inventory("wooden_pickaxe", 1, "stick", 4);
+        assertFalse(plan(before, Set.of("minecraft:crafting_table"), goal("iron_pickaxe", 1)).takeAlong("minecraft:crafting_table"));
+    }
+
+    @Test
+    void partOfAStepFirst() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1);
+        ShoppingPlan plan = planner().plan(List.of(goal("raw_iron", 3), goal("coal", 8)), have, Set.of());
+        ShoppingPlan detour = plan.startingWith(step(plan, "coal"), 2);
+        assertEquals(List.of("coal", "raw_iron", "coal"), names(detour));
+        assertEquals(List.of(2, 3, 6), detour.steps().stream().map(Step::count).toList());
+        assertEquals(Optional.empty(), detour.check(have, Set.of()));
+        // all of it
+        assertEquals(List.of("coal", "raw_iron"), names(plan.startingWith(step(plan, "coal"), 8)));
+    }
+
+    @Test
+    void afterADetourTheOldStepGoesOnAtOnce() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1);
+        ShoppingPlan plan = planner().plan(List.of(goal("raw_iron", 3), goal("coal", 2)), have, Set.of());
+        PlanProgress progress = new PlanProgress();
+        progress.update(plan, false, false, 0);
+        progress.interruptFor(plan.startingWith(step(plan, "coal"), 2));
+        assertEquals("coal", progress.active().orElseThrow().name());
+        ShoppingPlan after = planner().plan(List.of(goal("raw_iron", 3), goal("coal", 2)),
+                inventory("stone_pickaxe", 1, "coal", 2), Set.of());
+        assertEquals(PlanProgress.Change.STARTED, progress.update(after, true, false, 5));
+        assertEquals("raw_iron", progress.active().orElseThrow().name());
+    }
+
     // ------------------------------------------------------------------ whole runs
 
     /**
@@ -415,7 +494,7 @@ class ShoppingPlannerTest {
                 started.add(active.name());
                 // Take along, as in ShoppingListTask.
                 for (String station : List.copyOf(own)) {
-                    if (!plan.neededAfterFirst(station)) continue;
+                    if (!plan.takeAlong(station)) continue;
                     own.remove(station);
                     stations.remove(station);
                     have.merge(station, 1, Integer::sum);

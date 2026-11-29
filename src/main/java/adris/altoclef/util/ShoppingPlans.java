@@ -9,11 +9,13 @@ import adris.altoclef.planning.StationCosts;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.tasks.container.DoStuffInContainerTask;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -21,6 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -48,6 +51,19 @@ public final class ShoppingPlans {
 
     public static boolean canStartWith(AltoClef mod, ShoppingPlan plan, ShoppingPlan.Step step, Set<String> stations) {
         return plan.canStartWith(step, inventory(mod), stations);
+    }
+
+    public static List<ShoppingPlan.Step> readyToCollect(AltoClef mod, ShoppingPlan plan, Set<String> stations) {
+        String dimension = WorldHelper.getCurrentDimension().name();
+        return plan.readyToCollect(inventory(mod), stations).stream()
+                .filter(step -> step.dimension() == null || step.dimension().equals(dimension)).toList();
+    }
+
+    /** The nearest known block for a collecting step, as far as the bot can get there. */
+    public static Optional<BlockPos> nearest(AltoClef mod, ShoppingPlan.Step step) {
+        Block[] blocks = TaskCatalogue.blocksToMine(step.name());
+        if (blocks.length == 0) return Optional.empty();
+        return mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), WorldHelper::canBreak, blocks);
     }
 
     /** With what lies in an open crafting grid, else a plan in the middle of crafting would collect it again. */

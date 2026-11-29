@@ -249,8 +249,9 @@ gathered in separate trips.
 - [x] 4b `@get` carries out the plan (`ShoppingListTask`, `core.useShoppingList`), own tables / furnaces are taken along
       (`core.takeStationsAlong`). Checked in game (2026-11-29, 15:34): iron things 3:05, then diamond pickaxe 1:45, no detours.
       Open: taking a furnace along, dying on the way, a comparison at the same place.
-- [ ] 4c Plan the order by mining tier, dimension and distance; pick up nearby
-      needed resources opportunistically (e.g. coal while mining iron).
+- [x] 4c Order by distance among what can be collected now; detours to what is on the list and close by (coal while mining
+      iron). **In-game check open.**
+  - [ ] Order across dimensions (all nether things in one go), planning the portal.
 - [ ] 4d Armor as a prerequisite for combat-heavy targets.
 
 ### 5. Task runner / scheduler (together with 3)
@@ -414,15 +415,13 @@ The choice is AltoClef's, not Baritone's: `MineAndCollectTask` takes the nearest
 (`BlockScanner.getNearestBlock`, `BaritoneHelper.calculateGenericHeuristic`), `DestroyBlockTask` then gives Baritone that one
 goal. Baritone only finds the way there. So an ore behind 20 blocks of stone wins against one 25 blocks along an open cave
 (user, 2026-11-29).
-- [ ] Better estimate, cheap: cost = walking + digging. Sample the line to the candidate: solid blocks count with the mining time of
-      the tool in the inventory, air with walking, height extra (as `StationCosts.walk`), lava / water as a penalty.
-- [ ] Better, with Baritone: give it the best few candidates as one composite goal (`GoalComposite`), its path search knows the
-      real costs. Needs the target to be taken from where it arrived, and a hysteresis as in `AbstractDoToClosestObjectTask`.
+- [x] Baritone's path finder estimates the way to the nearest few (`PathEstimate`, `GoalComposite`, own thread), changed only if clearly
+      better (`TargetChoice`), setting `core.chooseBlockByTime`. **In-game check open.** See `docs/shopping-list.md` section 11.
 - [ ] Exposed ores (air next to them, seen from a cave) preferred; veins: count how many are next to each other, the trip
       is shared (8 iron from one vein beats 8 single ones).
-- [ ] The same estimate for drops and for the order of the shopping list steps (4c).
-- [ ] Measure: log the estimate and the ticks it really took per target (the 12 walks behind `StationCosts` were enough to see the
-      factor 3), compare before / after.
+- [ ] The same estimate for drops, stations and the order of the shopping list steps (4c uses `StationCosts.walk`).
+- [x] Estimate and real ticks are logged per target (`mine_target`, `mine_done`).
+- [ ] Evaluate them after a few runs, compare before / after.
 
 ### 13. May AltoClef change Baritone's settings? (decision open)
 Today it does, from three sides: fixed values on start (`AltoClef.initializeBaritoneSettings`), a stack of states

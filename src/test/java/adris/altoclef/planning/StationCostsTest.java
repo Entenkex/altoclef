@@ -44,6 +44,31 @@ class StationCostsTest {
     }
 
     @Test
+    void staysWithWhatWasDecided() {
+        // Walking away from the table and back, at the border (2026-11-29 16:13): decided once, no flapping.
+        for (Boolean first : new Boolean[]{true, false}) {
+            Boolean walking = first;
+            for (double walk = 400; walk < 500; walk += 7) {
+                walking = StationCosts.preferWalking(walking, walk, 450);
+                assertEquals(first, walking);
+            }
+        }
+        assertTrue(StationCosts.preferWalking(null, 440, 450));
+        assertFalse(StationCosts.preferWalking(null, 460, 450));
+        assertFalse(StationCosts.preferWalking(true, 900, 450), "clearly too far by now");
+        assertTrue(StationCosts.preferWalking(false, 40, 450), "just found one");
+        assertFalse(StationCosts.preferWalking(true, Double.POSITIVE_INFINITY, 450), "gone");
+    }
+
+    @Test
+    void tableThatWasJustPlacedIsUsed() {
+        // in the inventory: make (place) it; then it stands there, nothing left in the inventory
+        assertFalse(StationCosts.preferWalking(null, 60, StationCosts.newTable(true, false)));
+        assertTrue(StationCosts.preferWalking(false, 4, StationCosts.newTable(false, true)));
+        assertTrue(StationCosts.preferWalking(false, 4, StationCosts.newTable(false, false)));
+    }
+
+    @Test
     void missingThingsCostMore() {
         double all = StationCosts.newFurnace(false, true, true, NONE, true, false);
         assertTrue(all < StationCosts.newFurnace(false, false, true, NONE, true, false));

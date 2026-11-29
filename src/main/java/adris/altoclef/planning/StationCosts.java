@@ -7,7 +7,7 @@ package adris.altoclef.planning;
 public final class StationCosts {
 
     /** The block is in the inventory, only has to be placed. */
-    public static final double PLACE = 60;
+    public static final double PLACE = 40;
     /** Table: there is wood for it. */
     public static final double CRAFT_TABLE = 100;
     /** Table: wood has to be found first, from a cave that means up as well. */
@@ -43,6 +43,18 @@ public final class StationCosts {
 
     /** A new smithing table (needs a table and iron). */
     public static final double CRAFT_SMITHING_TABLE = 275;
+
+    /**
+     * Walk to the placed one? Both costs change while walking; once decided, the other one has to be clearly better. Without
+     * this the bot went back and forth between "walk 100 blocks" and "find wood" until it was stopped (2026-11-29 16:13).
+     *
+     * @param before what was decided before, null if nothing yet
+     */
+    public static boolean preferWalking(Boolean before, double walk, double makeNew) {
+        if (Double.isInfinite(walk)) return false;
+        if (before == null) return walk <= makeNew;
+        return before ? walk <= makeNew * 1.5 + 60 : walk <= makeNew * 0.6 - 10;
+    }
 
     public static double newTable(boolean hasTable, boolean hasWood) {
         return hasTable ? PLACE : hasWood ? CRAFT_TABLE : FIND_WOOD;

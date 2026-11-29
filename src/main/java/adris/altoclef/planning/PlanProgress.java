@@ -65,6 +65,11 @@ public final class PlanProgress {
         return Change.WAIT;
     }
 
+    /** Work on the first step of this plan now, e.g. something close by. The running step comes again afterwards. */
+    public void interruptFor(ShoppingPlan plan) {
+        start(plan);
+    }
+
     private Change start(ShoppingPlan plan) {
         active = plan.steps().get(0);
         following = plan.steps().subList(1, plan.steps().size());
