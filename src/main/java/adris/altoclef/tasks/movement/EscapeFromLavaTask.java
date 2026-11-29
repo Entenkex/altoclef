@@ -33,7 +33,12 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     private static final int WATER_COOLDOWN_TICKS = 40;
     private static final Direction[] SUPPORTS = {Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP};
 
+    private static final int STUCK_TICKS = 15;
+
     private boolean holdingToEat = false;
+    private Vec3d stuckAnchor = null;
+    private int stuckTicks = 0;
+    private boolean steppingAway = false;
     private int waterTicks = 0;
     private int waterCooldown = 0;
     private BlockPos lastAimed = null;
@@ -55,6 +60,9 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     protected void onStart() {
         AltoClef mod = AltoClef.getInstance();
         holdingToEat = false;
+        stuckAnchor = null;
+        stuckTicks = 0;
+        steppingAway = false;
         waterTicks = 0;
         waterCooldown = 0;
         lastAimed = null;
@@ -83,8 +91,18 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
             return null;
         }
 
-        mod.getInputControls().hold(Input.JUMP);
+        // Only swim up in lava: on the ground next to it, jumping on the spot lands in it again and again.
+        if (mod.getPlayer().isInLava() || isLavaBlock(mod, mod.getPlayer().getBlockPos().down())) {
+            mod.getInputControls().hold(Input.JUMP);
+        } else {
+            mod.getInputControls().release(Input.JUMP);
+        }
         mod.getInputControls().hold(Input.SPRINT);
+
+        if (stepAwayIfStuck(mod)) {
+            setDebugState("stepping away from lava");
+            return null;
+        }
 
         // Eating slows us down to 20 %, so only once we are out and still burning. The key must not stay down when
         // there is nothing to eat: it raises the shield, which slows us down just as much.
@@ -153,6 +171,61 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         }
 
         return super.onTick();
+    }
+
+    /**
+     * Baritone sometimes has nothing to do ("at goal") while we still touch lava with the edge of our hitbox
+     * (2026-11-29: on soul sand beside a lava lake, burned to death in 16 s without moving). Then walk by hand.
+     */
+    private boolean stepAwayIfStuck(AltoClef mod) {
+        Vec3d pos = mod.getPlayer().getPos();
+        double dx = stuckAnchor == null ? 99 : pos.x - stuckAnchor.x;
+        double dz = stuckAnchor == null ? 99 : pos.z - stuckAnchor.z;
+        if (dx * dx + dz * dz > 0.7 * 0.7) {
+            stuckAnchor = pos;
+            stuckTicks = 0;
+            if (steppingAway) {
+                steppingAway = false;
+                mod.getInputControls().release(Input.MOVE_FORWARD);
+            }
+            return false;
+        }
+        if (++stuckTicks < STUCK_TICKS) return false;
+
+        float bestYaw = 0;
+        double bestCost = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 16; i++) {
+            float yaw = i * 22.5f - 180;
+            double cost = walkCost(mod, pos, yaw);
+            if (cost < bestCost) {
+                bestCost = cost;
+                bestYaw = yaw;
+            }
+        }
+        steppingAway = true;
+        mod.getClientBaritone().getPathingBehavior().requestPause();
+        releaseEatKey(mod);
+        LookHelper.lookAt(new Rotation(bestYaw, 0));
+        mod.getInputControls().hold(Input.MOVE_FORWARD);
+        if (mod.getPlayer().horizontalCollision) mod.getInputControls().hold(Input.JUMP);
+        return true;
+    }
+
+    /** How bad the next blocks in this direction are: lava, walls, holes. */
+    private static double walkCost(AltoClef mod, Vec3d pos, float yaw) {
+        Vec3d dir = LookHelper.toVec3d(new Rotation(yaw, 0)).multiply(1, 0, 1).normalize();
+        int feetY = MathHelper.floor(pos.y + 0.2);
+        double cost = 0;
+        for (double d = 0.6; d < 2.5; d += 0.6) {
+            Vec3d p = pos.add(dir.multiply(d));
+            BlockPos feet = new BlockPos(MathHelper.floor(p.x), feetY, MathHelper.floor(p.z));
+            if (isLavaBlock(mod, feet) || isLavaBlock(mod, feet.up())) cost += 10;
+            if (isLavaBlock(mod, feet.down())) cost += 8;
+            else if (!WorldHelper.isSolidBlock(feet.down()) && !WorldHelper.isSolidBlock(feet.down(2))) cost += 4;
+            if (WorldHelper.isSolidBlock(feet.up())) cost += 12;
+            else if (WorldHelper.isSolidBlock(feet)) cost += 2;
+        }
+        return cost;
     }
 
     private void releaseEatKey(AltoClef mod) {
@@ -325,6 +398,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         mod.getBehaviour().pop();
         mod.getInputControls().release(Input.JUMP);
         mod.getInputControls().release(Input.SPRINT);
+        mod.getInputControls().release(Input.MOVE_FORWARD);
         mod.getInputControls().release(Input.CLICK_RIGHT);
 
         // remove our custom place avoider
@@ -375,14 +449,15 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
 
         @Override
         public boolean isInGoal(int x, int y, int z) {
-            return !isLava(x, y, z) && !isLavaAdjacent(x, y, z);
+            // Also one block lower: on a block that is not full height (soul sand) the hitbox reaches into the lava beside it.
+            return !isLava(x, y, z) && !isLavaAdjacent(x, y, z) && !isLava(x, y - 1, z) && !isLavaAdjacent(x, y - 1, z);
         }
 
         @Override
         public double heuristic(int x, int y, int z) {
             if (isLava(x, y, z)) {
                 return strength;
-            } else if (isLavaAdjacent(x, y, z)) {
+            } else if (isLavaAdjacent(x, y, z) || isLava(x, y - 1, z) || isLavaAdjacent(x, y - 1, z)) {
                 return strength * 0.5f;
             }
             if (isWater(x, y, z)) {

@@ -123,3 +123,28 @@ Code: sword fixes in, food/smelting fixes not yet.
   the diamond tools were made (worse-tool garbage while standing still) → inventory management, TODO step 7.
 - No sword loss, no `item_drop_blocked` events. Food: animals hunted while holding 17 raw porkchops (old code);
   porkchops cooked only at ~19 min. Min food 12, water time 21.75 s.
+
+## Run 8 — 2026-11-29 10:18 (session `2026-11-29_10-18-01`, 51:46, died in the Nether)
+
+Code: `main` after the scheduler merge (`3ec63792`). Not a clean measurement: `forceFieldStrategy` FASTEST until tick 21123,
+then SMART; `targetEyes` 64 until tick 48432, then 14; 183 s hang in a portal (ticks 37879–41536) ended by hand.
+(Run 7 is the exploration run of 2026-11-28 16:15, not listed here.)
+
+| Milestone | min |
+|---|---|
+| stone / iron pickaxe, shield | 1:15 / 3:30 |
+| diamond pickaxe, full set up to the chestplate | 8:07 – 9:57 |
+| Nether (portal hang until 34:37 included) | 31:30 |
+| first ender pearl / 14 pearls | 38 / 48 |
+| blaze rods, fortress | never |
+
+- **Death** (tick 62430, 52:01 into the session): burned beside a lava lake, 320 ticks "Escaping lava: Completing goal" without moving, HP
+  18.9 → 0, see TODO "Lava edge".
+- **Scheduler:** 45 switches in 51.8 min = 0.87/min (36 Mob Defense ↔ User Tasks, 18 episodes), one thrashing event (tick
+  34928, trial chamber) – run 6 had 11 events with up to 79 switches in 2 min. Only 2 EMERGENCY switches, both lava.
+- **Mob defense**: FASTEST 4 episodes, mean 14.4 s, 1.1 HP lost in total; SMART 14 episodes, mean 6.9 s, 14.6 HP lost in
+  total. Different places (overworld vs. trial chamber and Nether), so no proof for either.
+- **Time lost**: food (220 units) ~6.8 min with 4 stalled hunts; smelting ~5.5 min standing still; beds + trial chamber from
+  tick 25879 on; portal hang 3 min; enderman hunt 11.3 min for 14 pearls (HP down to 6.3).
+- Water poured to extinguish (tick 19938) was not picked up; full bucket again only at ~22 min.
+- Items lost: diamond pickaxe broke at tick 61447, stone shovel, wooden pickaxe. No eating_stuck, task_failed, task_loop.
