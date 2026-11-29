@@ -4,13 +4,14 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.entity.KillEntitiesTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import net.minecraft.entity.Entity;
 
 import java.util.function.Predicate;
 
-public class KillAndLootTask extends ResourceTask {
+public class KillAndLootTask extends ResourceTask implements IFarmsMobs {
 
     private final Class<?> _toKill;
 

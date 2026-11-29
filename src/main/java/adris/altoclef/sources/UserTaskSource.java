@@ -2,8 +2,10 @@ package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.botstate.BotState;
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.TaskFinishedEvent;
+import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Priority;
@@ -23,6 +25,8 @@ public class UserTaskSource extends SingleTaskSource {
 
     public UserTaskSource(TaskRunner runner) {
         super(runner);
+        runner.getMod().getBotState().provide(BotState.Flag.FARMING_MOBS,
+                () -> mainTask != null && mainTask.thisOrChildSatisfies(task -> task instanceof IFarmsMobs));
     }
 
     private static String prettyPrintTimeDuration(double seconds) {

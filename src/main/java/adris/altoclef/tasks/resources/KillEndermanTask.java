@@ -9,6 +9,7 @@ import adris.altoclef.tasks.entity.HitEndermanTask;
 import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
 import adris.altoclef.tasks.movement.RunAwayFromHostilesTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class KillEndermanTask extends ResourceTask {
+public class KillEndermanTask extends ResourceTask implements IFarmsMobs {
 
     private final int _count;
 

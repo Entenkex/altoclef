@@ -11,6 +11,10 @@ public abstract class Blocks extends net.minecraft.block.Blocks {
 
     public static final Block UNSUPPORTED = VersionedFieldHelper.createUnsafeUnsupportedBlock();
 
+    //#if MC <= 12002
+    //$$ public static final Block TRIAL_SPAWNER = UNSUPPORTED;
+    //#endif
+
     //#if MC <= 11802
     //$$ public static final Block MANGROVE_PROPAGULE = UNSUPPORTED;
     //$$ public static final Block CHERRY_LEAVES = UNSUPPORTED;

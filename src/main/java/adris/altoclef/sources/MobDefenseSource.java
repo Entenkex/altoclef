@@ -3,6 +3,10 @@ package adris.altoclef.sources;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.botstate.BotState;
+import adris.altoclef.combat.DefenseConfig;
+import adris.altoclef.combat.DefenseStall;
+import adris.altoclef.combat.SpawnerZones;
+import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.services.MobDefenseService;
 import adris.altoclef.tasks.construction.ProjectileProtectionWallTask;
@@ -11,6 +15,7 @@ import adris.altoclef.tasks.movement.CustomBaritoneGoalTask;
 import adris.altoclef.tasks.movement.DodgeProjectilesTask;
 import adris.altoclef.tasks.movement.RunAwayFromCreepersTask;
 import adris.altoclef.tasks.movement.RunAwayFromHostilesTask;
+import adris.altoclef.tasks.movement.RunAwayFromPositionTask;
 import adris.altoclef.tasks.speedrun.DragonBreathTracker;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Emergency;
@@ -28,6 +33,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.item.SwordItem;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 
 import java.util.*;
 
@@ -50,6 +56,10 @@ public class MobDefenseSource extends SingleTaskSource {
     private float prevHealth = 20;
     private boolean needsChangeOnAttack = false;
     private boolean buildingWall = false;
+    // 24 blocks, 30 s quiet, leave for at most 20 s, avoid for 2 min
+    private final DefenseStall stall = new DefenseStall(() -> DefenseConfig.get().stallSeconds.get() * 20L, 24, 600, 400, 2400);
+    private DefenseStall.State lastStallState = DefenseStall.State.NORMAL;
+    private boolean wasOnlyDefending = false;
     private Entity lockedOnEntity = null;
 
     private Proposal lastProposal = Proposal.NONE;
@@ -100,6 +110,7 @@ public class MobDefenseSource extends SingleTaskSource {
         }
         AltoClef mod = AltoClef.getInstance();
         buildingWall = false;
+        DefenseStall.State stallState = updateStall(mod);
 
         if (service.phase() != MobDefenseService.Phase.OFF && needsChangeOnAttack
                 && (mod.getPlayer().getHealth() < prevHealth || service.attackedLastTick())) {
@@ -149,7 +160,30 @@ public class MobDefenseSource extends SingleTaskSource {
             }
         }
 
-        if (mod.getModSettings().shouldDealWithAnnoyingHostiles()) {
+        if (stallState == DefenseStall.State.LEAVE) {
+            runAwayTask = null;
+            needsChangeOnAttack = false;
+            lockedOnEntity = null;
+            BlockPos from = new BlockPos(MathHelper.floor(stall.anchorX()), mod.getPlayer().getBlockY(), MathHelper.floor(stall.anchorZ()));
+            if (!(mainTask instanceof RunAwayFromPositionTask) || mainTask.isFinished()) {
+                setTask(new RunAwayFromPositionTask(stall.leaveDistance() + 4, from));
+            }
+            return Proposal.survival(0.66, "leave_area").lingering();
+        }
+
+        boolean onlyDefend = stallState == DefenseStall.State.AVOID || SpawnerZones.current(mod).isPresent();
+        if (onlyDefend != wasOnlyDefending) {
+            wasOnlyDefending = onlyDefend;
+            Diagnostics.note("defense", onlyDefend ? "Only defending here (spawner or stalled fight)" : "Fighting normally again",
+                    Map.of("onlyDefend", onlyDefend, "stall", stallState.name()));
+        }
+        if (onlyDefend) {
+            // The force field and the shield still work; chasing here never ends.
+            needsChangeOnAttack = false;
+            lockedOnEntity = null;
+        }
+
+        if (!onlyDefend && mod.getModSettings().shouldDealWithAnnoyingHostiles()) {
             // Deal with hostiles because they are annoying.
             List<LivingEntity> hostiles = mod.getEntityTracker().getHostiles();
 
@@ -248,6 +282,22 @@ public class MobDefenseSource extends SingleTaskSource {
         }
 
         return Proposal.RELEASED;
+    }
+
+    private DefenseStall.State updateStall(AltoClef mod) {
+        if (mod.getBotState().is(BotState.Flag.FARMING_MOBS)) {
+            stall.reset();
+            return DefenseStall.State.NORMAL;
+        }
+        boolean inControl = mod.getTaskRunner().getCurrentTaskSource() == this;
+        DefenseStall.State state = stall.update(mod.getPlayer().getX(), mod.getPlayer().getZ(), inControl, mod.getBotState().tick());
+        if (state == DefenseStall.State.LEAVE && lastStallState != DefenseStall.State.LEAVE) {
+            Debug.logMessage("Fighting here for too long, leaving.");
+            Diagnostics.note("defense_stalled", "Mob defense in control for too long around one place, leaving",
+                    Map.of("x", stall.anchorX(), "z", stall.anchorZ()));
+        }
+        lastStallState = state;
+        return state;
     }
 
     /** Only those that are hostile right now: by class alone it also went for calm endermen. */

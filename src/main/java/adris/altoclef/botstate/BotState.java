@@ -25,7 +25,9 @@ public class BotState {
         SHIELDING,
         /** Running from a creeper / building a wall. */
         ACROBATICS,
-        PUTTING_OUT_FIRE
+        PUTTING_OUT_FIRE,
+        /** The user task (even interrupted) is here to kill mobs. */
+        FARMING_MOBS
     }
 
     private final Map<Flag, BooleanSupplier> flags = new EnumMap<>(Flag.class);
