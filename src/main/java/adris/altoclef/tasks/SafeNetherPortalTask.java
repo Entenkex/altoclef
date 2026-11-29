@@ -1,6 +1,8 @@
 package adris.altoclef.tasks;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.botstate.ProvidesHints;
+import adris.altoclef.botstate.TaskHints;
 import adris.altoclef.control.InputControls;
 import adris.altoclef.tasks.construction.PlaceStructureBlockTask;
 import adris.altoclef.tasksystem.Task;
@@ -22,7 +24,9 @@ import net.minecraft.util.math.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SafeNetherPortalTask extends Task {
+public class SafeNetherPortalTask extends Task implements ProvidesHints {
+    /** Then go on anyway: breaking blocks from inside a portal does not always work. */
+    private final TimerGame maxDuration = new TimerGame(15);
     private final TimerGame wait = new TimerGame(1);
     private boolean keyReset = false;
     private boolean finished = false;
@@ -34,6 +38,13 @@ public class SafeNetherPortalTask extends Task {
     protected void onStart() {
         AltoClef.getInstance().getClientBaritone().getInputOverrideHandler().clearAllKeys();
         wait.reset();
+        maxDuration.reset();
+    }
+
+    @Override
+    public void hints(TaskHints hints) {
+        // We stay in the portal to make it safe.
+        hints.enteringPortal();
     }
 
     @Override
@@ -42,6 +53,12 @@ public class SafeNetherPortalTask extends Task {
             return null;
         }
         AltoClef mod = AltoClef.getInstance();
+
+        if (maxDuration.elapsed()) {
+            finished = true;
+            setDebugState("Took too long, going on");
+            return null;
+        }
 
         if (!keyReset) {
             keyReset = true;

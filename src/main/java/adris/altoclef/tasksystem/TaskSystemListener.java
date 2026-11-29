@@ -20,6 +20,12 @@ public interface TaskSystemListener {
     default void runnerTicked(Scheduler.Decision<TaskSource> decision, TaskSource previous, TaskSource chosen) {
     }
 
+    /**
+     * A source kept control without running a task and was muted (net for hanging sources).
+     */
+    default void sourceIdle(TaskSource source, String reason) {
+    }
+
     default void taskStarted(Task task, TaskSource source) {
     }
 

@@ -3,6 +3,7 @@ package adris.altoclef.tasksystem;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.scheduler.Emergency;
+import adris.altoclef.tasksystem.scheduler.IdleWatch;
 import adris.altoclef.tasksystem.scheduler.Scheduler;
 import adris.altoclef.tasksystem.scheduler.SchedulerConfig;
 import adris.altoclef.tasksystem.scheduler.Proposal;
@@ -20,6 +21,7 @@ public class TaskRunner {
     private final ArrayList<TaskSource> sources = new ArrayList<>();
     private final ArrayList<BackgroundService> services = new ArrayList<>();
     private final Scheduler<TaskSource> scheduler = new Scheduler<>(0, 0, 0);
+    private final IdleWatch<TaskSource> idleWatch = new IdleWatch<>(100, 200);
     private final AltoClef mod;
     private boolean active;
     private long ticks;
@@ -58,6 +60,7 @@ public class TaskRunner {
         List<Scheduler.Candidate<TaskSource>> candidates = new ArrayList<>(sources.size());
         for (TaskSource source : sources) {
             Proposal proposal = source.isActive() ? source.propose() : Proposal.NONE;
+            if (idleWatch.isMuted(source, ticks) && !proposal.isEmergency()) proposal = Proposal.NONE;
             candidates.add(new Scheduler.Candidate<>(source, proposal, source.canBeHeld()));
         }
         Scheduler.Decision<TaskSource> decision = scheduler.decide(candidates, ticks,
@@ -78,6 +81,11 @@ public class TaskRunner {
             statusReport = " (no chain running) ";
         }
         if (mod != null) mod.getBotState().collectHints(chosen == null ? List.of() : chosen.getTasks());
+        if (chosen != null && decision.priority() != null
+                && idleWatch.ran(chosen, decision.priority().tier(), !chosen.getTasks().isEmpty(), ticks)) {
+            Debug.logWarning(chosen.getName() + " kept control without running a task, muted for a while.");
+            TaskSystemListener.get().sourceIdle(chosen, decision.proposalOf(chosen).reason());
+        }
         TaskSystemListener.get().runnerTicked(decision, previous, chosen);
     }
 
@@ -107,6 +115,7 @@ public class TaskRunner {
         }
         mod.getBotState().reset();
         scheduler.reset();
+        idleWatch.reset();
         lastDecision = null;
         active = false;
     }

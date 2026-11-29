@@ -265,6 +265,12 @@ Design and details: `docs/task-architecture.md` (there this is step 4, with 4a�
 - [ ] `switchMargin` > 0 once the SURVIVAL scores are spread out (20 % would keep mob defense from interrupting food).
 - [ ] Extension point for external task sources (swarm): a source registers itself with the runner, nothing more yet.
 - [ ] Left in `propose()`: MLG water scooping, pouring the extinguish water, the unstuck presses.
+- [ ] Water poured to extinguish next to lava was never picked up again (baseline run 2026-11-29 10:18, tick 19940): lava
+      within 2 blocks made it forget the spot at once. Fixed on `fix/water-pickup` (waits up to 15 s, only touching lava
+      counts), in-game check open.
+- [ ] Hung in a nether portal for 183 s (same run, ticks 37879–41536): `SafeNetherPortalTask` counted as "in the portal by
+      accident", the shimmy ended after 4 s and World Survival kept control with the finished task. Fixed on the same
+      branch (hint, restarted shimmy, time limit, `IdleWatch` as a net), in-game check open.
 - [ ] Extinguish without a full bucket: stood 14 s trying to reach water 3 blocks below (2026-11-29).
 - [ ] Low health and a meal that is too dangerous: flee first, then eat (with 2 HP a hit during the meal kills).
 - [ ] `getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
@@ -310,6 +316,26 @@ otherwise the smallest throwaway block stack while keeping
       2026-11-28 carried 17 raw meat all run while hunting sheep for food.
 - [ ] Make `ExtraSmelting` a setting (on/off, maybe max wait time per furnace and which item groups: food, ores),
       so speedruns can switch it off and save the waiting time at the furnace.
+- [ ] **Opportunistic upkeep**: track a wanted loadout and restore it when it is cheap, e.g. an empty bucket and water
+      nearby → refill it (baseline run 2026-11-29 10:18: lost its water at tick 19940 and ran on with 2 empty buckets).
+  - [ ] Wanted loadout as settings: item, minimum, how important (water bucket 1, food, blocks, shield, spare pickaxe, ...);
+        the speedrun and other plans can raise or lower it.
+  - [ ] Remember useful places instead of searching anew: water / lava sources seen, own water left behind, dropped
+        items, chests, furnaces (per dimension; later persisted with the world memory, step 8).
+  - [ ] Score = importance × need × proximity (as in 3b): a detour only if it is short for what it brings; no detour in
+        a fight, while falling, or in the nether for water.
+  - [ ] Runs as a source with a low score in NORMAL (next to the user task), not as SURVIVAL; a task can forbid detours
+        with a hint (e.g. bed cycle, one-cycle, timed phases).
+  - [ ] **Compact reserves**: keep food as hay bales and craft bread when needed. One slot: 64 hay = 192 bread = 960 hunger,
+        against 512 for 64 cooked beef and 320 for 64 bread. Needs a crafting table for the bread (wheat fits 2x2, bread
+        does not), so eaten food stays in front and hay is the backup; hay also breaks a fall (80 % less damage).
+        Today `CollectFoodTask` / `BeatMinecraftTask` collect hay but turn all of it into wheat and bread at once, and
+        `EatingService` only counts food items, not hay.
+        Bug on the way: `CollectFoodTask.calculateFoodPotential` counts hay and wheat twice (per stack in
+        `getFoodPotential` and again as `potentialBread`), so it stops collecting too early with hay.
+        Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
+        minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
+  - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.
 - [ ] Build as L2 tasks (compress, drop, store) on top of the slot tasks (see 3a).
 
 ### 8. World memory (per world / server)
@@ -344,6 +370,20 @@ for a clear line. Nobody picks a target.
 - [ ] Offensive use: pearl towards a fleeing player, bow aim with lead. Needs the solver only.
 - Keep pearls needed for eyes of ender reserved (item values, step 7), except in certain-death cases.
 
+### 10. Automated scenario runs (edge cases that are hard to reproduce by hand)
+Each bug found in a run becomes a small scene that can be replayed, instead of summoning and placing things by hand.
+- [ ] Scenario = setup commands (`/fill`, `/setblock`, `/summon`, `/give`, `/effect`, `/tp`), a task to run, a goal, a time
+      limit and limits (min HP, max switches, max stationary time). YAML files in `scenarios/`, flat test world with a
+      fixed seed; singleplayer only, commands through the integrated server.
+- [ ] `@scenario <name>|all`: build the scene, reset player and bot, run, judge, clean up; result in chat and as
+      `scenario` events in the decision log, flight recorder dump on failure. Several repeats, since fights are random.
+- [ ] Unattended: start the client with a property that loads the test world, runs all scenarios and exits with a code
+      and a report (`./gradlew :1.21.1:runClient` with an argument; later CI with a virtual display).
+- [ ] First scenes, from the runs so far: lava edge on soul sand, lava in a tunnel with / without bucket, water pickup next
+      to lava, arriving in a nether portal with soul sand around it, skeletons + hunger (meals finish), creeper during a
+      meal, fall with bucket, several angry endermen, mobs around a spawner.
+- [ ] Pure logic stays in unit tests (scheduler, arbiter, goals with a fake world such as `EscapeFromLavaGoal`).
+
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to
   `GetOutOfWaterTask` when no dry spot is reachable, and an existing container is preferred over continued
@@ -363,11 +403,28 @@ for a clear line. Nobody picks a target.
     for tools, weapons, armor (branch `feature/baseline-metrics`).
 
 
+- **Spawners and trial chambers** (baseline run 2026-11-29 10:18: in for beds at tick ~28000, fights with breezes, spiders,
+  bogged at 28000–28700 and 33600–34900, still in there at 37000; user: mob defense traps itself in there). The code
+  knows spawners only for blazes, silverfish and chests; trial spawners / vaults not at all (1.21+, version guard).
+  Decided: only these two; no avoiding of beds, no breaking of spawners.
+  - [ ] **Near a spawner only defend** (force field, shield, creeper, flee at low health), no chasing; the user task goes
+        on, and long work (smelting, crafting, portal) moves out first. Needs the spawner positions (normal and trial,
+        1.21+ version guard) from the block scanner as danger zones (~16 blocks).
+  - [ ] **General net**, also without spawners: mob defense in control for long in the same area without the area getting
+        quiet → leave it (flee / move away), log `defense_stalled`.
+  - [ ] Both off while the task is there on purpose: hint `farmingMobs()` from the active path (blaze rods at the spawner,
+        `@hero`, mob drops, later a trial chamber task); kept while mob defense itself is in control, otherwise the hint
+        would end exactly when it is needed. Emergencies and fleeing at low health stay.
+
 ## Common death causes
 - Improve escaping from lava. (2026-11-28, 4b test: 72 ticks "Completing goal" without moving. Cause: the eat
   key stayed down, which raises the offhand shield once the bot is full → 20 % speed. Fixed, and the escape now pours a
   water bucket into the surface lava it touches (checked in game: out of the lava 2 ticks after
   aiming, 4 of 4, no damage; without a full bucket 39 ticks, 2 HP). More options: panic strategies in step 9.)
+- Lava edge (baseline run 2026-11-29 10:18, the death at tick 62430): on soul sand beside a lava lake in the nether, hitbox
+  touching it; the escape goal only looked at the same height, so Baritone was "at goal", and the bot jumped on the spot
+  for 320 ticks, catching fire at every landing. Built: goal also checks one block lower, no jumping outside lava,
+  walks by hand after 15 ticks without moving; **in-game check open**. Also: `GetWithinRange…` led along that edge.
 - Shield ↔ eating at low health (2026-11-29, 6 switches in 10 s, HP 8 → 6.4): needing to eat suppresses mob defense, the
   next arrow raises the shield and cancels the meal. Built in 4c-1: one owner for the right mouse button
   (`UseKeyArbiter`); in game no thrashing and 7 meals finished. Once 7 s
@@ -377,5 +434,15 @@ for a clear line. Nobody picks a target.
   lava / void nearby, ideally a 2-block-high roof so the enderman can't reach — or stand under it), then provoke the
   enderman by looking at it and let it come. Today the bot sometimes does risky moves at cliff edges to reach one;
   baseline run 6 died to an enderman (HP 18.8 → 0 while Mob Defense stayed at 0).
+  - [ ] **One at a time, at most two** (user, 2026-11-29): lock on to one target until it is dead or gone (today the first
+        angry one in the list is taken anew every tick, the list order changes). Don't provoke another one while one is
+        angry and alive; a second angry one is fought, with more than two (setting `maxAngryEndermen`) retreat and eat
+        instead of hitting. Start no new fight below ~14 HP. Counts only angry endermen, so calm ones nearby are fine.
+  - [ ] Don't provoke by accident: while moving/aiming keep the look away from the eyes of the others (look at the target's
+        body; `AbstractKillEntityTask` looks at its eyes). A charged sword hit sweeps and also hits calm ones next to the
+        target (only since SMART / DELAY): hit with an axe, or only while nobody calm stands next to it. The force field
+        itself is fine, it only hits angry endermen.
+  - [ ] Run 2026-11-29 10:18: HP 6.3 and 9.7 during the hunt (ticks 50697, 51905). Split up and measure: how many were
+        angry at once (log it).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?
