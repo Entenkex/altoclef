@@ -12,6 +12,7 @@ import adris.altoclef.tasksystem.TaskSystemListener;
 import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.tasksystem.scheduler.Scheduler;
 import adris.altoclef.util.helpers.WorldHelper;
+import baritone.api.utils.input.Input;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import net.fabricmc.loader.api.FabricLoader;
@@ -347,6 +348,7 @@ public final class Diagnostics implements TaskSystemListener {
         snapshot.put("chain", chosenName);
         snapshot.put("water", inWater);
         snapshot.put("reason", reason);
+        snapshot.put("control", controlState());
         snapshot.put("priorities", priorities);
         snapshot.put("path", chosen == null ? List.of() : taskPath(chosen));
         recorder.record(snapshot);
@@ -510,6 +512,33 @@ public final class Diagnostics implements TaskSystemListener {
             m.put("released", true);
         }
         if (candidate.holdable()) m.put("holdable", true);
+        return m;
+    }
+
+    /** What moves (or holds) the player in this tick: needed to tell "no path" from "paused" from "keys in the way". */
+    private static Map<String, Object> controlState() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        AltoClef mod = AltoClef.getInstance();
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (mod == null || player == null) return m;
+        var pathing = mod.getClientBaritone().getPathingBehavior();
+        m.put("pathing", pathing.isPathing());
+        m.put("calculating", pathing.getInProgress().isPresent());
+        m.put("goal", mod.getClientBaritone().getCustomGoalProcess().isActive());
+        m.put("safeToCancel", pathing.isSafeToCancel());
+        m.put("paused", mod.getExtraBaritoneSettings().isInteractionPaused());
+        m.put("shielding", mod.getMobDefenseChain().isShielding());
+        m.put("blocking", player.isBlocking());
+        m.put("eating", mod.getFoodChain().isTryingToEat());
+        m.put("lava", player.isInLava());
+        m.put("ground", player.isOnGround());
+        List<String> keys = new ArrayList<>();
+        for (Input input : List.of(Input.MOVE_FORWARD, Input.JUMP, Input.SNEAK, Input.SPRINT, Input.CLICK_LEFT, Input.CLICK_RIGHT)) {
+            if (mod.getInputControls().isHeldDown(input)
+                    || mod.getClientBaritone().getInputOverrideHandler().isInputForcedDown(input)) keys.add(input.name());
+        }
+        m.put("keys", keys);
+        m.put("hand", MinecraftItemIds.id(player.getMainHandStack().getItem()));
         return m;
     }
 

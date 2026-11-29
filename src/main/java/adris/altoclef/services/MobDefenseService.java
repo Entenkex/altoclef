@@ -2,6 +2,7 @@ package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.BackgroundService;
+import adris.altoclef.tasksystem.scheduler.Emergency;
 import adris.altoclef.Debug;
 import adris.altoclef.control.KillAura;
 import adris.altoclef.multiversion.versionedfields.Entities;
@@ -48,7 +49,7 @@ public class MobDefenseService implements BackgroundService {
         CREEPER,
         /** Blocking projectiles. */
         SHIELDING,
-        /** Eating or falling: no defense now. */
+        /** Eating, falling or escaping lava / fire: no defense now. */
         SUPPRESSED,
         /** Nothing of that: the chain may fight, flee or rest. */
         FREE
@@ -85,6 +86,19 @@ public class MobDefenseService implements BackgroundService {
         if (!mod.getModSettings().isMobDefense()) return Phase.OFF;
         if (mod.getWorld().getDifficulty() == Difficulty.PEACEFUL) return Phase.OFF;
 
+        // Falling, lava, fire: no shield (it pauses Baritone and sneaks) and no turning towards mobs while escaping.
+        Optional<Emergency> emergency = mod.getTaskRunner().runningEmergency();
+        if (emergency.isPresent() && emergency.get() != Emergency.CREEPER) {
+            killAura.stopShielding(mod);
+            stopShielding(mod);
+            doingAcrobatics = false;
+            if (emergency.get() != Emergency.FIRE) {
+                mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
+                puttingOutFire = false;
+                return Phase.SUPPRESSED;
+            }
+        }
+
         // Put out fire if we're standing on one like an idiot
         BlockPos fireBlock = isInsideFireAndOnFire(mod);
         if (fireBlock != null) {
@@ -95,6 +109,8 @@ public class MobDefenseService implements BackgroundService {
             mod.getClientBaritone().getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
             puttingOutFire = false;
         }
+
+        if (emergency.isPresent() && emergency.get() == Emergency.FIRE) return Phase.SUPPRESSED;
 
         // Run away if a weird mob is close by.
         if (getUniversallyDangerousMob(mod).isPresent() && mod.getPlayer().getHealth() <= 10) {

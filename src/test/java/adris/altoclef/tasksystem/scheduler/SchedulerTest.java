@@ -63,6 +63,12 @@ class SchedulerTest {
     }
 
     @Test
+    void emergencyKindCanBeReadBack() {
+        for (Emergency e : Emergency.values()) assertEquals(java.util.Optional.of(e), Priority.emergency(e).emergency());
+        assertTrue(Priority.survival(4).emergency().isEmpty());
+    }
+
+    @Test
     void tiesKeepTheRunningOneThenListOrder() {
         check(decide(0, "a", SHIELD, "b", SHIELD), "a", Reason.INITIAL);
         check(decide(1, "b", SHIELD, "a", SHIELD), "a", Reason.KEPT);

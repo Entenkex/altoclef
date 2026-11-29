@@ -2,6 +2,7 @@ package adris.altoclef.tasksystem;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasksystem.scheduler.Emergency;
 import adris.altoclef.tasksystem.scheduler.Scheduler;
 import adris.altoclef.tasksystem.scheduler.SchedulerConfig;
 import adris.altoclef.tasksystem.scheduler.Proposal;
@@ -103,6 +104,7 @@ public class TaskRunner {
             chain.stop();
         }
         scheduler.reset();
+        lastDecision = null;
         active = false;
     }
 
@@ -117,6 +119,12 @@ public class TaskRunner {
     /** The decision of the last tick with all candidates ({@code @tasks}). */
     public Optional<Scheduler.Decision<TaskChain>> getLastDecision() {
         return Optional.ofNullable(lastDecision);
+    }
+
+    /** The emergency that controls the player as of the last tick. */
+    public Optional<Emergency> runningEmergency() {
+        if (!active || lastDecision == null || lastDecision.priority() == null) return Optional.empty();
+        return lastDecision.priority().emergency();
     }
 
     public List<BackgroundService> getServices() {

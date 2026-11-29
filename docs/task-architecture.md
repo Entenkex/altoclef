@@ -486,6 +486,9 @@ Scores are the old numbers / 100, so the order inside SURVIVAL is unchanged. On 
 - `MobDefenseService.phase()` carries the old early returns (off / dangerous mob / creeper / shielding / suppressed /
   free), the chain only maps it to a proposal and then decides about fighting and fleeing.
 - The portal pause is now also updated while burning or in lava (before: skipped by an early return).
+- Fix after the 4b test (died in lava, 72 ticks without moving, cause open): while falling / lava / fire controls the
+  player, mob defense keeps the shield down and does not turn to mobs (`TaskRunner.runningEmergency()`). Flight
+  recorder snapshots have a `control` part (Baritone pathing / calculating / goal, paused, shielding, keys, lava).
 - Still in `propose()`: looking at and scooping the MLG water, pouring the extinguish water, the unstuck presses.
 - Known, unchanged: `WorldSurvivalService` sets "interaction paused" to false every tick outside a portal and so undoes
   the pause shielding just asked for (4c: one owner for that flag).

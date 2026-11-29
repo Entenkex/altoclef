@@ -1,6 +1,7 @@
 package adris.altoclef.tasksystem.scheduler;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Tier first, then score. Scores are only compared inside one tier.
@@ -17,6 +18,13 @@ public record Priority(Tier tier, double score) implements Comparable<Priority> 
 
     public static Priority survival(double score) {
         return new Priority(Tier.SURVIVAL, score);
+    }
+
+    /** Which emergency this is; the inverse of {@link #emergency(Emergency)}. */
+    public Optional<Emergency> emergency() {
+        if (tier != Tier.EMERGENCY) return Optional.empty();
+        int ordinal = Emergency.values().length - (int) score;
+        return ordinal >= 0 && ordinal < Emergency.values().length ? Optional.of(Emergency.values()[ordinal]) : Optional.empty();
     }
 
     @Override
