@@ -26,7 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Eats in the background, whoever controls the player. Collecting food is the food chain's job.
+ * Eats in the background, whoever controls the player. Collecting food is the food source's job.
  */
 public class EatingService implements BackgroundService {
 

@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Settings;
@@ -10,11 +10,11 @@ import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.util.helpers.*;
 
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-public class FoodChain extends SingleTaskChain {
+public class FoodSource extends SingleTaskSource {
     private final EatingService eating = new EatingService();
     private boolean needsFood = false;
 
-    public FoodChain(TaskRunner runner) {
+    public FoodSource(TaskRunner runner) {
         super(runner);
         runner.addService(eating);
         BotState state = runner.getMod().getBotState();

@@ -11,8 +11,8 @@ public enum StopReason {
     FAILED,
     /** another task took its place (the parent returned a different sub task) */
     REPLACED,
-    /** stopped without a replacement (parent returned null, {@code @stop}, chain stopped) */
+    /** stopped without a replacement (parent returned null, {@code @stop}, source stopped) */
     CANCELLED,
-    /** suspended: its chain was interrupted, it resumes with {@code onStart} and keeps its fields */
+    /** suspended: its source was interrupted, it resumes with {@code onStart} and keeps its fields */
     INTERRUPTED
 }

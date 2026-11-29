@@ -30,12 +30,12 @@ public abstract class Task {
         rethrowExceptions = rethrow;
     }
 
-    public void tick(TaskChain parentChain) {
-        parentChain.addTaskToChain(this);
+    public void tick(TaskSource source) {
+        source.addTaskToPath(this);
         if (first) {
             Debug.logInternal("Task START: " + this);
             failure = null;
-            TaskSystemListener.get().taskStarted(this, parentChain);
+            TaskSystemListener.get().taskStarted(this, source);
             active = true;
             onStart();
             first = false;
@@ -74,7 +74,7 @@ public abstract class Task {
             }
 
             // Run our child
-            sub.tick(parentChain);
+            sub.tick(source);
             if (sub != null && sub.isFailed()) {
                 Task failedSub = sub;
                 sub = null;
@@ -156,7 +156,7 @@ public abstract class Task {
 
     /**
      * Report that this task cannot go on (docs/task-architecture.md 2.4a). It stops ticking; the parent is told via
-     * {@link #onChildFailed} (by default it fails too), the top-level chain ends a failed user task.
+     * {@link #onChildFailed} (by default it fails too), the top-level source ends a failed user task.
      * Separate from {@link #isFinished()}. Cleared when the task starts again.
      */
     protected final void fail(FailReason reason, String detail) {

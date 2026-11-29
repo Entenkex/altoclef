@@ -7,7 +7,7 @@ import adris.altoclef.eventbus.events.TaskFinishedEvent;
 import adris.altoclef.mixins.DeathScreenAccessor;
 import adris.altoclef.settings.SettingsService;
 import adris.altoclef.tasksystem.Task;
-import adris.altoclef.tasksystem.TaskChain;
+import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.TaskSystemListener;
 import adris.altoclef.tasksystem.scheduler.Proposal;
 import adris.altoclef.tasksystem.scheduler.Scheduler;
@@ -287,8 +287,8 @@ public final class Diagnostics implements TaskSystemListener {
 
     private static List<String> currentPath() {
         AltoClef mod = AltoClef.getInstance();
-        if (mod == null || mod.getTaskRunner() == null || mod.getTaskRunner().getCurrentTaskChain() == null) return List.of();
-        return taskPath(mod.getTaskRunner().getCurrentTaskChain());
+        if (mod == null || mod.getTaskRunner() == null || mod.getTaskRunner().getCurrentTaskSource() == null) return List.of();
+        return taskPath(mod.getTaskRunner().getCurrentTaskSource());
     }
 
     private void onDeath() {
@@ -330,7 +330,7 @@ public final class Diagnostics implements TaskSystemListener {
     // ------------------------------------------------------------------ task system
 
     @Override
-    public void runnerTicked(Scheduler.Decision<TaskChain> decision, TaskChain previous, TaskChain chosen) {
+    public void runnerTicked(Scheduler.Decision<TaskSource> decision, TaskSource previous, TaskSource chosen) {
         if (log == null) return;
         String chosenName = chosen == null ? null : chosen.getName();
         summary.tick(chosenName);
@@ -339,7 +339,7 @@ public final class Diagnostics implements TaskSystemListener {
         if (player != null) summary.position(player.getX(), player.getZ(), inWater);
 
         Map<String, Object> priorities = new LinkedHashMap<>();
-        for (Scheduler.Candidate<TaskChain> c : decision.candidates()) {
+        for (Scheduler.Candidate<TaskSource> c : decision.candidates()) {
             priorities.put(c.key().getName(), proposalToLog(c));
         }
         String reason = decision.reason().name().toLowerCase(java.util.Locale.ROOT);
@@ -384,7 +384,7 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     @Override
-    public void taskStarted(Task task, TaskChain chain) {
+    public void taskStarted(Task task, TaskSource chain) {
         if (log != null && config.logTasks.get()) {
             event("task_start", String.valueOf(task), Map.of("task", String.valueOf(task), "chain", chain == null ? "" : chain.getName()));
         }
@@ -499,7 +499,7 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     /** One proposal for the log; typed, so a logged decision can be replayed ({@code Scheduler.replay}). */
-    private static Map<String, Object> proposalToLog(Scheduler.Candidate<TaskChain> candidate) {
+    private static Map<String, Object> proposalToLog(Scheduler.Candidate<TaskSource> candidate) {
         Proposal p = candidate.proposal();
         if (p.kind() == Proposal.Kind.NONE) return null;
         Map<String, Object> m = new LinkedHashMap<>();
@@ -548,7 +548,7 @@ public final class Diagnostics implements TaskSystemListener {
         return m;
     }
 
-    private static List<String> taskPath(TaskChain chain) {
+    private static List<String> taskPath(TaskSource chain) {
         List<String> path = new ArrayList<>();
         for (Task task : chain.getTasks()) path.add(String.valueOf(task));
         return path;

@@ -16,12 +16,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class TaskFailureTest {
 
     private List<String> log;
-    private TestChain chain;
+    private TestSource chain;
 
     @BeforeEach
     void setUp() {
         log = new ArrayList<>();
-        chain = new TestChain(new TaskRunner(null));
+        chain = new TestSource(new TaskRunner(null));
         Task.setRethrowExceptions(false);
     }
 
@@ -192,8 +192,8 @@ class TaskFailureTest {
         }
     }
 
-    private static class TestChain extends TaskChain {
-        TestChain(TaskRunner runner) {
+    private static class TestSource extends TaskSource {
+        TestSource(TaskRunner runner) {
             super(runner);
         }
 
@@ -207,7 +207,7 @@ class TaskFailureTest {
         }
 
         @Override
-        public void onInterrupt(TaskChain other) {
+        public void onInterrupt(TaskSource other) {
         }
 
         @Override

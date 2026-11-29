@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -33,7 +33,7 @@ import java.util.*;
 
 // TODO: Optimise shielding against spiders and skeletons
 
-public class MobDefenseChain extends SingleTaskChain {
+public class MobDefenseSource extends SingleTaskSource {
     private static final double DANGER_KEEP_DISTANCE = 30;
     private static final double CREEPER_KEEP_DISTANCE = 10;
     /** From this share of the fuse on, a creeper counts as "about to explode". */
@@ -54,7 +54,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
     private Proposal lastProposal = Proposal.NONE;
 
-    public MobDefenseChain(TaskRunner runner) {
+    public MobDefenseSource(TaskRunner runner) {
         super(runner);
         runner.addService(service);
         BotState state = runner.getMod().getBotState();

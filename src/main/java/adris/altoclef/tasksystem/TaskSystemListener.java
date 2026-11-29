@@ -11,16 +11,16 @@ import adris.altoclef.tasksystem.scheduler.Scheduler;
 public interface TaskSystemListener {
 
     /**
-     * After the runner picked and ticked a chain.
+     * After the runner picked and ticked a source.
      *
      * @param decision all proposals in registration order, the choice and why
-     * @param previous the chain that ran last tick (may be null)
-     * @param chosen   the chain that ran this tick (may be null)
+     * @param previous the source that ran last tick (may be null)
+     * @param chosen   the source that ran this tick (may be null)
      */
-    default void runnerTicked(Scheduler.Decision<TaskChain> decision, TaskChain previous, TaskChain chosen) {
+    default void runnerTicked(Scheduler.Decision<TaskSource> decision, TaskSource previous, TaskSource chosen) {
     }
 
-    default void taskStarted(Task task, TaskChain chain) {
+    default void taskStarted(Task task, TaskSource source) {
     }
 
     /**
@@ -49,7 +49,7 @@ public interface TaskSystemListener {
     }
 
     /**
-     * The task was suspended (chain interrupted), it keeps its state and restarts when its chain runs again.
+     * The task was suspended (source interrupted), it keeps its state and restarts when its source runs again.
      */
     default void taskInterrupted(Task task, Task interruptedBy) {
     }

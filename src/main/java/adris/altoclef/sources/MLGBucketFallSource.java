@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
@@ -22,7 +22,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.Optional;
 
 @SuppressWarnings("UnnecessaryLocalVariable")
-public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverridesGrounded {
+public class MLGBucketFallSource extends SingleTaskSource implements ITaskOverridesGrounded {
 
     private final TimerGame tryCollectWaterTimer = new TimerGame(4);
     private final TimerGame pickupRepeatTimer = new TimerGame(0.25);
@@ -30,7 +30,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
     private boolean wasPickingUp = false;
     private final ChorusFruitService chorusFruit = new ChorusFruitService();
 
-    public MLGBucketFallChain(TaskRunner runner) {
+    public MLGBucketFallSource(TaskRunner runner) {
         super(runner);
         runner.addService(chorusFruit);
         BotState state = runner.getMod().getBotState();

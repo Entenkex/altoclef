@@ -40,7 +40,7 @@ public class PlayerInteractionFixService implements BackgroundService {
 
         AltoClef mod = AltoClef.getInstance();
 
-        if (mod.getUserTaskChain().isActive() && betterToolTimer.elapsed()) {
+        if (mod.getUserTaskSource().isActive() && betterToolTimer.elapsed()) {
             // Equip the right tool for the job if we're not using one.
             betterToolTimer.reset();
             if (mod.getControllerExtras().isBreakingBlock()) {

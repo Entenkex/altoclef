@@ -51,7 +51,7 @@ public class BotBehaviour {
     /// Parameters
 
     /**
-     * If the bot should escape lava or not, part of WorldSurvivalChain
+     * If the bot should escape lava or not, part of WorldSurvivalSource
      *
      * @param allow True if the bot should escape lava
      */

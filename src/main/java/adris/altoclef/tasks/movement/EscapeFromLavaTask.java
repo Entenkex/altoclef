@@ -241,7 +241,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         return mod.getWorld().getBlockState(pos).getBlock() == Blocks.LAVA;
     }
 
-    // similar to FoodChain
+    // similar to FoodSource
     // TODO add config for this
     private Optional<Item> calculateFood(AltoClef mod) {
         Item bestFood = null;

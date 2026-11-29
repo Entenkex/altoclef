@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
-import adris.altoclef.tasksystem.TaskChain;
+import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.scheduler.Scheduler;
 
 import java.util.ArrayList;
@@ -22,13 +22,13 @@ public class TasksCommand extends Command {
 
     @Override
     protected void call(AltoClef mod, ArgParser parser) {
-        Optional<Scheduler.Decision<TaskChain>> last = mod.getTaskRunner().getLastDecision();
+        Optional<Scheduler.Decision<TaskSource>> last = mod.getTaskRunner().getLastDecision();
         if (last.isEmpty() || !mod.getTaskRunner().isActive()) {
             mod.log("The bot is not running.");
         } else {
-            Scheduler.Decision<TaskChain> decision = last.get();
+            Scheduler.Decision<TaskSource> decision = last.get();
             List<String> lines = new ArrayList<>();
-            for (Scheduler.Candidate<TaskChain> c : decision.candidates()) {
+            for (Scheduler.Candidate<TaskSource> c : decision.candidates()) {
                 String mark = c.key() == decision.chosen() ? "> " : "  ";
                 lines.add(mark + c.key().getName() + ": " + c.proposal());
             }

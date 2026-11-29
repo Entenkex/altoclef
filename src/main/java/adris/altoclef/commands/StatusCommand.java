@@ -14,7 +14,7 @@ public class StatusCommand extends Command {
 
     @Override
     protected void call(AltoClef mod, ArgParser parser) {
-        List<Task> tasks = mod.getUserTaskChain().getTasks();
+        List<Task> tasks = mod.getUserTaskSource().getTasks();
         if (tasks.isEmpty()) {
             mod.log("No tasks currently running.");
         } else {

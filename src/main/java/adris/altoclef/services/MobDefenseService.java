@@ -37,7 +37,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The part of mob defense that runs every tick, whoever controls the player: shield, force field, punching out fire.
- * Afterwards {@link #phase()} tells the mob defense chain whether something stands above a normal fight.
+ * Afterwards {@link #phase()} tells the mob defense source whether something stands above a normal fight.
  */
 public class MobDefenseService implements BackgroundService {
 
@@ -52,7 +52,7 @@ public class MobDefenseService implements BackgroundService {
         SHIELDING,
         /** Eating, falling or escaping lava / fire: no defense now. */
         SUPPRESSED,
-        /** Nothing of that: the chain may fight, flee or rest. */
+        /** Nothing of that: the source may fight, flee or rest. */
         FREE
     }
 
@@ -61,7 +61,7 @@ public class MobDefenseService implements BackgroundService {
     private static final double ARROW_KEEP_DISTANCE_VERTICAL = 10;
 
     private final KillAura killAura = new KillAura();
-    /** The chain is running away (then ghasts are not looked at). */
+    /** The source is running away (then ghasts are not looked at). */
     private final BooleanSupplier fleeing;
     private boolean shielding = false;
     private boolean doingAcrobatics = false;

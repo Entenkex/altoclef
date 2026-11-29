@@ -598,7 +598,7 @@ public class StorageHelper {
         }
         // Consider Cursor slot only if we have our player inventory open AND we're not crafting it...
         if (StorageHelper.isPlayerInventoryOpen() && withItem.matches(getItemStackInCursorSlot().getItem())) {
-            if (!mod.getUserTaskChain().getCurrentTask().thisOrChildSatisfies(task -> {
+            if (!mod.getUserTaskSource().getCurrentTask().thisOrChildSatisfies(task -> {
                 if (task instanceof CraftInInventoryTask invCraft) {
                     return withItem.matches(invCraft.getCraftTarget().getOutputItem());
                 }

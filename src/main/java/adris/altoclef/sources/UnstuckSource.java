@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -26,7 +26,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.LinkedList;
 import java.util.Optional;
 
-public class UnstuckChain extends SingleTaskChain {
+public class UnstuckSource extends SingleTaskSource {
 
     // Just above collecting food (0.55): being stuck is dealt with first.
     private static final Proposal UNSTUCK = Proposal.survival(0.56, "unstuck");
@@ -38,7 +38,7 @@ public class UnstuckChain extends SingleTaskChain {
     private TimerGame shimmyTaskTimer = new TimerGame(5);
     private boolean startedShimmying = false;
 
-    public UnstuckChain(TaskRunner runner) {
+    public UnstuckSource(TaskRunner runner) {
         super(runner);
     }
 
@@ -152,7 +152,7 @@ public class UnstuckChain extends SingleTaskChain {
 
         AltoClef mod = AltoClef.getInstance();
 
-        if (!AltoClef.inGame() || MinecraftClient.getInstance().isPaused() || !mod.getUserTaskChain().isActive())
+        if (!AltoClef.inGame() || MinecraftClient.getInstance().isPaused() || !mod.getUserTaskSource().isActive())
             return Proposal.NONE;
 
         if (StorageHelper.isBlastFurnaceOpen() || StorageHelper.isSmokerOpen() || StorageHelper.isChestOpen() || StorageHelper.isBigCraftingOpen()) {

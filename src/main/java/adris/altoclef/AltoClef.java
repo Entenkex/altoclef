@@ -2,7 +2,7 @@ package adris.altoclef;
 
 
 import adris.altoclef.butler.Butler;
-import adris.altoclef.chains.*;
+import adris.altoclef.sources.*;
 import adris.altoclef.trackers.BlockScanner;
 import adris.altoclef.commandsystem.CommandExecutor;
 import adris.altoclef.commandsystem.TabCompleter;
@@ -58,9 +58,9 @@ public class AltoClef implements ModInitializer {
     private TrackerManager trackerManager;
     private BotBehaviour botBehaviour;
     private PlayerExtraController extraController;
-    // Task chains
+    // Task sources
     private adris.altoclef.botstate.BotState botState;
-    private UserTaskChain userTaskChain;
+    private UserTaskSource userTaskSource;
     // Trackers
     private ItemStorageTracker storageTracker;
     private ContainerSubTracker containerSubTracker;
@@ -132,13 +132,13 @@ public class AltoClef implements ModInitializer {
         taskRunner.addService(new adris.altoclef.services.PlayerInteractionFixService());
         taskRunner.addService(new adris.altoclef.services.PreEquipItemService());
 
-        // Task chains
-        userTaskChain = new UserTaskChain(taskRunner);
-        new MobDefenseChain(taskRunner);
-        new MLGBucketFallChain(taskRunner);
-        new UnstuckChain(taskRunner);
-        new WorldSurvivalChain(taskRunner);
-        new FoodChain(taskRunner);
+        // Task sources
+        userTaskSource = new UserTaskSource(taskRunner);
+        new MobDefenseSource(taskRunner);
+        new MLGBucketFallSource(taskRunner);
+        new UnstuckSource(taskRunner);
+        new WorldSurvivalSource(taskRunner);
+        new FoodSource(taskRunner);
 
         // Trackers
         storageTracker = new ItemStorageTracker(this, trackerManager, container -> containerSubTracker = container);
@@ -178,8 +178,8 @@ public class AltoClef implements ModInitializer {
                             != Items.GRAVEL).toList();
             getClientBaritoneSettings().acceptableThrowawayItems.value.addAll(baritoneCanPlace);
             // If we should run an idle command...
-            if ((!getUserTaskChain().isActive() || getUserTaskChain().isRunningIdleTask()) && getModSettings().shouldRunIdleCommandWhenNotActive()) {
-                getUserTaskChain().signalNextTaskToBeIdleTask();
+            if ((!getUserTaskSource().isActive() || getUserTaskSource().isRunningIdleTask()) && getModSettings().shouldRunIdleCommandWhenNotActive()) {
+                getUserTaskSource().signalNextTaskToBeIdleTask();
                 getCommandExecutor().executeWithPrefix(getModSettings().getIdleCommand());
             }
             // Don't break blocks or place blocks where we are explicitly protected.
@@ -254,11 +254,11 @@ public class AltoClef implements ModInitializer {
     }
 
     public void stopTasks() {
-        if (userTaskChain != null) {
-            userTaskChain.cancel(this);
+        if (userTaskSource != null) {
+            userTaskSource.cancel(this);
         }
-        if (taskRunner.getCurrentTaskChain() != null) {
-            taskRunner.getCurrentTaskChain().stop();
+        if (taskRunner.getCurrentTaskSource() != null) {
+            taskRunner.getCurrentTaskSource().stop();
         }
         commandStatusOverlay.resetTimer();
     }
@@ -341,8 +341,8 @@ public class AltoClef implements ModInitializer {
     }
 
     /**
-     * Runs the highest priority task chain
-     * (task chains run the task tree)
+     * Runs the highest priority task source
+     * (task sources run the task tree)
      */
     public TaskRunner getTaskRunner() {
         return taskRunner;
@@ -356,10 +356,10 @@ public class AltoClef implements ModInitializer {
     }
 
     /**
-     * The user task chain (runs your command. Ex. Get Diamonds, Beat the Game)
+     * The user task source (runs your command. Ex. Get Diamonds, Beat the Game)
      */
-    public UserTaskChain getUserTaskChain() {
-        return userTaskChain;
+    public UserTaskSource getUserTaskSource() {
+        return userTaskSource;
     }
 
     /**
@@ -543,14 +543,14 @@ public class AltoClef implements ModInitializer {
      * Run a user task
      */
     public void runUserTask(Task task, Runnable onFinish) {
-        userTaskChain.runTask(this, task, onFinish);
+        userTaskSource.runTask(this, task, onFinish);
     }
 
     /**
      * Cancel currently running user task
      */
     public void cancelUserTask() {
-        userTaskChain.cancel(this);
+        userTaskSource.cancel(this);
     }
 
     public void log(String message) {

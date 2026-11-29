@@ -2,7 +2,7 @@ package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.entity.AbstractKillEntityTask;
-import adris.altoclef.tasksystem.TaskChain;
+import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.BackgroundService;
 import baritone.api.BaritoneAPI;
 import baritone.api.pathing.calc.IPath;
@@ -23,8 +23,8 @@ public class PreEquipItemService implements BackgroundService {
     private void update(AltoClef mod) {
         if (mod.getBotState().isEating()) return;
 
-        TaskChain currentChain = mod.getTaskRunner().getCurrentTaskChain();
-        if (currentChain == null) return;
+        TaskSource currentSource = mod.getTaskRunner().getCurrentTaskSource();
+        if (currentSource == null) return;
 
         // we will need to place or break some blocks, do not pre-equip anything...
         Optional<IPath> pathOptional = mod.getClientBaritone().getPathingBehavior().getPath();
@@ -41,7 +41,7 @@ public class PreEquipItemService implements BackgroundService {
         }
 
         // we are *probably* trying to kill sth, might as well equip sword
-        if (currentChain.getTasks().stream().anyMatch(task -> task instanceof AbstractKillEntityTask)) {
+        if (currentSource.getTasks().stream().anyMatch(task -> task instanceof AbstractKillEntityTask)) {
             AbstractKillEntityTask.equipWeapon(mod);
         }
 

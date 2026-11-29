@@ -12,20 +12,20 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Runs the background services, asks every task chain for its {@link Proposal} and ticks the one the
+ * Runs the background services, asks every task source for its {@link Proposal} and ticks the one the
  * {@link Scheduler} picks.
  */
 public class TaskRunner {
 
-    private final ArrayList<TaskChain> chains = new ArrayList<>();
+    private final ArrayList<TaskSource> sources = new ArrayList<>();
     private final ArrayList<BackgroundService> services = new ArrayList<>();
-    private final Scheduler<TaskChain> scheduler = new Scheduler<>(0, 0, 0);
+    private final Scheduler<TaskSource> scheduler = new Scheduler<>(0, 0, 0);
     private final AltoClef mod;
     private boolean active;
     private long ticks;
 
-    private TaskChain cachedCurrentTaskChain = null;
-    private Scheduler.Decision<TaskChain> lastDecision = null;
+    private TaskSource currentSource = null;
+    private Scheduler.Decision<TaskSource> lastDecision = null;
 
     public String statusReport = " (no chain running) ";
 
@@ -50,26 +50,26 @@ public class TaskRunner {
         // A service can stop the bot (death menu) or leave the world.
         if (!active || !AltoClef.inGame()) return;
 
-        runChains();
+        runSources();
     }
 
-    /** One scheduler step: propose, decide, interrupt the old chain, tick the chosen one. */
-    void runChains() {
-        List<Scheduler.Candidate<TaskChain>> candidates = new ArrayList<>(chains.size());
-        for (TaskChain chain : chains) {
-            Proposal proposal = chain.isActive() ? chain.propose() : Proposal.NONE;
-            candidates.add(new Scheduler.Candidate<>(chain, proposal, chain.canBeHeld()));
+    /** One scheduler step: propose, decide, interrupt the old source, tick the chosen one. */
+    void runSources() {
+        List<Scheduler.Candidate<TaskSource>> candidates = new ArrayList<>(sources.size());
+        for (TaskSource source : sources) {
+            Proposal proposal = source.isActive() ? source.propose() : Proposal.NONE;
+            candidates.add(new Scheduler.Candidate<>(source, proposal, source.canBeHeld()));
         }
-        Scheduler.Decision<TaskChain> decision = scheduler.decide(candidates, ticks,
+        Scheduler.Decision<TaskSource> decision = scheduler.decide(candidates, ticks,
                 (running, best) -> running.isCommittedAgainst(best));
         lastDecision = decision;
 
-        TaskChain previous = cachedCurrentTaskChain;
-        TaskChain chosen = decision.chosen();
+        TaskSource previous = currentSource;
+        TaskSource chosen = decision.chosen();
         if (previous != null && chosen != previous) {
             previous.onInterrupt(chosen);
         }
-        cachedCurrentTaskChain = chosen;
+        currentSource = chosen;
         if (chosen != null) {
             statusReport = "Chain: " + chosen.getName() + ", priority: " + decision.priority()
                     + (decision.reason() == Scheduler.Reason.LINGERING ? " (lingering)" : "");
@@ -81,8 +81,8 @@ public class TaskRunner {
         TaskSystemListener.get().runnerTicked(decision, previous, chosen);
     }
 
-    public void addTaskChain(TaskChain chain) {
-        chains.add(chain);
+    public void addTaskSource(TaskSource source) {
+        sources.add(source);
     }
 
     public void addService(BackgroundService service) {
@@ -102,8 +102,8 @@ public class TaskRunner {
             mod.getBehaviour().pop();
             Debug.logMessage("Stopped");
         }
-        for (TaskChain chain : chains) {
-            chain.stop();
+        for (TaskSource source : sources) {
+            source.stop();
         }
         mod.getBotState().reset();
         scheduler.reset();
@@ -115,12 +115,12 @@ public class TaskRunner {
         return active;
     }
 
-    public TaskChain getCurrentTaskChain() {
-        return cachedCurrentTaskChain;
+    public TaskSource getCurrentTaskSource() {
+        return currentSource;
     }
 
     /** The decision of the last tick with all candidates ({@code @tasks}). */
-    public Optional<Scheduler.Decision<TaskChain>> getLastDecision() {
+    public Optional<Scheduler.Decision<TaskSource>> getLastDecision() {
         return Optional.ofNullable(lastDecision);
     }
 

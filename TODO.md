@@ -247,40 +247,28 @@ gathered in separate trips.
       (tools, maybe armor for combat-heavy targets).
 
 ### 5. Task runner / scheduler (together with 3)
-Today: `TaskRunner` keeps a flat list of `TaskChain`s that register themselves
-in their constructor; each tick the highest `getPriority()` runs, the rest are interrupted.
-- Progress (branch `feature/scheduler`, steps 4a–4c in `docs/task-architecture.md`): 4a checked in game (9 min: 29 switches,
-  linger works, no thrashing, no deaths; emergencies did not occur). 4b and 4c-1 (use key, interaction pause) checked in
-  game. 4c-2 (`BotState` flags, hints) built, **in-game check open**; then 4d rename chains to sources.
-- `MobDefenseChain.getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
-- `TaskRunner.tick` returns early when not in game, so `autoReconnect` (`DeathMenuService`) never gets to run.
-- [ ] Turn the runner into a priority scheduler that accepts tasks from several sources.
-- [ ] Same priority model as 3, so chains and tasks are comparable.
-- [ ] Extension point for external task sources (swarm), no swarm logic yet.
-- [ ] **Emergency / reflex tier** above all normal priorities: water bucket clutch
-      (`MLGBucketFallChain`), running from creepers (`MobDefenseChain`), escaping lava /
-      putting out fire (`WorldSurvivalChain`), etc.
-      Today these are magic numbers on the same scale as normal work
-      (MLG / lava / fire 100, creeper `50 + fuse * 50`, other defense 60–80,
-      unstuck 55, food 55, user tasks 50), so a high user priority could collide.
-  - [ ] Separate priority tiers (e.g. EMERGENCY > SURVIVAL > USER/PLAN > IDLE);
-        a lower tier can never outrank a higher one, priorities only compete within a tier.
-  - [ ] Emergencies preempt immediately: no hysteresis, no commitment, evaluated every tick.
-  - [ ] Interrupted tasks resume cleanly afterwards (state kept, `onStop`/`reset` contract).
-  - [ ] Emergency tasks themselves can't be interrupted until done (today `ITaskCanForce`),
-        except by another emergency.
-  - [ ] Thresholds/values configurable (see 1).
-- [ ] **Priority scale for hundreds of tasks.** A bigger number range alone doesn't
-      prevent conflicts (`double` already has plenty); the conflicts come from
-      hand-picked absolute numbers. Instead:
-  - [ ] Priority = composite key compared lexicographically:
-        `(tier, inherited parent priority, local score, tie-breaker)`.
-  - [ ] Local score normalised (e.g. 0..1) from the task's calculator × a configurable weight,
-        so tasks never have to know each other's numbers.
-  - [ ] Siblings only compete with siblings; across branches the inherited part decides (see 3c).
-  - [ ] Deterministic tie-breaker (e.g. currently running task wins, then stable id)
-        so equal priorities don't cause flip-flopping.
-  - [ ] Debug view / log of the top N candidates with their key parts, to find conflicts.
+Design and details: `docs/task-architecture.md` (there this is step 4, with 4a–4d). Branch `feature/scheduler`.
+- [x] 4a Scheduler core: `TaskSource`s propose (tier, score, reason), pure `Scheduler` decides and can be replayed,
+      first services, `@tasks`, `scheduler.*` settings (checked in game).
+- [x] 4b Services instead of side effects: eating, mob defense reflexes, world survival, chorus fruit (checked in game).
+- [x] 4c-1 `BotState`: one owner for the use key and for the interaction pause (checked in game).
+- [x] 4c-2 `BotState` flags and task hints instead of chain-to-chain calls (checked in game; bed cycle and mob defense
+      inside a portal not).
+- [x] 4d Chains renamed to sources (package `sources`; display names in logs and settings keys unchanged).
+- [x] **Emergency tier**: EMERGENCY > SURVIVAL > NORMAL > IDLE, a lower tier never wins; fixed rank fall > lava > fire >
+      creeper; preempts at once, no hysteresis, no commitment; only another emergency interrupts one.
+- [x] Interrupted tasks resume cleanly (state kept, `StopReason.INTERRUPTED`).
+- [x] Ties: the running source wins, then registration order; all candidates with their keys are logged (`@tasks`).
+- [x] No inherited priority and no priority on tasks (decision 5); scores only compete inside a tier.
+- [ ] Weights and thresholds per source as settings (`enabled` + `weight`, decision 1); today only the limits in
+      `scheduler.*` are settings, the scores are constants.
+- [ ] `switchMargin` > 0 once the SURVIVAL scores are spread out (20 % would keep mob defense from interrupting food).
+- [ ] Extension point for external task sources (swarm): a source registers itself with the runner, nothing more yet.
+- [ ] Left in `propose()`: MLG water scooping, pouring the extinguish water, the unstuck presses.
+- [ ] Extinguish without a full bucket: stood 14 s trying to reach water 3 blocks below (2026-11-29).
+- [ ] Low health and a meal that is too dangerous: flee first, then eat (with 2 HP a hit during the meal kills).
+- [ ] `getClosestFusingCreeper` never updates `worstSafety`, so it returns the last creeper, not the worst.
+- [ ] `TaskRunner.tick` returns early when not in game, so `autoReconnect` (`DeathMenuService`) never gets to run.
 
 ### 6. Swarm (later)
 Each bot is its own client, so the blocker is communication, not the runner.

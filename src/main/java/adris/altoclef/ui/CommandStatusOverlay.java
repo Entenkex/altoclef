@@ -26,8 +26,8 @@ public class CommandStatusOverlay {
 
     public void render(AltoClef mod, DrawContextWrapper context) {
         List<Task> tasks = Collections.emptyList();
-        if (mod.getTaskRunner().getCurrentTaskChain() != null) {
-            tasks = mod.getTaskRunner().getCurrentTaskChain().getTasks();
+        if (mod.getTaskRunner().getCurrentTaskSource() != null) {
+            tasks = mod.getTaskRunner().getCurrentTaskSource().getTasks();
         }
         if (paused && !mod.isPaused()) {
             runningSince = Instant.now().minusMillis(pausedTime).toEpochMilli();

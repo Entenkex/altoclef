@@ -5,6 +5,8 @@ Status: **design agreed** (decisions in section 7), no code yet. Branch `feature
 
 ## 1. What exists today
 
+(Before the scheduler: "chains" are called sources since step 4d.)
+
 ### 1.1 Runner and chains
 
 | Part | What it does | Problems |
@@ -458,8 +460,8 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 4a ✓ (checked in game) | **Scheduler core**: `tasksystem.scheduler` (`Tier`, `Priority`, `Proposal`, `Scheduler` with `replay`), chains propose instead of returning a float, emergency preemption with fixed rank, commitment between sources (capped), linger against flip-flop, PreEquip / PlayerInteractionFix / DeathMenu as `BackgroundService`s, `@tasks`, `scheduler.*` settings. Details below | `feature/scheduler` |
 | 4b ✓ (checked in game) | Side effects out of `propose()` into services: `EatingService`, `MobDefenseService` (shield, force field, punching fire), `WorldSurvivalService` (drowning, portal pause), `ChorusFruitService` | ″ |
 | 4c-1 ✓ (checked in game) | `BotState` with one owner for the use key (`UseKeyArbiter`: eating vs. shield) and for the interaction pause (`InteractionPause`) | ″ |
-| 4c-2 (built, in-game check open) | `BotState` flags replace the remaining chain-to-chain calls; hints (2.3a) | ″ |
-| 4d | Rename chains to sources (own commit, no behaviour change, display names kept for the logs) | ″ |
+| 4c-2 ✓ (checked in game) | `BotState` flags replace the remaining chain-to-chain calls; hints (2.3a) | ″ |
+| 4d ✓ | Chains renamed to sources (`TaskChain` → `TaskSource`, package `sources`, …; display names, log fields and settings keys kept) | ″ |
 | 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |

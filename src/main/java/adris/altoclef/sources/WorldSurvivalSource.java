@@ -1,4 +1,4 @@
-package adris.altoclef.chains;
+package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.DoToClosestBlockTask;
@@ -27,14 +27,14 @@ import net.minecraft.util.math.Direction;
 
 import java.util.Optional;
 
-public class WorldSurvivalChain extends SingleTaskChain {
+public class WorldSurvivalSource extends SingleTaskSource {
 
     private final TimerGame wasInLavaTimer = new TimerGame(1);
     private final WorldSurvivalService service = new WorldSurvivalService();
 
     private BlockPos _extinguishWaterPosition;
 
-    public WorldSurvivalChain(TaskRunner runner) {
+    public WorldSurvivalSource(TaskRunner runner) {
         super(runner);
         runner.addService(service);
     }

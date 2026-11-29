@@ -13,12 +13,12 @@ public class PauseCommand extends Command {
     protected void call(AltoClef mod, ArgParser parser) {
         if (mod.isPaused()) {
             log("Bot is already paused!");
-        } else if (!mod.getUserTaskChain().isActive()) {
+        } else if (!mod.getUserTaskSource().isActive()) {
             log("Bot has no current task!");
         } else {
-            mod.setStoredTask(mod.getUserTaskChain().getCurrentTask());
+            mod.setStoredTask(mod.getUserTaskSource().getCurrentTask());
             mod.setPaused(true);
-            mod.getUserTaskChain().stop();
+            mod.getUserTaskSource().stop();
             mod.getTaskRunner().disable();
             log("Pausing Bot and time");
         }
