@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30, nothing built yet. Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P2 are built (4.1 to 4.4). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -136,18 +136,36 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   check (0.7 s); recipes, ways and ingredients are remembered, and Baritone's context is made once per question instead of per block. **For P2**: the finder's answers have to be kept for a while, it plans every few ticks.
 - Limits: one way for the whole amount, no sharing; what is needed twice in an estimate counts as there twice.
 
-### 4.3 P2a: processes mine and craft (built, not seen in game)
+### 4.3 P2a: processes mine and craft (short check in game 2026-11-30 23:18)
 - `MineProcess` (L2): what was `MineOrCollectTask`, with pickaxe and dimension as requirements (`Requirements.tool`, `.dimension`; both fetched by the catalogue
   until P4). `MineAndCollectTask` is only the goal around it.
 - `CraftProcess` (L2, no `ResourceTask`): several recipes one after the other at the same table, exact totals. Ingredients are requirements, counted together with
   cursor and grid (`recipes/CraftNeeds`, pure, tested); while crafting something is only missing after 20 ticks, items are on the move. Done when the items are in
-  the inventory, cursor and grid are empty and the screen is closed. `CraftAtTableTask` opens the table (`DoStuffInContainerTask` as before).
+  the inventory, cursor and grid are empty and the screen is closed. `CraftAtTableTask` opens the table (`DoStuffInContainerTask`, only walks or places).
+- **The table is a requirement too** (from P6, user): met if one is in the inventory or worth walking to (`StationCosts`), decided before the start; under way only whether
+  there is one at all. First run (23:11): got from within, a second process crafted it in the 2x2 grid and the outer one kept emptying that.
 - `CraftInInventoryTask` / `CraftInTableTask` keep their names and move to L3: collect with the catalogue, then the process. So `@gamer`, squashers and
   `@recipes` go on as before, with the new crafting. Violations 27 → 23.
 - **Recipe book, exact**: one click puts in one craft, filled up only if that isn't too much (`CraftNeeds.fill`), then one shift-click. Before, it always filled up
   and what was made was taken piece by piece to the cursor, the rest stayed in the grid.
 - The 2x2 grid is emptied with the packet for closing the inventory, all at once (`StorageHelper.emptyPlayerCraftingGrid`), only with an empty cursor (before 1.17
   it would be dropped).
+
+### 4.4 P2b: the shopping list runs on offers (short check in game 2026-11-30 23:18)
+- `ShoppingListTask` plans with `planWithOffers`. MINE and CRAFT run `MineProcess` / `CraftProcess` for the way that was chosen, all else the catalogue task (also
+  obsidian: MINE, but without a block list). `@plan` shows that plan.
+- **"Any planks / bed / door"**: split into real recipes when the step starts, by what there is (`recipes/VariantSplit`). Exactly the planned wood: P4.
+- **Ways don't flip** (`planning/WayChoices`, pure): the chosen one stays unless it becomes impossible or another is at least 30 % and 100 ticks better. Changed only
+  between steps; in the middle of one only while what it looks for is unknown, after 200 ticks. A failed way is blocked for 5 minutes if there is another; after
+  3 failed steps the plain catalogue task takes over, as before.
+- **`planning/FinderCache`**: answers are kept for 40 ticks or 8 blocks, at most 2 old ones are asked again per plan (8 when a step ends).
+- A block the plan counts on as a station isn't broken to get one, unless it is the goal itself. Bookshelves and campfires are not mined (they drop
+  something else), fields not broken for seeds or carrots.
+- `CollectWheatTask` asks for as many hay blocks as it needs (it carries out the CROP way until P3).
+- First run: wheat from 1 hay block (chosen 128 ticks against 143 for the field, 127 in reality), 2x2 crafts in 6 ticks. Not seen: `plan_time` (runs too short), changing ways,
+  blocked ways, "any ..." recipes with several kinds.
+- Log: `way_choice` (with the offers that lost), `plan_step_failed`, `plan_time` once a minute (average and slowest plan).
+- Missing: lying items that match a step's result are only picked up by the mining process and for the goal (drops: P5).
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

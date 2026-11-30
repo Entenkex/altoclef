@@ -110,4 +110,12 @@ class PlanProgressTest {
         assertEquals(Change.KEEP, progress.update(plan(), false, false, 2));
         assertEquals(Change.WAIT, progress.update(plan(), true, false, 3));
     }
+
+    @Test
+    void afterAFailureTheNewPlanStartsAtOnce() {
+        progress.update(plan(IRON, INGOT), false, false, 0);
+        progress.abandon();
+        assertEquals(Change.STARTED, progress.update(plan(LOG, PICKAXE), false, false, 5));
+        assertEquals("log", active());
+    }
 }

@@ -70,6 +70,13 @@ public final class PlanProgress {
         start(plan);
     }
 
+    /** The running step can't be done. */
+    public void abandon() {
+        active = null;
+        following = List.of();
+        candidate = null;
+    }
+
     private Change start(ShoppingPlan plan) {
         active = plan.steps().get(0);
         following = plan.steps().subList(1, plan.steps().size());

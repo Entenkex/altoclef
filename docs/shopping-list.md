@@ -6,6 +6,9 @@ Status: **4a built** (planner + `@plan`), **4b built** (`@get` works through the
 fine, `@get torch` from coal. **Open:** a placed station nearby in game.
 **4c and 4d built** (sections 11 and 15; 4d checked in game, `@plancheck` open, 4c open). Branch `feature/shopping-list`.
 
+Since P2 of `docs/procurement.md` the plan chooses between several ways (offers), and mining and crafting steps run their own process; sections 8 and 11
+still hold otherwise.
+
 ## 1. Why
 
 `@get` works on demand: `CollectRecipeCataloguedResourcesTask` looks at one recipe, every tick, and returns the first

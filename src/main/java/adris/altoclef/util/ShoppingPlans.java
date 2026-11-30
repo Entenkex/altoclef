@@ -7,6 +7,7 @@ import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.planning.StationCosts;
+import adris.altoclef.planning.WayChoices;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.util.helpers.ItemHelper;
@@ -42,25 +43,29 @@ public final class ShoppingPlans {
     private ShoppingPlans() {
     }
 
-    public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets) {
-        return plan(mod, targets, stations(mod, Map.of()), Set.of(), false);
-    }
-
-    public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
-                                    Set<String> ownStations, boolean keepTables) {
-        return planner(mod).plan(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables);
-    }
-
-    /** With all ways and what they cost here and now; only shown so far. */
+    /** With all ways and what they cost here and now. */
     public static ShoppingPlanner.Priced planWithOffers(AltoClef mod, List<ItemTarget> targets) {
-        return planner(mod).planWithOffers(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations(mod, Map.of()), way -> find(mod, way));
+        return planWithOffers(mod, targets, stations(mod, Map.of()), Set.of(), false, finder(mod), new WayChoices());
+    }
+
+    /**
+     * @param finder  see {@link #finder}
+     * @param choices what was chosen before
+     */
+    public static ShoppingPlanner.Priced planWithOffers(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
+                                                        Set<String> ownStations, boolean keepTables, Finder finder, WayChoices choices) {
+        return planner(mod).planWithOffers(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables, finder, choices);
+    }
+
+    /** What the trackers know, asked anew every time: a millisecond each, see {@link adris.altoclef.planning.FinderCache}. */
+    public static Finder finder(AltoClef mod) {
+        return way -> find(mod, way);
     }
 
     /** Blocks and crops the scanner knows. */
     private static Optional<Finder.Found> find(AltoClef mod, ResourceInfo way) {
         Block[] blocks = switch (way.kind()) {
-            case MINE -> TaskCatalogue.blocksToMine(way.name()).length > 0 ? TaskCatalogue.blocksToMine(way.name())
-                    : TaskCatalogue.alternativeBlocks(way.name());
+            case MINE -> TaskCatalogue.minedBlocks(way.name());
             case CROP -> TaskCatalogue.cropBlocks(way.name());
             default -> new Block[0];
         };
@@ -87,7 +92,7 @@ public final class ShoppingPlans {
 
     /** The nearest known block for a collecting step, as far as the bot can get there. */
     public static Optional<BlockPos> nearest(AltoClef mod, ShoppingPlan.Step step) {
-        Block[] blocks = TaskCatalogue.blocksToMine(step.name());
+        Block[] blocks = step.kind() == ResourceInfo.Kind.MINE ? TaskCatalogue.minedBlocks(step.name()) : TaskCatalogue.blocksToMine(step.name());
         if (blocks.length == 0) return Optional.empty();
         return mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), WorldHelper::canBreak, blocks);
     }

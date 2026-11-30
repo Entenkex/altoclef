@@ -27,9 +27,9 @@ public final class CatalogueRequirements implements RequirementProvider {
 
     private static Task get(ItemTarget target) {
         if (target.isCatalogueItem() || target.getMatches().length == 1) return TaskCatalogue.getItemTask(target);
-        // Any of several, the catalogue has to know them under one name.
+        // Any of several: as the recipes do.
         Set<String> items = new HashSet<>();
         for (Item item : target.getMatches()) items.add(MinecraftItemIds.id(item));
-        return RegistryCrafting.anyOf(items, target.getTargetCount()).map(any -> (Task) TaskCatalogue.getItemTask(any)).orElse(null);
+        return RegistryCrafting.oneOf(items, target.getTargetCount()).map(any -> (Task) TaskCatalogue.getItemTask(any)).orElse(null);
     }
 }

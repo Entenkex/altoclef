@@ -51,6 +51,7 @@ import adris.altoclef.tasks.L3_Goals.squashed.CataloguedResourceTask;
 import adris.altoclef.util.*;
 import adris.altoclef.util.helpers.ItemHelper;
 import net.minecraft.block.Block;
+import net.minecraft.block.CropBlock;
 import net.minecraft.block.MapColor;
 import net.minecraft.entity.mob.*;
 import net.minecraft.entity.passive.*;
@@ -553,7 +554,7 @@ public class TaskCatalogue {
             crafted("jukebox", Items.JUKEBOX);
             crafted("note_block", Items.NOTE_BLOCK);
             crafted("redstone_lamp", Items.REDSTONE_LAMP);
-            crafted("bookshelf", Items.BOOKSHELF);
+            crafted("bookshelf", Items.BOOKSHELF).dontMineIfPresent(); // drops books
             crafted("loom", Items.LOOM);
             {
                 String g = "glass";
@@ -562,8 +563,8 @@ public class TaskCatalogue {
             simple("carved_pumpkin", Items.CARVED_PUMPKIN, count -> new CarveThenCollectTask(Items.CARVED_PUMPKIN, count, Blocks.CARVED_PUMPKIN, Items.PUMPKIN, Blocks.PUMPKIN, Items.SHEARS)).uses("pumpkin").needsTool("shears");
             crafted("jack_o_lantern", Items.JACK_O_LANTERN);
             crafted("target", Items.TARGET);
-            crafted("campfire", Items.CAMPFIRE);
-            crafted("soul_campfire", Items.SOUL_CAMPFIRE);
+            crafted("campfire", Items.CAMPFIRE).dontMineIfPresent(); // drops charcoal
+            crafted("soul_campfire", Items.SOUL_CAMPFIRE).dontMineIfPresent(); // drops soul soil
             crafted("soul_torch", Items.SOUL_TORCH);
             {
                 crafted("smoker", Items.SMOKER);
@@ -781,8 +782,16 @@ public class TaskCatalogue {
     public static Block[] alternativeBlocks(String name) {
         CataloguedResource resource = nameToResourceTask.get(name);
         if (resource == null) return new Block[0];
-        return resource._alsoMined.length > 0 ? resource._alsoMined
-                : resource._mineIfPresent ? ItemHelper.itemsToBlocks(resource._targets) : new Block[0];
+        if (resource._alsoMined.length > 0) return resource._alsoMined;
+        // Seeds and carrots are no reason to break a field.
+        return !resource._mineIfPresent ? new Block[0] : Arrays.stream(ItemHelper.itemsToBlocks(resource._targets))
+                .filter(block -> !(block instanceof CropBlock)).toArray(Block[]::new);
+    }
+
+    /** What a MINE step of this entry mines: its own blocks or {@link #alternativeBlocks}. */
+    public static Block[] minedBlocks(String name) {
+        Block[] own = blocksToMine(name);
+        return own.length > 0 ? own : alternativeBlocks(name);
     }
 
     /** The crops an entry is harvested from. */

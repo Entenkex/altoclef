@@ -43,7 +43,8 @@ public class CollectWheatTask extends ResourceTask {
             return RegistryCrafting.craftTaskUsing(Items.WHEAT, _count, Items.HAY_BLOCK);
         }
         if (mod.getBlockScanner().anyFound(Blocks.HAY_BLOCK) || mod.getEntityTracker().itemDropped(Items.HAY_BLOCK)) {
-            return new MineAndCollectTask(Items.HAY_BLOCK, 99999999, new Block[]{Blocks.HAY_BLOCK}, MiningRequirement.HAND);
+            int hay = (int) Math.ceil((_count - mod.getItemStorage().getItemCount(Items.WHEAT)) / 9.0);
+            return new MineAndCollectTask(Items.HAY_BLOCK, hay, new Block[]{Blocks.HAY_BLOCK}, MiningRequirement.HAND);
         }
         // Collect wheat
         return new CollectCropTask(new ItemTarget(Items.WHEAT, _count), new Block[]{Blocks.WHEAT}, Items.WHEAT_SEEDS);

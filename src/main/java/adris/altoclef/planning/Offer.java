@@ -13,4 +13,11 @@ public record Offer(ResourceInfo way, String recipe, int count, double cost, boo
     public boolean isPossible() {
         return !Double.isInfinite(cost);
     }
+
+    /** For log and chat. */
+    public String describe() {
+        String costs = isPossible() ? String.valueOf(Math.round(cost)) : "not possible";
+        String from = recipe == null ? "" : " " + (recipe.startsWith("minecraft:") ? recipe.substring("minecraft:".length()) : recipe);
+        return way.kind().name().toLowerCase(java.util.Locale.ROOT) + from + " " + costs + (known || !isPossible() ? "" : " (search)");
+    }
 }

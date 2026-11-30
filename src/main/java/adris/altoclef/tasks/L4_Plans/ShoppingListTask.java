@@ -7,14 +7,23 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.mining.PathEstimate;
 import adris.altoclef.planning.CollectOrder;
+import adris.altoclef.planning.FinderCache;
+import adris.altoclef.planning.Offer;
 import adris.altoclef.planning.PlanProgress;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
+import adris.altoclef.planning.ShoppingPlanner;
+import adris.altoclef.planning.WayChoices;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
+import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.tasks.L2_Processes.construction.TakeBlockAlongTask;
 import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.util.CraftTarget;
+import adris.altoclef.util.Dimension;
+import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.MinecraftItemIds;
 import adris.altoclef.util.ShoppingPlans;
@@ -38,8 +47,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.Set;
 
 /**
- * Gets items by working through a shopping list (docs/shopping-list.md): one step after the other, each with the
- * catalogue task that could do it anyway. The plan is made anew all the time, {@link PlanProgress} decides what to do
+ * Gets items by working through a shopping list (docs/shopping-list.md): one step after the other, mining and crafting with their
+ * process for the way that was chosen, the rest with the catalogue task (docs/procurement.md). The plan is made anew all the time, {@link PlanProgress} decides what to do
  * with it. Anything that doesn't work out falls back to the plain catalogue task, which finds its own way.
  */
 @TaskLayer(Layer.L4)
@@ -66,7 +75,20 @@ public class ShoppingListTask extends ResourceTask {
     /** Counted as available as long as the step runs, else walking away from the table would change the plan. */
     private Set<String> stations = Set.of();
     private ShoppingPlan plan;
-    private ResourceTask stepTask;
+    private Task stepTask;
+    private final WayChoices choices = new WayChoices();
+    private FinderCache finder;
+    /** What can be got in more than one way. */
+    private Set<String> severalWays = Set.of();
+    /** Renewed old answers of the finder per plan: while a step runs, when it ends. */
+    private static final int RENEWALS = 2, RENEWALS_BETWEEN = 8;
+    /** Failed steps, after that the plan is given up. */
+    private static final int MAX_FAILED = 3;
+    private int failedSteps;
+    private static final int MEASURE_TICKS = 1200;
+    private long nextMeasure = MEASURE_TICKS;
+    private int plansMade;
+    private long planNanos, slowestPlan;
     private Task fallback;
     /** Close by and may be taken along → where. */
     private final Map<String, BlockPos> stationsHere = new HashMap<>();
@@ -96,7 +118,7 @@ public class ShoppingListTask extends ResourceTask {
      * The shopping list if the planner can work everything out (and is enabled), otherwise the plain catalogue task.
      */
     public static Task getItems(AltoClef mod, List<ItemTarget> goals) {
-        if (mod.getModSettings().shouldUseShoppingList() && ShoppingPlans.plan(mod, goals).isComplete()) {
+        if (mod.getModSettings().shouldUseShoppingList() && ShoppingPlans.planWithOffers(mod, goals).plan().isComplete()) {
             return new ShoppingListTask(goals);
         }
         return plain(goals);
@@ -110,9 +132,42 @@ public class ShoppingListTask extends ResourceTask {
     @Override
     protected void onResourceStart(AltoClef mod) {
         // Also after an interruption: the step goes on, its target is the total in the inventory.
-        if (plan == null) plan = ShoppingPlans.plan(mod, goals);
+        if (plan == null) plan = makePlan(mod, ShoppingPlans.stations(mod, usedStations), Set.of(), false, true);
         protectPlannedItems(mod);
         nextPlan = 0;
+    }
+
+    private ShoppingPlan makePlan(AltoClef mod, Set<String> stations, Set<String> ownStations, boolean keepTables, boolean between) {
+        if (finder == null) finder = new FinderCache(ShoppingPlans.finder(mod));
+        long start = System.nanoTime();
+        Vec3d pos = mod.getPlayer().getPos();
+        finder.update(ticks, pos.x, pos.y, pos.z, between ? RENEWALS_BETWEEN : RENEWALS);
+        choices.update(ticks, between);
+        ShoppingPlanner.Priced priced = ShoppingPlans.planWithOffers(mod, goals, stations, ownStations, keepTables, finder, choices);
+        severalWays = priced.offers().keySet();
+        measure(System.nanoTime() - start);
+        for (WayChoices.Change change : choices.changes()) {
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("item", change.name());
+            fields.put("from", change.from() == null ? null : change.from().name());
+            fields.put("to", change.to().describe());
+            fields.put("offers", change.offers().stream().map(Offer::describe).toList());
+            Diagnostics.note("way_choice", "Get " + change.name() + ": " + change.to().describe(), fields);
+        }
+        return priced.plan();
+    }
+
+    private void measure(long nanos) {
+        plansMade++;
+        planNanos += nanos;
+        slowestPlan = Math.max(slowestPlan, nanos);
+        if (ticks < nextMeasure) return;
+        nextMeasure = ticks + MEASURE_TICKS;
+        Diagnostics.note("plan_time", plansMade + " plans", Map.of("plans", plansMade, "averageMs", Math.round(planNanos / 1e4 / plansMade) / 100.0,
+                "slowestMs", Math.round(slowestPlan / 1e4) / 100.0));
+        plansMade = 0;
+        planNanos = 0;
+        slowestPlan = 0;
     }
 
     /**
@@ -169,7 +224,7 @@ public class ShoppingListTask extends ResourceTask {
             else countPlacedStation(mod);
             // On a trip it is too late to get wood for a table to take along.
             boolean onTrip = !finished && progress.active().map(ShoppingPlan.Step::isTrip).orElse(false);
-            plan = ShoppingPlans.plan(mod, goals, stations, stationsHere.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone);
+            plan = makePlan(mod, stations, stationsHere.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone, stepTask == null || finished);
             tripDone |= onTrip;
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
             // Of what can be collected now, the closest first. Not while a step runs, that would turn it around.
@@ -236,7 +291,7 @@ public class ShoppingListTask extends ResourceTask {
         Optional<ShoppingPlan.Step> step = plan.steps().stream().filter(s -> s.name().equals(detourName)).findFirst();
         if (step.isEmpty()) return;
         // Only what is right there, not the whole amount from somewhere else.
-        long there = mod.getBlockScanner().getKnownLocations(TaskCatalogue.blocksToMine(detourName)).stream()
+        long there = mod.getBlockScanner().getKnownLocations(TaskCatalogue.minedBlocks(detourName)).stream()
                 .filter(other -> other.isWithinDistance(detourPos, DETOUR_VEIN)).count();
         if (there == 0) return;
         interrupted = running;
@@ -331,7 +386,7 @@ public class ShoppingListTask extends ResourceTask {
         stepStarted = ticks;
         ShoppingPlan.Step step = progress.active().orElseThrow();
         int have = mod.getItemStorage().getItemCountInventoryOnly(itemsOf(step.key()));
-        stepTask = TaskCatalogue.getItemTask(step.name(), have + step.count());
+        stepTask = taskFor(mod, step, have + step.count());
         if (stepTask == null) {
             giveUp("no task for " + step.name());
             return;
@@ -351,6 +406,24 @@ public class ShoppingListTask extends ResourceTask {
         Diagnostics.note("plan_step", "Plan: " + text, fields);
     }
 
+    /** Mining and crafting by their process, all other ways by the catalogue task. */
+    private static Task taskFor(AltoClef mod, ShoppingPlan.Step step, int total) {
+        Item[] items = itemsOf(step.key());
+        if (step.kind() == ResourceInfo.Kind.MINE && step.uses().isEmpty() && step.tools().isEmpty()) {
+            Block[] blocks = TaskCatalogue.minedBlocks(step.name());
+            // Without any its own task knows how (obsidian).
+            if (blocks.length > 0 && items.length > 0) {
+                return new MineProcess(blocks, new ItemTarget[]{new ItemTarget(items, total)}, MiningRequirement.values()[step.tier()],
+                        step.dimension() == null ? null : Dimension.valueOf(step.dimension()));
+            }
+        }
+        if (step.kind() == ResourceInfo.Kind.CRAFT && step.recipe() != null) {
+            List<CraftTarget> crafts = RegistryCrafting.craftTargets(mod, items, step.recipe(), step.count());
+            if (!crafts.isEmpty()) return new CraftProcess(crafts);
+        }
+        return TaskCatalogue.getItemTask(step.name(), total);
+    }
+
     private Task giveUp(String why) {
         Debug.logWarning("Shopping list given up, " + why);
         Diagnostics.note("plan_fallback", "Plan given up: " + why, Map.of("why", why));
@@ -361,10 +434,24 @@ public class ShoppingListTask extends ResourceTask {
 
     @Override
     protected void onChildFailed(Task child, Failure childFailure) {
-        // A step that can't be done: the plain task may know another way. If that fails too, so do we.
         if (child == takeAlong) takeAlong = null;
-        else if (fallback == null && child == stepTask) giveUp("step failed: " + childFailure.detail());
+        else if (fallback == null && child == stepTask) stepFailed(childFailure);
         else super.onChildFailed(child, childFailure);
+    }
+
+    /** Another way, as long as there is one. If nothing helps, the plain task may know one, and if that fails too, so do we. */
+    private void stepFailed(Failure why) {
+        ShoppingPlan.Step step = progress.active().orElse(null);
+        if (step == null || ++failedSteps >= MAX_FAILED) {
+            giveUp("step failed: " + why.detail());
+            return;
+        }
+        Diagnostics.note("plan_step_failed", step.name() + " failed: " + why.detail(), Map.of("step", step.name(), "kind", step.kind().name(), "why", why.detail()));
+        if (severalWays.contains(step.name())) choices.block(step.name(), step.kind());
+        progress.abandon();
+        stepTask = null;
+        onDetour = false;
+        nextPlan = 0;
     }
 
     @Override

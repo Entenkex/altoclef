@@ -5,10 +5,13 @@ import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.recipes.CraftDepth;
+import adris.altoclef.recipes.Ingredient;
 import adris.altoclef.recipes.IngredientResolver;
 import adris.altoclef.recipes.Recipe;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.recipes.Station;
+import adris.altoclef.recipes.VariantFamily;
+import adris.altoclef.recipes.VariantSplit;
 import adris.altoclef.tasks.L3_Goals.resources.CraftInInventoryTask;
 import adris.altoclef.tasks.L3_Goals.ResourceTask;
 import adris.altoclef.tasks.L3_Goals.resources.CraftInTableTask;
@@ -16,13 +19,16 @@ import adris.altoclef.tasks.L2_Processes.smelting.SmeltInFurnaceTask;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 /**
@@ -114,6 +120,43 @@ public final class RegistryCrafting {
     }
 
     /**
+     * The crafts of a plan's step, with totals to have in the inventory.
+     *
+     * @param recipe recipe id, or {@code any:...}: any of the outputs, whatever there is material for
+     * @param count  how many more
+     * @return empty if a recipe can't be used
+     */
+    public static List<CraftTarget> craftTargets(AltoClef mod, Item[] outputs, String recipe, int count) {
+        RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
+        Set<String> ids = new TreeSet<>();
+        for (Item output : outputs) ids.add(MinecraftItemIds.id(output));
+        Map<Recipe, Integer> crafts = new LinkedHashMap<>();
+        if (recipe.startsWith("any:")) {
+            List<Recipe> variants = VariantFamily.sameLayout(registry, ids, Station.CRAFTING);
+            if (variants.isEmpty()) return List.of();
+            crafts.putAll(VariantSplit.split(variants, variants.get(0).craftsFor(count), inventoryAndGrid(mod)));
+        } else {
+            for (String id : ids) {
+                registry.byOutput(id, Station.CRAFTING).stream().filter(r -> r.id().equals(recipe)).findFirst()
+                        .ifPresent(r -> crafts.put(r, r.craftsFor(count)));
+            }
+        }
+        Map<String, Integer> inventory = inventory(mod);
+        Map<String, Integer> totals = new HashMap<>();
+        List<CraftTarget> result = new ArrayList<>();
+        for (Map.Entry<Recipe, Integer> entry : crafts.entrySet()) {
+            Recipe made = entry.getKey();
+            int total = totals.merge(made.output().item(), inventory.getOrDefault(made.output().item(), 0) + entry.getValue() * made.output().count(),
+                    (before, more) -> before + entry.getValue() * made.output().count());
+            // Whatever the recipe takes, the plan has seen to it that there is enough.
+            Optional<CraftTarget> target = CraftTarget.of(made, total);
+            if (target.isEmpty()) return List.of();
+            result.add(target.get());
+        }
+        return result;
+    }
+
+    /**
      * @return a furnace task for {@code count} of {@code output}, or null if no furnace recipe can be used.
      * Between several inputs (raw copper / copper ore) the inventory decides.
      */
@@ -144,6 +187,13 @@ public final class RegistryCrafting {
     /** How to collect any of {@code items} (the materials of "any bed"), see {@link IngredientResolver#anyOf}. */
     public static Optional<ItemTarget> anyOf(Set<String> items, int count) {
         return resolver().anyOf(items).flatMap(RegistryCrafting::toItemTarget).map(target -> target.isCatalogueItem()
+                ? new ItemTarget(target.getCatalogueName(), count)
+                : new ItemTarget(target.getMatches(), count));
+    }
+
+    /** How to collect what may be any of {@code items} in a recipe. */
+    public static Optional<ItemTarget> oneOf(Set<String> items, int count) {
+        return resolver().resolve(new Ingredient(items, "")).flatMap(RegistryCrafting::toItemTarget).map(target -> target.isCatalogueItem()
                 ? new ItemTarget(target.getCatalogueName(), count)
                 : new ItemTarget(target.getMatches(), count));
     }

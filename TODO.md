@@ -468,10 +468,10 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
     and recipe click then undo each other or client and server disagree. Screens are not logged, so whether the table itself
     opened and closed can't be seen (the log shows no reopening before 3785).
   - Goes with the intents of 11; log screen changes and cursor content.
-  - P2a (`docs/procurement.md` 4.3): the grid is filled for exactly as many as needed, then shift-clicked. **In-game check open.**
+  - P2a (`docs/procurement.md` 4.3): the grid is filled for exactly as many as needed, then shift-clicked. Run 23:18: 3 tools at a table without a loop; four at once (`@gamer`) open.
 - [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
       after placing starts, ~25 ticks each; again in run 14:48 (828–862). At 21372 the speedrun then switched to mining and back ("Forcing timer").
-      P2a: placing belongs to the craft process, the grid is emptied before and all at once. **In-game check open.**
+      P2a: placing belongs to the craft process, the grid is emptied before and all at once. Run 23:18: placed and opened in 14 ticks, nothing in between.
 - [ ] **The step doesn't use what the plan meant it to** (run 14:48, `@get wooden_door` with one oak and one birch log): the plan had made the table
       of birch (tick 674, 812 "uses birch_planks 4"), so that oak stays for the door. The crafting task took the 4 oak planks (it takes
       what there is most of), so the plan needed another log (881–977, ~100 ticks). `Step.uses` has to reach the task that carries it out.
@@ -505,10 +505,15 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
   - Code: the heading is judged along one line of 160 blocks, checked every 300 ticks; Baritone gets a goal 400 blocks ahead and goes there as it likes.
     Water costs it 9.1 per block against 3.6 sprinting, so it swims wherever the way around is more than 2.5 times as long.
   - Guess: both add up. To look at: waypoints on land instead of one far goal, a higher cost of water (13), boats; log the water share.
-- [ ] **Mines a whole hay bale stack for one wheat** (same run, 6169–6370): 10 hay blocks, 3 picked up, one would have done. `CollectWheatTask` asks for 99999999 hay, so
-      "enough drops are lying there" is never true (`DropOrMine`). One of many wrong amounts, goes with the new procurement (`docs/procurement.md`).
+- [x] **Mines a whole hay bale stack for one wheat** (same run, 6169–6370): 10 hay blocks, 3 picked up, one would have done. `CollectWheatTask` asks for 99999999 hay, so
+      "enough drops are lying there" is never true (`DropOrMine`). P2b, run 23:18: 1 hay block for 1 wheat. One of many wrong amounts, goes with the new procurement (`docs/procurement.md`).
 - [x] (P0 of `docs/procurement.md`, checked in game) **The block scanner goes through chunks only diagonally** (code, `BlockScanner.rescan`: the 4 neighbours are x±1 and z±1 together): from one place it
       reaches only every second chunk, like the black squares of a chess board. Walking into the next chunk swaps the colour, standing still doesn't.
+- [ ] **Stands 100 ticks before a table it can't click** (run 2026-11-30 23:18, ticks 1321–1422): `InteractWithBlockTask` at a table about 5 blocks above, then "Move away"
+      and it works at once.
+- [ ] **Mob defense keeps control without a task for 100 ticks** (same run, 2492–2592, dump t2592): "dodge_projectiles", lingering, nothing done, HP 9.2, the user task waits.
+- [ ] **A log too few** (same run, 656–800): without the list the table takes the planks collected for the pickaxe, another log has to be fetched. Goes with P4 (the plan
+      counts the table).
 - [ ] **Containers are never used to get items** (code): `ResourceTask.allowContainers` is false and nobody sets it true, so the "container" strategy is dead.
 - Not covered by the run at 13:04: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 

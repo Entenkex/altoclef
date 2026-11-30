@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Works out everything that is needed for some goals: raw materials, intermediate items, pickaxes, stations and fuel,
@@ -106,39 +107,46 @@ public final class ShoppingPlanner {
      */
     public ShoppingPlan plan(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations,
                              Collection<String> ownStations, boolean keepTables) {
-        ShoppingPlan plan = planOnce(goals, inventory, nearbyStations);
-        if (!plan.isComplete() || !plan.needsTableForTrip(ownStations.contains(CRAFTING_TABLE))) return plan;
+        return plan(goals, inventory, nearbyStations, ownStations, keepTables, () -> new Run(inventory, nearbyStations, null, null)).plan();
+    }
+
+    private Priced plan(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations,
+                        Collection<String> ownStations, boolean keepTables, Supplier<Run> runs) {
+        Run run = runs.get();
+        ShoppingPlan plan = planOnce(goals, inventory, nearbyStations, run);
+        Priced priced = new Priced(plan, run.considered);
+        if (!plan.isComplete() || !plan.needsTableForTrip(ownStations.contains(CRAFTING_TABLE))) return priced;
         // Make a table for crafting in the cave, but don't go for wood only because of that.
         int tables = 1;
         List<Goal> withTables = new ArrayList<>(goals);
         withTables.add(new Goal(byItem.containsKey(CRAFTING_TABLE) ? byItem.get(CRAFTING_TABLE).name() : null,
                 Set.of(CRAFTING_TABLE), tables));
-        ShoppingPlan equipped = planOnce(withTables, inventory, nearbyStations);
-        if (!equipped.isComplete() || !keepTables && !plan.raw().keySet().containsAll(equipped.raw().keySet())) return plan;
+        ShoppingPlan equipped = planOnce(withTables, inventory, nearbyStations, runs.get());
+        if (!equipped.isComplete() || !keepTables && !plan.raw().keySet().containsAll(equipped.raw().keySet())) return priced;
         ShoppingPlan early = equipped.craftFirst(CRAFTING_TABLE, inventory, nearbyStations);
         // Not a goal: it is used on the way.
         Map<String, Integer> delivers = new TreeMap<>(early.delivers());
         delivers.computeIfPresent(CRAFTING_TABLE, (key, count) -> count > tables ? Integer.valueOf(count - tables) : null);
-        return new ShoppingPlan(early.steps(), delivers, early.problems(), tables);
+        return new Priced(new ShoppingPlan(early.steps(), delivers, early.problems(), tables), run.considered);
     }
 
     /**
      * A plan that chooses between all ways by their cost.
      *
-     * @param offers name → what was considered where there was a choice, the chosen one first
+     * @param offers name → what was considered where there was a choice, the cheapest first
      */
     public record Priced(ShoppingPlan plan, Map<String, List<Offer>> offers) {
     }
 
-    /** Like {@link #plan}, but with every way there is. Not carried out yet (docs/procurement.md, P1). */
+    /** Like {@link #plan}, but with every way there is (docs/procurement.md). */
     public Priced planWithOffers(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder) {
-        Run run = new Run(inventory, nearbyStations, finder);
-        ShoppingPlan plan = planOnce(goals, inventory, nearbyStations, run);
-        return new Priced(plan, run.considered);
+        return planWithOffers(goals, inventory, nearbyStations, Set.of(), false, finder, new WayChoices());
     }
 
-    private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations) {
-        return planOnce(goals, inventory, nearbyStations, new Run(inventory, nearbyStations, null));
+    /** @param choices what was chosen before, kept up to date */
+    public Priced planWithOffers(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations,
+                                 Collection<String> ownStations, boolean keepTables, Finder finder, WayChoices choices) {
+        return plan(goals, inventory, nearbyStations, ownStations, keepTables, () -> new Run(inventory, nearbyStations, finder, choices));
     }
 
     private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations, Run run) {
@@ -267,6 +275,7 @@ public final class ShoppingPlanner {
 
         /** Null: only the way of the entry. */
         private final Finder finder;
+        private final WayChoices choices;
         private final Map<String, List<Offer>> considered = new TreeMap<>();
         private final Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
         private int estimates;
@@ -275,8 +284,9 @@ public final class ShoppingPlanner {
         /** The lowest place in the path a circle led back to. A price that depends on where it was asked from isn't kept. */
         private int circleTo = Integer.MAX_VALUE;
 
-        Run(Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder) {
+        Run(Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder, WayChoices choices) {
             this.finder = finder;
+            this.choices = choices;
             stations = new HashSet<>(nearbyStations);
             inventory.forEach((item, count) -> {
                 if (count <= 0) return;
@@ -355,7 +365,8 @@ public final class ShoppingPlanner {
             // Stable: with the same cost the way of the entry.
             offers.sort(Comparator.comparingDouble(Offer::cost));
             considered.putIfAbsent(info.name(), List.copyOf(offers));
-            return offers.get(0).isPossible() ? offers.get(0).way() : info;
+            Offer chosen = choices.choose(info.name(), offers);
+            return chosen.isPossible() ? chosen.way() : info;
         }
 
         /** What it would cost. Uses nothing up: what is needed twice in it counts as there twice. */
@@ -364,7 +375,7 @@ public final class ShoppingPlanner {
                 circleTo = Math.min(circleTo, placeInPath(way.name()));
                 return new Offer(way, null, count, Double.POSITIVE_INFINITY, false);
             }
-            if (++estimates > MAX_ESTIMATES) {
+            if (++estimates > MAX_ESTIMATES || choices.isBlocked(way) || isStationHere(way)) {
                 return new Offer(way, null, count, Double.POSITIVE_INFINITY, false);
             }
             path.push(way.name());
@@ -373,6 +384,11 @@ public final class ShoppingPlanner {
             } finally {
                 path.pop();
             }
+        }
+
+        /** The table the plan counts on isn't broken to get a table, unless a table is the goal. */
+        private boolean isStationHere(ResourceInfo way) {
+            return way.kind() == Kind.MINE && stations.contains(way.key()) && !path.isEmpty();
         }
 
         private Offer offerRecipe(ResourceInfo way, int count) {

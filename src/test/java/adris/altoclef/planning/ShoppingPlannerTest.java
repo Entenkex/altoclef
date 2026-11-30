@@ -626,6 +626,14 @@ class ShoppingPlannerTest {
 
     /** @param found stations at the start, not the bot's own */
     private static List<String> run(Map<String, Integer> start, Set<String> found, ShoppingPlanner.Goal... goals) {
+        return run(start, found, null, goals);
+    }
+
+    /** @param world null: without offers; what is known, the cost sways while walking around */
+    private static List<String> run(Map<String, Integer> start, Set<String> found, Map<String, Finder.Found> world, ShoppingPlanner.Goal... goals) {
+        WayChoices choices = new WayChoices();
+        Map<String, Integer> leftThere = new LinkedHashMap<>();
+        if (world != null) world.forEach((name, there) -> leftThere.put(name, there.amount()));
         Map<String, Integer> have = new java.util.TreeMap<>(start);
         Set<String> stations = new HashSet<>(found);
         Set<String> own = new HashSet<>();
@@ -637,7 +645,18 @@ class ShoppingPlannerTest {
         for (int tick = 0; tick < 100000; tick += 5) {
             Step running = progress.active().orElse(null);
             tripDone |= running != null && running.isTrip();
-            ShoppingPlan plan = planner().plan(List.of(goals), have, stations, own, tables && !tripDone);
+            ShoppingPlan plan;
+            if (world == null) {
+                plan = planner().plan(List.of(goals), have, stations, own, tables && !tripDone);
+            } else {
+                Step before = running;
+                choices.update(tick, before == null || amount(have, before.key()) >= target);
+                double sway = 1 + 0.2 * Math.sin(tick / 70.0);
+                Finder finder = way -> way.kind().fromRecipe() || leftThere.getOrDefault(way.name() + ":" + way.kind(), 0) <= 0 ? Optional.empty()
+                        : Optional.of(new Finder.Found(world.get(way.name() + ":" + way.kind()).cost() * (way.kind() == Kind.MINE ? sway : 2 - sway),
+                        leftThere.get(way.name() + ":" + way.kind())));
+                plan = planner().planWithOffers(List.of(goals), have, stations, own, tables && !tripDone, finder, choices).plan();
+            }
             tables = plan.tables() > 0;
             assertTrue(plan.isComplete(), () -> started + ": " + plan.problems());
             if (plan.steps().isEmpty()) return started;
@@ -667,6 +686,7 @@ class ShoppingPlannerTest {
                     own.clear();
                 }
                 have.merge(items(active.key()).get(0), 1, Integer::sum);
+                leftThere.computeIfPresent(active.name() + ":" + active.kind(), (key, left) -> left - 1);
                 continue;
             }
             // All at once; the uses of the step as started, the station from the inventory if there is none here.
@@ -728,6 +748,35 @@ class ShoppingPlannerTest {
         for (String once : List.of("log", "raw_iron", "iron_ingot", "crafting_table")) {
             assertEquals(1, count(started, once), () -> once + " in " + started);
         }
+    }
+
+    @Test
+    void wholeRunWithOffersTakesOneWay() {
+        Map<String, Finder.Found> world = Map.of("hay_block:MINE", new Finder.Found(300, 8), "wheat:CROP", new Finder.Found(260, 30));
+        List<String> started = run(Map.of(), TABLE, world, goal("wheat", 10));
+        assertEquals(started.size(), Set.copyOf(started).size(), started::toString);
+        List<String> hay = run(Map.of(), TABLE, Map.of("hay_block:MINE", new Finder.Found(200, 8)), goal("wheat", 10));
+        assertEquals(List.of("hay_block", "wheat"), hay);
+    }
+
+    @Test
+    void wholeRunWithOffersCollectsEverythingOnce() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(50, 20), "raw_iron:MINE", new Finder.Found(400, 12), "coal:MINE", new Finder.Found(300, 10));
+        List<String> started = run(Map.of(), Set.of(), world, goal("iron_pickaxe", 1), goal("iron_sword", 1), goal("bucket", 1));
+        for (String once : List.of("log", "raw_iron", "iron_ingot", "coal", "stone_pickaxe", "furnace")) {
+            assertEquals(1, count(started, once), () -> once + " in " + started);
+        }
+    }
+
+    @Test
+    void aBlockedWayIsNotTaken() {
+        WayChoices choices = new WayChoices();
+        Finder finder = way -> way.name().equals("hay_block") ? Optional.of(new Finder.Found(100, 10)) : Optional.empty();
+        choices.update(0, true);
+        assertEquals(Map.of("hay_block", 1), planner().planWithOffers(List.of(goal("wheat", 1)), Map.of(), TABLE, Set.of(), false, finder, choices).plan().raw());
+        choices.block("wheat", Kind.CRAFT);
+        choices.update(5, false);
+        assertEquals(Map.of("wheat", 1), planner().planWithOffers(List.of(goal("wheat", 1)), Map.of(), TABLE, Set.of(), false, finder, choices).plan().raw());
     }
 
     @Test
