@@ -80,6 +80,8 @@ processes above are touched; the rest goes with the slot actions (TODO 11).
 
 ## 3. Steps
 
+**From M2 on replaced by `docs/procurement.md`** (2026-11-30): crafting is P2, the plan's material P4, smelting to storing P6, the rest goes with the sources.
+
 Each compiles on all versions, has tests and an in-game check, and shortens `task-layer-violations.txt`.
 
 | Step | Content | Violations | Behaviour |

@@ -257,6 +257,9 @@ gathered in separate trips.
   - [ ] Order across dimensions (all nether things in one go), planning the portal.
 - [x] 4d Variant task (2.4c). Armor was moved to "Fleeing and gear" (user, 2026-11-30).
 
+- [ ] **Procurement** (next, agreed 2026-11-30): shopping list → trackers make offers → planner weighs the cost → one process with an exact amount.
+      Draft and steps P0–P7: [`docs/procurement.md`](docs/procurement.md). P0 first: the block scanner sees only every second chunk.
+
 ### 5. Task runner / scheduler (together with 3)
 Design and details: `docs/task-architecture.md` (there this is step 4, with 4a–4d). Branch `feature/scheduler`.
 - [x] 4a Scheduler core: `TaskSource`s propose (tier, score, reason), pure `Scheduler` decides and can be replayed,
@@ -355,7 +358,7 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 `BeatMinecraftTask` (portal and stronghold positions, bed spawn) and the home base setting.
 - [ ] One file per world/server (`altoclef/worlds/<id>.yml`, same YAML infrastructure as step 1); id from the
       singleplayer save name or the server address (+ dimension where needed).
-- [ ] Ownership: what belongs to others (protected areas, players, villages) and what the bot placed itself; not to protect it from the bot.
+- [ ] Ownership (also takes containers out of the offers, `docs/procurement.md`): what belongs to others (protected areas, players, villages) and what the bot placed itself; not to protect it from the bot.
 - [ ] Stored: world spawn, own spawn point / bed, nether + end portal locations (both sides), stronghold /
       end portal room, last death point (+ what was lost), home base, other places worth remembering.
 - [ ] Speedrun state (`BeatMinecraftTask` variables) read from / written to it, so a run can continue after
@@ -489,7 +492,23 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
   - Guess: the goal has no reachable land, so it waits for a path. See "panic strategies" in 9.
 - [ ] **Log noise**: "Blacklist" lines (783) and coordinate scores (about 5400 lines, 13:29–13:32) in `latest.log`; path estimate stats.
 - [ ] **Not logged**: attacker / damage source, screens, inventory around crafting (see above).
-- Not covered by this run: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
+- [ ] **Goes hungry on long searches** (run 15:33, `@get wheat`: 20 → 6 hunger in 200 s, nothing eaten, nothing in the inventory, stopped by hand).
+  - Shown: the Food source can't become active with the default settings: `minimumFoodAllowed` = 0, and it asks `foodScore < 0`. Only the food in
+    the inventory counts, not the hunger. So outside the speedrun nobody ever gets food.
+  - Decided: the inventory manager registers food (and worn tools, blocks, ...) on the shopping list, `docs/procurement.md` 2.5, P5b.
+- [ ] **Explores through water** (run 16:49, `@get wheat`: 89 of 280 s in water, two stretches).
+  - Shown: while exploring NNE (from tick 2887, score 1.00) 303 blocks in 96 s, about half the walking speed; the heading was not changed
+    again for 1921 ticks (a kept heading isn't logged, nor the water share of a heading).
+  - Shown: on the way to the hay (5522–5909) at y 62.6, about 2 blocks per second: not exploring, that is Baritone's path to a block.
+  - Code: the heading is judged along one line of 160 blocks, checked every 300 ticks; Baritone gets a goal 400 blocks ahead and goes there as it likes.
+    Water costs it 9.1 per block against 3.6 sprinting, so it swims wherever the way around is more than 2.5 times as long.
+  - Guess: both add up. To look at: waypoints on land instead of one far goal, a higher cost of water (13), boats; log the water share.
+- [ ] **Mines a whole hay bale stack for one wheat** (same run, 6169–6370): 10 hay blocks, 3 picked up, one would have done. `CollectWheatTask` asks for 99999999 hay, so
+      "enough drops are lying there" is never true (`DropOrMine`). One of many wrong amounts, goes with the new procurement (`docs/procurement.md`).
+- [ ] **The block scanner goes through chunks only diagonally** (code, `BlockScanner.rescan`: the 4 neighbours are x±1 and z±1 together): from one place it
+      reaches only every second chunk, like the black squares of a chess board. Walking into the next chunk swaps the colour, standing still doesn't.
+- [ ] **Containers are never used to get items** (code): `ResourceTask.allowContainers` is false and nobody sets it true, so the "container" strategy is dead.
+- Not covered by the run at 13:04: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to

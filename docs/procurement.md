@@ -1,0 +1,118 @@
+# Getting items: shopping list, trackers, offers — draft
+
+Agreed with the user on 2026-11-30, nothing built yet. Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+(`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
+
+## 1. Why
+
+A task should only do its own job and use tasks of lower layers for the rest. Getting items breaks that, because it is recursive (iron pickaxe → iron
+→ stone pickaxe → ...) and the recursion is inside the tasks: each one works out amounts, chooses a way and gets the parts itself.
+
+Seen: 10 hay blocks mined for 1 wheat, 3 picked up (run 2026-11-30 16:49). Wrong amounts today (code, not all seen in runs):
+
+| Kind | Where | Effect |
+|---|---|---|
+| Open end | `CollectWheatTask` (99999999 hay), `CraftVariantTask` (999999), `CollectFoodTask`, `CollectWheatSeedsTask` (999 air) | takes everything in reach before picking up |
+| No amount = 1 | `CollectPlanksTask`, `CollectWoolTask`, `CollectStrippedLogTask`, `CollectSandstoneTask`, `CollectRedSandstoneTask`, `CollectCoarseDirtTask`, `CollectAmethystBlockTask`, `CollectDripstoneBlockTask` | goes for every single drop |
+| Total or missing? | `CollectGoldNuggetsTask`, `CollectSticksTask` (bamboo), `CollectMagmaCreamTask` (subtracts twice), smelting | stands still or stops too early |
+| Converted by hand | all of them: × 4, × 9, / 2 | recipes not used |
+
+Amounts are totals to have in the inventory; only the planner works out what is missing.
+
+## 2. Parts
+
+```
+Shopping list   what is wanted, one for everything (user task, requirements, later food and upkeep)
+     │ wanted items
+Offer sources   blocks · mobs · crops · drops · containers · recipes · special ways
+     │ offers
+Planner         values them, chooses, plans what they need in turn (the recursion is only here)
+     │ one step: process + exact amount
+Process (L2)    mine · loot · kill · harvest · shear · craft · smelt · smith · trade · scoop
+```
+
+- The planner is a service next to the tasks like `BotState`, no layer. Pure, plays plans through (as today).
+- **Sources use shared trackers** (`BlockScanner`, `EntityTracker`, container cache, recipe registry) that know what is wanted, not one tracker per item:
+  a chunk is searched once, and "coal next to the iron" follows by itself.
+- **Which ways there are is data** in the catalogue: wheat ← ripe crop / recipe from hay; hay ← block / recipe; sandstone ← block / recipe.
+- **A new way** (fishing, trading) is a new source, nothing else changes.
+
+### 2.1 Offer
+
+| Field | Meaning |
+|---|---|
+| item, amount | what and how much of it (a vein, a container's content; a recipe: any) |
+| needs | items, tool, station, dimension: planned in turn, or already met |
+| cost | ticks: way (`StationCosts` / `PathEstimate` for the last few), work per item, risk later |
+| place | if it has one; several at one place are cheaper together |
+| process | what carries it out |
+
+- **Unknown is an offer too**: "explore for it", with a high estimated cost by item. It loses as soon as something real turns up.
+- **Reachable or not**: what failed is blacklisted for a while (as today) and its offer goes.
+
+### 2.2 Choosing
+- Greedy per item with costs, no search over combinations (as today). Amounts may be shared between offers (6 from the chest, 3 from the field).
+- Changed only if clearly better (margin, dwell time: `Selector`), and where it makes sense: between steps, at a find close by (the detours of 4c).
+- Every choice is logged with the offers that lost.
+
+### 2.3 Requirements
+- Before: the planner reads the requirements of the processes it plans (`missingRequirements`).
+- On the way: the task stops, what is missing goes onto the same list, the plan is made anew. **One plan**, no getting inside of getting.
+  `RequirementProvider` asks the planner instead of the catalogue.
+
+### 2.4 Exceptions
+Complicated ways stay tasks (obsidian by casting, blaze rods, honeycomb, food, beds in the world), but as a source with needs and cost, so
+the planner can weigh and prepare them. Trackers for the speedrun (its own scheduler) stay until its step.
+
+### 2.5 Who may put something on the list
+
+| Who | Example | Weight |
+|---|---|---|
+| User task | `@get iron_pickaxe` | high |
+| Requirement of a running task | bucket for the water | has to be there, at once |
+| Inventory manager | food below the minimum, pickaxe with 10 uses left | grows with the need |
+| Later: upkeep, swarm | | low |
+
+- An entry = items, amount, weight, who asked; it goes when it is met or withdrawn.
+- A wish with little weight is only met in passing (as the detours of 4c). With the need it grows, until it comes first: hunger 18 with a cow next to the way,
+  hunger 6 without food before anything else. Emergencies and fights stay with the scheduler.
+- The length of the plan counts for food: before a long trip more of it ("Eat first, then plan").
+- The manager only registers; it neither gets nor eats anything. So `FoodSource` / `CollectFoodTask`'s own trigger goes (it can't start with the default
+  settings anyway, run 15:33), eating stays with `EatingService`.
+
+## 3. What goes
+- Collecting tasks that only are a way + arithmetic: sandstone, red sandstone, coarse dirt, amethyst, dripstone, planks, sticks, gold nuggets / ingots, iron
+  ingot, wheat, hay, nether bricks, ..., and `CraftVariantTask` (the variants become offers; `VariantFamily` stays).
+- The fixed strategies in `ResourceTask` (pick up, container, mine if present, own): they are offers.
+- `CollectRecipeCataloguedResourcesTask`, the squashers, `CollectFuelTask`'s arithmetic.
+
+## 4. Steps
+
+Each compiles on all versions, has tests and an in-game check.
+
+| Step | Content | Behaviour |
+|---|---|---|
+| P0 | Block scanner reaches every chunk (today: every second one, diagonal neighbours only); measure scan time and memory before / after | more is found |
+| P1 | `Offer`, sources for blocks and recipes, planner knows several ways per item, exact amounts; only shown (`@plan`) | unchanged |
+| P2 | Processes mine and craft (no `ResourceTask`), the shopping list runs on offers | new |
+| P3 | Simple collecting tasks → data, one group per commit (wood, stone, hay / wheat, ...) | exact amounts |
+| P4 | Requirements go to the planner; material of a step fixed (birch / oak) | new |
+| P5 | Containers, drops, mobs, crops as sources | new: containers are used |
+| P5b | Entries with weight, inventory manager: food, tools, blocks (2.5) | new: gets food by itself |
+| P6 | Smelting, smithing, storing, stations (M4–M6 of `docs/material-ownership.md`) | see there |
+| P7 | Speedrun on the same list (architecture step 6), old classes go | new |
+
+The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test keeps open-ended or missing amounts from coming back (from P3 on).
+
+## 5. Risks
+- **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
+- **Costs in different units**: everything in ticks, guesses (searching, mobs) as settings, compared with the real time in the log.
+- **Performance**: the planner runs every few ticks; offers are collected with a budget, only for wanted items.
+- **Two systems side by side** until P7: the catalogue stays the fallback, `useShoppingList` switches back.
+- P2 touches everything that is mined or crafted.
+
+## 6. Decisions (user, 2026-11-30)
+1. **Containers**: take what can be found. Whose they are is the business of protected areas / ownership later (TODO 8): such an area only takes its
+   containers (and blocks) out of the offers. No setting of its own.
+2. **Food and supplies are on the same list.** An **inventory manager** (TODO 7, wanted loadout) watches the inventory and registers wishes: little food, a tool nearly
+   broken, blocks running out, empty bucket. See 2.5.
