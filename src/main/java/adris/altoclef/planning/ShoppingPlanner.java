@@ -40,6 +40,8 @@ public final class ShoppingPlanner {
 
     static final String CRAFTING_TABLE = "minecraft:crafting_table";
     private static final String FURNACE = "minecraft:furnace";
+    /** Per choice; beyond that a way counts as impossible. */
+    private static final int MAX_ESTIMATES = 20_000;
 
     /**
      * @param items any of these
@@ -55,6 +57,13 @@ public final class ShoppingPlanner {
     private final Map<String, Double> fuels;
     private final String collectedFuel;
     private final Map<String, Optional<VariantFamily>> families = new HashMap<>();
+    // Asked for over and over while estimating. The planner is made anew when the recipes change.
+    private final Map<String, List<ResourceInfo>> ways = new HashMap<>();
+    private final Map<String, List<Recipe>> recipes = new HashMap<>();
+    private final Map<Ingredient, Optional<ResourceInfo>> resolved = new HashMap<>();
+    private final Map<Ingredient, Optional<ResourceInfo>> resolvedMaterials = new HashMap<>();
+    /** Name → further ways besides the one of the entry. */
+    private final Map<String, List<ResourceInfo>> alternatives;
 
     /**
      * @param catalogue     entry name → info; an alias maps to the info of the original
@@ -63,6 +72,15 @@ public final class ShoppingPlanner {
      */
     public ShoppingPlanner(Map<String, ResourceInfo> catalogue, RecipeRegistry registry, IngredientResolver resolver,
                            Map<String, Double> fuels, String collectedFuel) {
+        this(catalogue, Map.of(), registry, resolver, fuels, collectedFuel);
+    }
+
+    /**
+     * @param alternatives name → further ways to get it (mine the block instead of crafting it). Recipes needn't be listed.
+     */
+    public ShoppingPlanner(Map<String, ResourceInfo> catalogue, Map<String, List<ResourceInfo>> alternatives, RecipeRegistry registry,
+                           IngredientResolver resolver, Map<String, Double> fuels, String collectedFuel) {
+        this.alternatives = Map.copyOf(alternatives);
         byName.putAll(catalogue);
         for (ResourceInfo info : catalogue.values()) {
             if (info.items().size() == 1) byItem.putIfAbsent(info.items().iterator().next(), info);
@@ -104,8 +122,26 @@ public final class ShoppingPlanner {
         return new ShoppingPlan(early.steps(), delivers, early.problems(), tables);
     }
 
+    /**
+     * A plan that chooses between all ways by their cost.
+     *
+     * @param offers name → what was considered where there was a choice, the chosen one first
+     */
+    public record Priced(ShoppingPlan plan, Map<String, List<Offer>> offers) {
+    }
+
+    /** Like {@link #plan}, but with every way there is. Not carried out yet (docs/procurement.md, P1). */
+    public Priced planWithOffers(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder) {
+        Run run = new Run(inventory, nearbyStations, finder);
+        ShoppingPlan plan = planOnce(goals, inventory, nearbyStations, run);
+        return new Priced(plan, run.considered);
+    }
+
     private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations) {
-        Run run = new Run(inventory, nearbyStations);
+        return planOnce(goals, inventory, nearbyStations, new Run(inventory, nearbyStations, null));
+    }
+
+    private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations, Run run) {
         Map<String, Integer> delivers = new TreeMap<>();
         // First what is already there, so that making one goal doesn't use up another one.
         int[] missing = new int[goals.size()];
@@ -132,7 +168,12 @@ public final class ShoppingPlanner {
 
     private Optional<ResourceInfo> resolve(Ingredient ingredient, Optional<VariantFamily> family) {
         boolean material = family.map(f -> f.materials().equals(ingredient.items())).orElse(false);
-        return (material ? resolver.anyOf(ingredient.items()) : resolver.resolve(ingredient)).map(r -> r.isCatalogue() ? byName.get(r.catalogueName()) : byItem.get(r.item()));
+        return material ? resolvedMaterials.computeIfAbsent(ingredient, i -> info(resolver.anyOf(i.items())))
+                : resolved.computeIfAbsent(ingredient, i -> info(resolver.resolve(i)));
+    }
+
+    private Optional<ResourceInfo> info(Optional<IngredientResolver.Resolution> resolution) {
+        return resolution.map(r -> r.isCatalogue() ? byName.get(r.catalogueName()) : byItem.get(r.item()));
     }
 
     // ------------------------------------------------------------------ recipes
@@ -142,6 +183,10 @@ public final class ShoppingPlanner {
      * variants united per slot (any wool). Where all have to be the same ({@link #family}), see {@link Run#material}.
      */
     private List<Recipe> recipes(ResourceInfo info, Station station) {
+        return recipes.computeIfAbsent(info.name() + ' ' + station, key -> findRecipes(info, station));
+    }
+
+    private List<Recipe> findRecipes(ResourceInfo info, Station station) {
         if (info.items().size() > 1) {
             List<Recipe> variants = VariantFamily.sameLayout(registry, info.items(), station);
             return variants.isEmpty() ? List.of() : List.of(unite(info, variants));
@@ -183,6 +228,25 @@ public final class ShoppingPlanner {
         return result;
     }
 
+    /** All ways to get it, the one of the entry first. */
+    private List<ResourceInfo> ways(ResourceInfo info) {
+        return ways.computeIfAbsent(info.name(), name -> findWays(info));
+    }
+
+    private List<ResourceInfo> findWays(ResourceInfo info) {
+        List<ResourceInfo> result = new ArrayList<>(List.of(info));
+        result.addAll(alternatives.getOrDefault(info.name(), List.of()));
+        if (info.items().size() == 1) {
+            for (Kind kind : new Kind[]{Kind.CRAFT, Kind.SMELT}) {
+                Station station = kind == Kind.SMELT ? Station.FURNACE : Station.CRAFTING;
+                if (result.stream().noneMatch(way -> way.kind() == kind) && !recipes(info, station).isEmpty()) {
+                    result.add(new ResourceInfo(info.name(), info.items(), kind, 0, null, Map.of(), List.of(), null));
+                }
+            }
+        }
+        return result;
+    }
+
     // ------------------------------------------------------------------ one planning run
 
     private final class Run {
@@ -201,7 +265,18 @@ public final class ShoppingPlanner {
         private int tier;
         private double burnLeft;
 
-        Run(Map<String, Integer> inventory, Collection<String> nearbyStations) {
+        /** Null: only the way of the entry. */
+        private final Finder finder;
+        private final Map<String, List<Offer>> considered = new TreeMap<>();
+        private final Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
+        private int estimates;
+        /** Name and count → price, during one choice (the stock stays the same meanwhile). */
+        private final Map<String, Double> prices = new HashMap<>();
+        /** The lowest place in the path a circle led back to. A price that depends on where it was asked from isn't kept. */
+        private int circleTo = Integer.MAX_VALUE;
+
+        Run(Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder) {
+            this.finder = finder;
             stations = new HashSet<>(nearbyStations);
             inventory.forEach((item, count) -> {
                 if (count <= 0) return;
@@ -257,14 +332,139 @@ public final class ShoppingPlanner {
                 unknownStep(info, count, "needs itself: " + String.join(" <- ", path));
                 return;
             }
+            ResourceInfo way = finder == null ? info : cheapest(info, count);
             path.push(info.name());
             try {
-                if (info.kind().fromRecipe()) make(info, count);
-                else collect(info, count);
+                if (way.kind().fromRecipe()) make(way, count);
+                else collect(way, count);
             } finally {
                 path.pop();
             }
         }
+
+        // -------------------------------------------------------------- choosing a way
+
+        private ResourceInfo cheapest(ResourceInfo info, int count) {
+            List<ResourceInfo> ways = ways(info);
+            if (ways.size() == 1) return info;
+            estimates = 0;
+            prices.clear();
+            circleTo = Integer.MAX_VALUE;
+            List<Offer> offers = new ArrayList<>();
+            for (ResourceInfo way : ways) offers.add(offer(way, count));
+            // Stable: with the same cost the way of the entry.
+            offers.sort(Comparator.comparingDouble(Offer::cost));
+            considered.putIfAbsent(info.name(), List.copyOf(offers));
+            return offers.get(0).isPossible() ? offers.get(0).way() : info;
+        }
+
+        /** What it would cost. Uses nothing up: what is needed twice in it counts as there twice. */
+        private Offer offer(ResourceInfo way, int count) {
+            if (path.contains(way.name())) {
+                circleTo = Math.min(circleTo, placeInPath(way.name()));
+                return new Offer(way, null, count, Double.POSITIVE_INFINITY, false);
+            }
+            if (++estimates > MAX_ESTIMATES) {
+                return new Offer(way, null, count, Double.POSITIVE_INFINITY, false);
+            }
+            path.push(way.name());
+            try {
+                return way.kind().fromRecipe() ? offerRecipe(way, count) : offerPlace(way, count);
+            } finally {
+                path.pop();
+            }
+        }
+
+        private Offer offerRecipe(ResourceInfo way, int count) {
+            Station station = way.kind() == Kind.SMELT ? Station.FURNACE : Station.CRAFTING;
+            Optional<Recipe> recipe = choose(way, count, station);
+            if (recipe.isEmpty()) return new Offer(way, null, count, Double.POSITIVE_INFINITY, true);
+            int crafts = recipe.get().craftsFor(count);
+            double cost = WayCosts.work(way.kind(), count, crafts);
+            Optional<VariantFamily> family = family(way, station);
+            for (Map.Entry<Ingredient, Integer> input : recipe.get().inputsPerCraft().entrySet()) {
+                int missing = input.getValue() * crafts - available(input.getKey().items());
+                if (missing > 0) cost += resolve(input.getKey(), family).map(from -> price(from, missing)).orElse(Double.POSITIVE_INFINITY);
+            }
+            String block = station == Station.FURNACE ? FURNACE : recipe.get().fitsInventory() ? null : CRAFTING_TABLE;
+            if (block != null) cost += priceOfStation(block);
+            if (station == Station.FURNACE && available(fuels.keySet()) == 0 && burnLeft < crafts && byItem.containsKey(collectedFuel)) {
+                cost += price(byItem.get(collectedFuel), (int) Math.ceil(crafts / fuels.getOrDefault(collectedFuel, 8.0)));
+            }
+            return new Offer(way, recipe.get().id(), count, cost, true);
+        }
+
+        private Offer offerPlace(ResourceInfo way, int count) {
+            Optional<Finder.Found> place = found.computeIfAbsent(way, finder::find);
+            int there = place.map(Finder.Found::amount).orElse(0);
+            double search = alternatives.getOrDefault(way.name(), List.of()).contains(way) ? WayCosts.SEARCH_PLACED : WayCosts.search(way.kind(), way.tier());
+            double cost = WayCosts.work(way.kind(), count, 1) + place.map(Finder.Found::cost).orElse(0.0);
+            // The rest has to be looked for.
+            if (there < count) cost += search;
+            if (way.dimension() != null && place.isEmpty() && !way.dimension().equals("OVERWORLD")) cost += WayCosts.OTHER_DIMENSION;
+            if (tier < way.tier()) cost += priceOfItem(PickaxeTier.pickaxe(way.tier()), 1);
+            for (String tool : way.tools()) {
+                ResourceInfo info = byName.get(tool);
+                if (info == null) cost = Double.POSITIVE_INFINITY;
+                else if (available(info.items()) == 0) cost += price(info, 1);
+            }
+            for (Map.Entry<String, Integer> input : way.inputs().entrySet()) {
+                ResourceInfo info = byName.get(input.getKey());
+                if (info == null) return new Offer(way, null, count, Double.POSITIVE_INFINITY, place.isPresent());
+                int missing = input.getValue() * count - available(info.items());
+                if (missing > 0) cost += price(info, missing);
+            }
+            ResourceInfo station = way.station() == null ? null : byName.get(way.station());
+            if (station != null) cost += priceOfStation(station.key());
+            return new Offer(way, null, count, cost, place.isPresent());
+        }
+
+        /** The cheapest way. */
+        private double price(ResourceInfo info, int count) {
+            String key = info.name() + ' ' + count;
+            Double before = prices.get(key);
+            if (before != null) return before;
+            int outside = circleTo;
+            int place = path.size();
+            circleTo = Integer.MAX_VALUE;
+            double best = Double.POSITIVE_INFINITY;
+            for (ResourceInfo way : ways(info)) best = Math.min(best, offer(way, count).cost());
+            // Circles inside of it don't matter.
+            if (circleTo >= place && estimates <= MAX_ESTIMATES) prices.put(key, best);
+            circleTo = Math.min(outside, circleTo);
+            return best;
+        }
+
+        /** 0 = the goal. */
+        private int placeInPath(String name) {
+            int fromTop = 0;
+            for (String above : path) {
+                if (above.equals(name)) return path.size() - 1 - fromTop;
+                fromTop++;
+            }
+            return 0;
+        }
+
+        private double priceOfItem(String item, int count) {
+            return byItem.containsKey(item) ? price(byItem.get(item), count) : Double.POSITIVE_INFINITY;
+        }
+
+        private double priceOfStation(String item) {
+            if (stations.contains(item)) return 0;
+            return WayCosts.PLACE_STATION + (available(Set.of(item)) > 0 ? 0 : priceOfItem(item, 1));
+        }
+
+        private int available(Collection<String> items) {
+            int result = 0;
+            for (Map.Entry<String, Integer> entry : stock.entrySet()) {
+                if (!blocked.contains(entry.getKey()) && items.containsAll(keyItems.get(entry.getKey()))) {
+                    result += Math.max(0, entry.getValue() - (reserved.contains(entry.getKey()) ? 1 : 0));
+                }
+            }
+            return result;
+        }
+
+        // -------------------------------------------------------------- carrying it out on paper
 
         private void make(ResourceInfo info, int count) {
             Station station = info.kind() == Kind.SMELT ? Station.FURNACE : Station.CRAFTING;
@@ -335,6 +535,7 @@ public final class ShoppingPlanner {
             usable.removeIf(recipe -> recipe.inputsPerCraft().entrySet().stream().anyMatch(input -> {
                 if (input.getKey().available(stock) >= input.getValue() * recipe.craftsFor(count)) return false;
                 Optional<ResourceInfo> from = resolve(input.getKey(), family(info, station));
+                if (from.isPresent() && path.contains(from.get().name())) circleTo = Math.min(circleTo, placeInPath(from.get().name()));
                 return from.isEmpty() || path.contains(from.get().name());
             }));
             if (info.items().size() > 1) return usable.stream().findFirst();

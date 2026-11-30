@@ -1,0 +1,54 @@
+package adris.altoclef.planning;
+
+import adris.altoclef.planning.ResourceInfo.Kind;
+
+/**
+ * Guesses in ticks, to be compared with the real times in the decision log. Does not depend on Minecraft.
+ */
+final class WayCosts {
+
+    static final double PLACE_STATION = 100;
+    /** The way there and back, with a portal. */
+    static final double OTHER_DIMENSION = 6000;
+
+    /**
+     * Blocks that just may stand around somewhere (hay in a village). Nobody looks for a placed anvil: only worth it if one is known, or
+     * if there is no other way. With 4000 it was "cheaper" than the iron for it (2026-11-30 22:28, 139 of 667 entries changed).
+     */
+    static final double SEARCH_PLACED = 100_000;
+
+    private WayCosts() {
+    }
+
+    /** Doing it, once there. */
+    static double work(Kind kind, int count, int crafts) {
+        return switch (kind) {
+            case CRAFT -> 20 + 5.0 * crafts;
+            case SMELT -> 200.0 * crafts + 60;
+            case SMITH -> 60.0 * count;
+            case MINE, CROP -> 25.0 * count;
+            case SHEAR -> 40.0 * count;
+            case MOB -> 120.0 * count;
+            case OTHER -> 200.0 * count;
+            case UNKNOWN -> Double.POSITIVE_INFINITY;
+        };
+    }
+
+    /** Finding the first one if nothing is known. */
+    static double search(Kind kind, int tier) {
+        return switch (kind) {
+            case MINE -> switch (tier) {
+                case 0 -> 600;
+                case 1 -> 300;
+                case 2 -> 1200;
+                case 3 -> 2400;
+                default -> 4000;
+            };
+            case CROP -> 4000;
+            case MOB -> 1800;
+            case SHEAR -> 1200;
+            case OTHER -> 2400;
+            default -> 0;
+        };
+    }
+}

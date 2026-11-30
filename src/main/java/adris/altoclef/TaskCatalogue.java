@@ -139,11 +139,11 @@ public class TaskCatalogue {
             mine("mangrove_propagule", Blocks.MANGROVE_PROPAGULE, Items.MANGROVE_PROPAGULE);
             mine("cherry_sapling", Blocks.CHERRY_LEAVES, Items.CHERRY_SAPLING);
             simple("sapling", ItemHelper.SAPLINGS, CollectSaplingsTask::new);
-            simple("sandstone", Items.SANDSTONE, CollectSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
-            simple("red_sandstone", Items.RED_SANDSTONE, CollectRedSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
-            simple("coarse_dirt", Items.COARSE_DIRT, CollectCoarseDirtTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
-            simple("amethyst_block", Items.AMETHYST_BLOCK, CollectAmethystBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
-            simple("dripstone_block", Items.DRIPSTONE_BLOCK, CollectDripstoneBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("sandstone", Items.SANDSTONE, CollectSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.WOOD, Blocks.SANDSTONE);
+            simple("red_sandstone", Items.RED_SANDSTONE, CollectRedSandstoneTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.WOOD, Blocks.RED_SANDSTONE);
+            simple("coarse_dirt", Items.COARSE_DIRT, CollectCoarseDirtTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.HAND, Blocks.COARSE_DIRT);
+            simple("amethyst_block", Items.AMETHYST_BLOCK, CollectAmethystBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.WOOD, Blocks.AMETHYST_BLOCK);
+            simple("dripstone_block", Items.DRIPSTONE_BLOCK, CollectDripstoneBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.WOOD, Blocks.DRIPSTONE_BLOCK);
             simple("flint", Items.FLINT, CollectFlintTask::new);
             simple("obsidian", Items.OBSIDIAN, CollectObsidianTask::new).planned(Kind.MINE, MiningRequirement.DIAMOND).dontMineIfPresent();
             simple("wool", ItemHelper.WOOL, CollectWoolTask::new);
@@ -230,7 +230,7 @@ public class TaskCatalogue {
             mine("sunflower", Items.SUNFLOWER);
             mine("white_tulip", Items.WHITE_TULIP);
             // Crops
-            simple("wheat", Items.WHEAT, CollectWheatTask::new).plannedAs(Kind.CROP);
+            simple("wheat", Items.WHEAT, CollectWheatTask::new).plannedAs(Kind.CROP).growsAs(Blocks.WHEAT);
             crop("carrot", Items.CARROT, Blocks.CARROTS, Items.CARROT);
             crop("potato", Items.POTATO, Blocks.POTATOES, Items.POTATO);
             crop("poisonous_potato", Items.POISONOUS_POTATO, Blocks.POTATOES, Items.POTATO);
@@ -303,7 +303,7 @@ public class TaskCatalogue {
             crafted("melon_seeds", Items.MELON_SEEDS);
             crafted("bamboo_planks", Items.BAMBOO_PLANKS);
             crafted("bamboo_block", Items.BAMBOO_BLOCK);
-            simple("hay_block", Items.HAY_BLOCK, CollectHayBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("hay_block", Items.HAY_BLOCK, CollectHayBlockTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.HAND, Blocks.HAY_BLOCK);
             crafted("polished_andesite", Items.POLISHED_ANDESITE);
             crafted("polished_diorite", Items.POLISHED_DIORITE);
             crafted("polished_granite", Items.POLISHED_GRANITE);
@@ -322,7 +322,7 @@ public class TaskCatalogue {
             crafted("stone_bricks", Items.STONE_BRICKS);
             crafted("mossy_stone_bricks", Items.MOSSY_STONE_BRICKS);
             crafted("mossy_cobblestone", Items.MOSSY_COBBLESTONE);
-            simple("nether_bricks", Items.NETHER_BRICKS, CollectNetherBricksTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            simple("nether_bricks", Items.NETHER_BRICKS, CollectNetherBricksTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent().alsoMined(MiningRequirement.WOOD, Blocks.NETHER_BRICKS);
             crafted("red_nether_bricks", Items.RED_NETHER_BRICKS);
             smelted("cracked_stone_bricks", Items.CRACKED_STONE_BRICKS);
             smelted("cracked_nether_bricks", Items.CRACKED_NETHER_BRICKS);
@@ -763,6 +763,43 @@ public class TaskCatalogue {
         return result;
     }
 
+    /**
+     * Further ways besides {@link #resourceInfos()}: standing around as a block.
+     */
+    public static Map<String, List<ResourceInfo>> alternativeInfos() {
+        Map<String, List<ResourceInfo>> result = new TreeMap<>();
+        resourceInfos().values().stream().distinct().forEach(info -> {
+            CataloguedResource resource = nameToResourceTask.get(info.name());
+            if (info.kind() == Kind.MINE || alternativeBlocks(info.name()).length == 0) return;
+            int tier = (resource._alsoMined.length > 0 ? resource._alsoMinedWith : minimumRequirement(alternativeBlocks(info.name()))).ordinal();
+            result.put(info.name(), List.of(new ResourceInfo(info.name(), info.items(), Kind.MINE, tier, null, Map.of(), List.of(), null)));
+        });
+        return result;
+    }
+
+    /** The blocks of {@link #alternativeInfos()}: named ones, or those that are mined if present. */
+    public static Block[] alternativeBlocks(String name) {
+        CataloguedResource resource = nameToResourceTask.get(name);
+        if (resource == null) return new Block[0];
+        return resource._alsoMined.length > 0 ? resource._alsoMined
+                : resource._mineIfPresent ? ItemHelper.itemsToBlocks(resource._targets) : new Block[0];
+    }
+
+    /** The crops an entry is harvested from. */
+    public static Block[] cropBlocks(String name) {
+        CataloguedResource resource = nameToResourceTask.get(name);
+        return resource == null ? new Block[0] : resource._grows;
+    }
+
+    private static MiningRequirement minimumRequirement(Block[] blocks) {
+        MiningRequirement result = MiningRequirement.DIAMOND;
+        for (Block block : blocks) {
+            MiningRequirement requirement = MiningRequirement.getMinimumRequirementForBlock(block);
+            if (requirement.ordinal() < result.ordinal()) result = requirement;
+        }
+        return result;
+    }
+
     public static boolean isObtainable(Item item) {
         return resourcesObtainable.contains(item);
     }
@@ -927,7 +964,7 @@ public class TaskCatalogue {
     }
 
     private static CataloguedResource crop(String name, Item[] matches, Block[] cropBlocks, Item[] cropSeeds) {
-        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds)).plannedAs(Kind.CROP);
+        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds)).plannedAs(Kind.CROP).growsAs(cropBlocks);
     }
 
     public static CataloguedResource crop(String name, Item match, Block cropBlock, Item cropSeed) {
@@ -1016,6 +1053,10 @@ public class TaskCatalogue {
         private final List<String> _tools = new ArrayList<>();
         private String _station;
         private Block[] _mines = new Block[0];
+        /** Also found as blocks, besides its own way (docs/procurement.md). */
+        private Block[] _alsoMined = new Block[0];
+        private MiningRequirement _alsoMinedWith = MiningRequirement.HAND;
+        private Block[] _grows = new Block[0];
 
         public CataloguedResource(Item[] targets, Function<Integer, ResourceTask> getResource) {
             _targets = targets;
@@ -1034,6 +1075,18 @@ public class TaskCatalogue {
 
         CataloguedResource mines(Block... blocks) {
             _mines = blocks;
+            return this;
+        }
+
+        /** Where it is found for the planner's offers, nothing else. */
+        CataloguedResource alsoMined(MiningRequirement requirement, Block... blocks) {
+            _alsoMined = blocks;
+            _alsoMinedWith = requirement;
+            return this;
+        }
+
+        CataloguedResource growsAs(Block... crops) {
+            _grows = crops;
             return this;
         }
 

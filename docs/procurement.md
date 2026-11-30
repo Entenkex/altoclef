@@ -119,6 +119,23 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   now every 10 s. 585000 positions kept, about 5 MB. Radius 16 and 20 are the same here: the client had no more loaded.
 - Event `block_scan` once a minute: chunks in range / scanned / kept, ms per scan, positions kept.
 
+### 4.2 P1: offers, only shown (looked at in game, corrections not yet)
+- `planning/Offer`, `Finder` (what the trackers know, asked by the planner), `WayCosts` (guesses in ticks), all pure and tested.
+- **Ways of an item**: the one of its catalogue entry, every crafting / furnace recipe (wheat ← hay without listing it), standing around as a block
+  (`alsoMined`: hay, sandstone, ...; otherwise what is "mined if present" today).
+- **Cost** of a way: way there + work + everything it needs in turn (pickaxe, tools, station, fuel), each by its own cheapest way. Not known: a guess for
+  searching. Known but too little: the same on top. Circles are impossible, estimates are limited in depth and number.
+- Sources so far: blocks and ripe crops from the scanner, recipes. Mobs, drops, containers: P5 (they cost "search" until then).
+- `@plan` shows the ways where there is a choice, and the plan with the cheapest if it differs (log event `plan_offers`); `@plancheck` compares all entries.
+  `@get` still carries out the old plan.
+- First look (2026-11-30 22:28, village with hay): 10 wheat → 2 hay, bed standing there before crafting, sandstone before sand. But placed blocks nobody has seen
+  (anvil, piston, enchanting table) were "cheaper" than making them, in up to 139 of 667 entries: now only worth it if known, or if nothing else works.
+- Second look (22:35): anvil still "to be found" in `@plancheck`: the estimate stopped after 8 levels and called the iron for it impossible. No limit any more, prices are
+  remembered during a choice (unless a circle leads out of them).
+- `@plancheck` froze the game for 4.7 s: the planning itself takes 0.15 s for 775 entries (test), asking the scanner anew for every plan was the rest. Now once per
+  check (0.7 s); recipes, ways and ingredients are remembered, and Baritone's context is made once per question instead of per block. **For P2**: the finder's answers have to be kept for a while, it plans every few ticks.
+- Limits: one way for the whole amount, no sharing; what is needed twice in an estimate counts as there twice.
+
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
 - **Costs in different units**: everything in ticks, guesses (searching, mobs) as settings, compared with the real time in the log.

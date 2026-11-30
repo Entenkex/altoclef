@@ -2,6 +2,7 @@ package adris.altoclef.util;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.Finder;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
@@ -12,12 +13,14 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.CropBlock;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +49,30 @@ public final class ShoppingPlans {
     public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
                                     Set<String> ownStations, boolean keepTables) {
         return planner(mod).plan(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables);
+    }
+
+    /** With all ways and what they cost here and now; only shown so far. */
+    public static ShoppingPlanner.Priced planWithOffers(AltoClef mod, List<ItemTarget> targets) {
+        return planner(mod).planWithOffers(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations(mod, Map.of()), way -> find(mod, way));
+    }
+
+    /** Blocks and crops the scanner knows. */
+    private static Optional<Finder.Found> find(AltoClef mod, ResourceInfo way) {
+        Block[] blocks = switch (way.kind()) {
+            case MINE -> TaskCatalogue.blocksToMine(way.name()).length > 0 ? TaskCatalogue.blocksToMine(way.name())
+                    : TaskCatalogue.alternativeBlocks(way.name());
+            case CROP -> TaskCatalogue.cropBlocks(way.name());
+            default -> new Block[0];
+        };
+        if (blocks.length == 0) return Optional.empty();
+        Vec3d from = mod.getPlayer().getPos();
+        List<BlockPos> known = WorldHelper.filterBreakable(mod.getBlockScanner().getKnownLocations(blocks).stream()
+                .filter(pos -> mod.getBlockScanner().isBlockAtPosition(pos, blocks))
+                .filter(pos -> way.kind() != ResourceInfo.Kind.CROP || mod.getWorld().getBlockState(pos).getBlock() instanceof CropBlock crop
+                        && crop.isMature(mod.getWorld().getBlockState(pos)))
+                .toList());
+        return known.stream().mapToDouble(pos -> DoStuffInContainerTask.walkCost(from, WorldHelper.toVec3d(pos))).min().stream().boxed()
+                .findFirst().map(cost -> new Finder.Found(cost, known.size()));
     }
 
     public static boolean canStartWith(AltoClef mod, ShoppingPlan plan, ShoppingPlan.Step step, Set<String> stations) {
@@ -78,6 +105,19 @@ public final class ShoppingPlans {
         return result;
     }
 
+    /** The same with offers, at this place in the world. */
+    public static Map<ResourceInfo, ShoppingPlanner.Priced> priceEverything(AltoClef mod) {
+        ShoppingPlanner planner = planner(mod);
+        Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
+        Finder finder = way -> found.computeIfAbsent(way, w -> find(mod, w));
+        Map<ResourceInfo, ShoppingPlanner.Priced> result = new LinkedHashMap<>();
+        for (ResourceInfo info : TaskCatalogue.resourceInfos().values()) {
+            result.computeIfAbsent(info, i -> planner.planWithOffers(
+                    List.of(new ShoppingPlanner.Goal(i.name(), i.items(), 1)), Map.of(), Set.of(), finder));
+        }
+        return result;
+    }
+
     private static List<ShoppingPlanner.Goal> goals(List<ItemTarget> targets) {
         List<ShoppingPlanner.Goal> goals = new ArrayList<>();
         for (ItemTarget target : targets) {
@@ -97,7 +137,7 @@ public final class ShoppingPlans {
         }
         RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
         if (cached == null || cachedRecipes != registry.version() || !fuels.equals(cachedFuels)) {
-            cached = new ShoppingPlanner(TaskCatalogue.resourceInfos(), registry, RegistryCrafting.resolver(), fuels,
+            cached = new ShoppingPlanner(TaskCatalogue.resourceInfos(), TaskCatalogue.alternativeInfos(), registry, RegistryCrafting.resolver(), fuels,
                     MinecraftItemIds.id(Items.COAL));
             cachedRecipes = registry.version();
             cachedFuels = fuels;
