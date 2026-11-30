@@ -129,10 +129,11 @@ public class Settings {
                 .description("""
                         get plans everything that is needed first and works through that list. If false, each task
                         finds out on its own what it needs next (as before).""").register(m);
-        takeStationsAlong = Setting.bool(P + "takeStationsAlong", true)
+        takeStationsAlong = Setting.bool(P + "takeStationsAlong", false)
                 .description("""
-                        With useShoppingList: break crafting tables and furnaces the bot placed itself and take them along
-                        if they are needed again after a trip.""").register(m);
+                        With useShoppingList: break a crafting table or furnace close by and take it along if it is needed again
+                        after a trip that leads far away. Also takes those of other players and villages (not in areasToProtect),
+                        so it is meant for singleplayer and speedruns.""").register(m);
         chooseBlockByTime = Setting.bool(P + "chooseBlockByTime", true)
                 .description("""
                         Mine the block that is reached soonest (walking and digging) instead of the nearest one by

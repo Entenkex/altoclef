@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 
 /**
@@ -51,10 +50,10 @@ public class ShoppingListTask extends ResourceTask {
     /** A detour that takes longer is given up. */
     private static final int MAX_DETOUR_TICKS = 400;
     private static final double DETOUR_VEIN = 4;
-    private static final double FAR = 60;
-    private static final double OWN_STATION_RANGE = 8;
+    /** A trip this far (StationCosts) leads away: about 25 blocks, less up or down. */
+    private static final double FAR = 100;
     /** Going back for a station costs at most this (StationCosts). */
-    private static final double TAKE_ALONG_COST = 100;
+    private static final double TAKE_ALONG_COST = 90;
 
     private final List<ItemTarget> goals;
     private final PlanProgress progress = new PlanProgress();
@@ -65,10 +64,10 @@ public class ShoppingListTask extends ResourceTask {
     private ShoppingPlan plan;
     private ResourceTask stepTask;
     private Task fallback;
-    /** Placed for this list → where. Also read by the path finder on its threads. */
-    private final Map<String, BlockPos> ownStations = new ConcurrentHashMap<>();
+    /** Close by and may be taken along → where. */
+    private final Map<String, BlockPos> stationsHere = new HashMap<>();
     private int stationItemsBefore;
-    private volatile Task takeAlong;
+    private Task takeAlong;
     /** Blocks a detour was made for, each one once. */
     private final Set<BlockPos> detours = new HashSet<>();
     private boolean onDetour;
@@ -109,8 +108,6 @@ public class ShoppingListTask extends ResourceTask {
         // Also after an interruption: the step goes on, its target is the total in the inventory.
         if (plan == null) plan = ShoppingPlans.plan(mod, goals);
         protectPlannedItems(mod);
-        // In a narrow cave the bot broke its table to place the furnace (2026-11-29 16:15).
-        mod.getBehaviour().avoidBlockBreaking(pos -> takeAlong == null && ownStations.containsValue(pos));
         nextPlan = 0;
     }
 
@@ -160,15 +157,15 @@ public class ShoppingListTask extends ResourceTask {
             nextPlan = ticks + REPLAN_TICKS;
             boolean wasDetour = finished && onDetour;
             if (finished) onDetour = false;
-            forgetLostStations(mod);
+            updateStationsHere(mod);
             if (finished) {
-                progress.active().map(ShoppingPlan.Step::station).ifPresent(station -> stationUsed(mod, station));
+                progress.active().map(ShoppingPlan.Step::station).ifPresent(station -> usedStations.put(station, mod.getPlayer().getPos()));
             }
             if (stepTask == null || finished) stations = ShoppingPlans.stations(mod, usedStations);
             else countPlacedStation(mod);
             // On a trip it is too late to get wood for a table to take along.
             boolean onTrip = !finished && progress.active().map(ShoppingPlan.Step::isTrip).orElse(false);
-            plan = ShoppingPlans.plan(mod, goals, stations, ownStations.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone);
+            plan = ShoppingPlans.plan(mod, goals, stations, stationsHere.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone);
             tripDone |= onTrip;
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
             // Of what can be collected now, the closest first. Not while a step runs, that would turn it around.
@@ -259,21 +256,31 @@ public class ShoppingListTask extends ResourceTask {
         stations = more;
     }
 
-    /** Own stations that are gone (broken, exploded) don't count any more. */
-    private void forgetLostStations(AltoClef mod) {
-        for (Map.Entry<String, BlockPos> own : Map.copyOf(ownStations).entrySet()) {
-            if (!mod.getChunkTracker().isChunkLoaded(own.getValue())) continue;
-            Block block = MinecraftItemIds.item(own.getKey()).map(Block::getBlockFromItem).orElse(Blocks.AIR);
-            if (mod.getWorld().getBlockState(own.getValue()).isOf(block)) continue;
-            forgetStation(own.getKey());
+    /** The stations close enough to be taken along. One the plan counted on that is gone doesn't count any more. */
+    private void updateStationsHere(AltoClef mod) {
+        for (Map.Entry<String, BlockPos> here : Map.copyOf(stationsHere).entrySet()) {
+            if (!mod.getChunkTracker().isChunkLoaded(here.getValue())) continue;
+            if (!mod.getWorld().getBlockState(here.getValue()).isOf(blockOf(here.getKey()))) forgetStation(here.getKey());
         }
+        stationsHere.clear();
+        if (!mod.getModSettings().shouldTakeStationsAlong()) return;
+        for (Block block : List.of(Blocks.CRAFTING_TABLE, Blocks.FURNACE, Blocks.SMITHING_TABLE)) {
+            mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), block)
+                    .filter(pos -> DoStuffInContainerTask.walkCost(mod.getPlayer().getPos(), WorldHelper.toVec3d(pos)) <= TAKE_ALONG_COST)
+                    .filter(WorldHelper::canBreak)
+                    .ifPresent(pos -> stationsHere.put(MinecraftItemIds.id(block.asItem()), pos.toImmutable()));
+        }
+    }
+
+    private static Block blockOf(String station) {
+        return MinecraftItemIds.item(station).map(Block::getBlockFromItem).orElse(Blocks.AIR);
     }
 
     private void forgetStation(String station) {
         Set<String> left = new HashSet<>(stations);
         left.remove(station);
         stations = left;
-        ownStations.remove(station);
+        stationsHere.remove(station);
         usedStations.remove(station);
     }
 
@@ -282,39 +289,38 @@ public class ShoppingListTask extends ResourceTask {
         return StorageHelper.isPlayerInventoryOpen() && StorageHelper.getItemStackInCursorSlot().isEmpty();
     }
 
-    /** The step used it just now, so there is one here. If one is missing in the inventory, the bot has placed it. */
-    private void stationUsed(AltoClef mod, String station) {
-        usedStations.put(station, mod.getPlayer().getPos());
-        int count = MinecraftItemIds.item(station).map(item -> mod.getItemStorage().getItemCountInventoryOnly(item)).orElse(0);
-        if (count >= stationItemsBefore) return;
-        MinecraftItemIds.item(station).map(Block::getBlockFromItem)
-                .flatMap(block -> mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), block))
-                .filter(pos -> pos.isWithinDistance(mod.getPlayer().getPos(), OWN_STATION_RANGE))
-                .ifPresent(pos -> ownStations.put(station, pos.toImmutable()));
-    }
-
     /**
-     * Like the portable crafting table of the speedrun: before a trip, take along what is needed again afterwards. Only
-     * what was placed for this list, not somebody else's table.
+     * Like the portable crafting table of the speedrun: when a trip starts, take along what is needed again afterwards. Only if
+     * the trip leads away, breaking and placing costs about as much as walking back 25 blocks.
      */
     private void takeStationAlong(AltoClef mod) {
-        if (!mod.getModSettings().shouldTakeStationsAlong() || plan.steps().isEmpty()) return;
-        // Coal may be far away too, also if it is not the kind of thing one goes on a trip for.
-        ShoppingPlan.Step first = plan.steps().get(0);
-        boolean leadsAway = first.kind() == ResourceInfo.Kind.MINE && !ownStations.isEmpty() && distance(mod, first) > FAR;
-        for (Map.Entry<String, BlockPos> own : ownStations.entrySet()) {
-            String station = own.getKey();
-            BlockPos pos = own.getValue();
-            Block block = MinecraftItemIds.item(station).map(Block::getBlockFromItem).orElse(Blocks.AIR);
-            if (!(plan.takeAlong(station) || leadsAway && plan.neededLater(station)) || !mod.getWorld().getBlockState(pos).isOf(block)) continue;
+        if (plan.steps().isEmpty() || stationsHere.isEmpty() || plan.steps().get(0).station() != null) return;
+        if (tripDistance(mod) <= FAR) return;
+        for (Map.Entry<String, BlockPos> here : stationsHere.entrySet()) {
+            String station = here.getKey();
+            BlockPos pos = here.getValue();
+            Block block = blockOf(station);
+            if (!plan.takeAlong(station) || !mod.getWorld().getBlockState(pos).isOf(block)) continue;
+            // One is enough.
+            if (mod.getItemStorage().hasItem(block.asItem())) continue;
             // Without a pickaxe a furnace drops nothing.
             if (!StorageHelper.miningRequirementMetInventory(MiningRequirement.getMinimumRequirementForBlock(block))) continue;
-            if (DoStuffInContainerTask.walkCost(mod.getPlayer().getPos(), WorldHelper.toVec3d(pos)) > TAKE_ALONG_COST) continue;
             takeAlong = new TakeBlockAlongTask(mod, block, pos);
             forgetStation(station);
             Diagnostics.note("take_along", "Taking along " + station, Map.of("station", station));
             return;
         }
+    }
+
+    /** How far away the things are that come before the next station is needed; unknown ones are far. */
+    private double tripDistance(AltoClef mod) {
+        double distance = 0;
+        for (ShoppingPlan.Step step : plan.steps()) {
+            if (step.station() != null) break;
+            if (step.kind() == ResourceInfo.Kind.CRAFT) continue;
+            distance = Math.max(distance, distance(mod, step));
+        }
+        return distance;
     }
 
     private void startStep(AltoClef mod) {

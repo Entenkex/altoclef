@@ -352,6 +352,7 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 `BeatMinecraftTask` (portal and stronghold positions, bed spawn) and the home base setting.
 - [ ] One file per world/server (`altoclef/worlds/<id>.yml`, same YAML infrastructure as step 1); id from the
       singleplayer save name or the server address (+ dimension where needed).
+- [ ] Ownership: what belongs to others (protected areas, players, villages) and what the bot placed itself; not to protect it from the bot.
 - [ ] Stored: world spawn, own spawn point / bed, nether + end portal locations (both sides), stronghold /
       end portal room, last death point (+ what was lost), home base, other places worth remembering.
 - [ ] Speedrun state (`BeatMinecraftTask` variables) read from / written to it, so a run can continue after
@@ -498,5 +499,11 @@ User, 2026-11-29: wanted, e.g. penalties depending on the inventory.
         up to 1 s); the force field skips such hits; mob defense's "kill" only goes for mobs that are hostile right now
         (by class it chased calm endermen at low health).
   - [ ] Left: look while walking (Baritone) can still meet the eyes of others; safe spot / roof before provoking.
+- Fleeing and gear (user, 2026-11-29):
+  - [x] A single zombie (grown up, empty hands) is fought from `defense.loneFightHealth` (12) on, also by hand. **In-game check open.**
+  - [ ] When it has to flee, consider **gearing up first** (sword, shield, armor; recipes and inventory are known, the planner can tell what is missing and
+        how far it is), if it is "overwhelmed" again and again at the same place.
+  - [ ] After running from a mob, look for another ore close by instead of going back to the same one.
+  - [ ] A real estimate instead of `canDealWith`: hits needed (weapon, cooldown) against hits taken (armor, number, kind, reach).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

@@ -164,9 +164,8 @@ Idea from `BeatMinecraftTask` ("portable crafting table", `rePickupCraftingTable
 use and place it again where it is needed. Costs no wood or stone, works for every further trip and for the furnace too.
 
 `ShoppingListTask.takeStationAlong`: when a trip starts (`Step.isTrip`: ore, mobs, special tasks) and a station is needed again
-afterwards, `TakeBlockAlongTask` breaks exactly that block and picks it up. Setting `core.takeStationsAlong` (default on).
-- **Only stations placed for this list** (one less in the inventory after the step that used it). The speedrun takes any table
-  within reach; on a server or in a base that would be somebody else's.
+afterwards, `TakeBlockAlongTask` breaks exactly that block and picks it up. Setting `core.takeStationsAlong` (default off).
+- **Any station close by**, like the speedrun, which would be somebody else's on a server: off by default, `areasToProtect` stays (section 14).
 - Only if the way back costs at most 100 (`StationCosts`), and a furnace only with a pickaxe.
 - **A found table** stays; then the plan makes one to take along (kept until the first trip, afterwards only if the wood is there).
 - Failing or 20 s without success: the trip starts without it.
@@ -216,8 +215,8 @@ circles. The path finder's estimates were good (estimate â†’ real ticks): 697 â†
 - **Back and forth between the table and the wood** until stopped: "walk 100 blocks to a table" and "find wood for a new one" cost
   about the same and swapped places with every few steps (in small at the first table, too: place / walk / place / walk). Now
   `StationCosts.preferWalking`: once decided, the other one has to be clearly better.
-- **The own table was broken** to place the furnace in a narrow cave, the item was lost. Own stations aren't broken any more (except
-  to take them along), and one that is gone is forgotten by the plan.
+- **The own table was broken** to place the furnace in a narrow cave, the item was lost. One that is gone is forgotten by the plan (the protection of own
+  stations built then is gone again, section 14).
 - **After a detour** the plan went on with the next thing for which 3 of 8 iron were enough (table, furnace, take the table along, 100
   ticks). Now the interrupted step goes on.
 - **Detours by distance**: 6 blocks took 286 ticks. Now Baritone's estimate decides (60 ticks).
@@ -236,3 +235,16 @@ circles. The path finder's estimates were good (estimate â†’ real ticks): 697 â†
 - **A second log** while the table placed a moment ago was being opened: in the plan it was neither in the inventory nor standing.
   Now a station that has just been placed counts (the placing was possibly refused by the server, the table was in the
   inventory again afterwards).
+
+## 14. Runs of 2026-11-29 20:59 and 22:00: simplified again
+
+20:59: 3:57 and 1:41 (iron things, diamond pickaxe). 22:00: 4:07 and 0:40. Estimates stay good.
+- **Taken along too eagerly** (86 to 151 ticks each, also for a few blocks; a second table although one was in the inventory). Now only if the trip leads away
+  (about 25 blocks, less up or down) and none is in the inventory.
+- **No ownership of the bot's own stations any more** (where it placed them, protecting them): the furnace stood on the table, the bot on the furnace, and it
+  wasn't allowed to dig, 2 Ã— 121 ticks. Ownership belongs to protected areas and other players. So `takeStationsAlong` takes any station close by; **default off**,
+  on for singleplayer and speedruns.
+- **Ran from one mob three times** with 20 health (an ore estimated at 137 ticks took 834): without sword and armor the fighting value was 0. Now `LoneFight`:
+  a single grown up zombie with empty hands is fought from `defense.loneFightHealth` (12) on, until 10. Anything else as before.
+
+From here on: what runs show is collected in the TODO, no rule per run.
