@@ -7,6 +7,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.StlHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
+@TaskLayer(Layer.L1)
 public class MoveItemToSlotTask extends Task {
 
     private final ItemTarget toMove;

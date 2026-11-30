@@ -12,6 +12,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
@@ -26,6 +28,7 @@ import java.util.LinkedList;
 /**
  * Build a nether portal with obsidian blocks.
  */
+@TaskLayer(Layer.L3)
 public class ConstructNetherPortalObsidianTask extends Task {
 
     // There's some code duplication between here and ConstructNetherPortalBucketTask...

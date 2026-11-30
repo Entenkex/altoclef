@@ -2,7 +2,10 @@ package adris.altoclef.tasks.misc;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 
+@TaskLayer(Layer.L3)
 public class SleepThroughNightTask extends Task {
 
     @Override

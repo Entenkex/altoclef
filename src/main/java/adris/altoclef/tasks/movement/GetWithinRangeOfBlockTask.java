@@ -2,10 +2,13 @@ package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalNear;
 import net.minecraft.util.math.BlockPos;
 
+@TaskLayer(Layer.L1)
 public class GetWithinRangeOfBlockTask extends CustomBaritoneGoalTask {
 
     public final BlockPos blockPos;

@@ -22,6 +22,8 @@ import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
@@ -39,6 +41,7 @@ import java.util.Optional;
  * <p>
  * If the target item is on the ground or in a chest, will grab from those sources first.
  */
+@TaskLayer(Layer.L3)
 public abstract class ResourceTask extends Task implements ITaskCanForce {
 
     protected final ItemTarget[] itemTargets;

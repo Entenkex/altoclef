@@ -6,6 +6,8 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.Subscription;
 import adris.altoclef.eventbus.events.ChunkLoadEvent;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
@@ -24,6 +26,7 @@ import java.util.Set;
  * - Search a nether fortress for blaze spawners
  * - Search a stronghold for the portal
  */
+@TaskLayer(Layer.L2)
 abstract class ChunkSearchTask extends Task {
 
     private final BlockPos _startPoint;

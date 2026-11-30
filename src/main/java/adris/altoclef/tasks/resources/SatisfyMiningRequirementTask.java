@@ -4,11 +4,14 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Items;
 
 /**
  * Make sure we have a tool at or above a mining level.
  */
+@TaskLayer(Layer.L3)
 public class SatisfyMiningRequirementTask extends Task {
 
     private final MiningRequirement requirement;

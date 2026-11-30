@@ -17,6 +17,8 @@ import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -31,6 +33,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.HashSet;
 import java.util.function.Predicate;
 
+@TaskLayer(Layer.L3)
 public class CollectBucketLiquidTask extends ResourceTask {
 
     private final HashSet<BlockPos> blacklist = new HashSet<>();
@@ -231,12 +234,14 @@ public class CollectBucketLiquidTask extends ResourceTask {
         return "Collect " + count + " " + liquidName + " buckets";
     }
 
+    @TaskLayer(Layer.L3)
     public static class CollectWaterBucketTask extends CollectBucketLiquidTask {
         public CollectWaterBucketTask(int targetCount) {
             super("water", Items.WATER_BUCKET, targetCount, Blocks.WATER);
         }
     }
 
+    @TaskLayer(Layer.L3)
     public static class CollectLavaBucketTask extends CollectBucketLiquidTask {
         public CollectLavaBucketTask(int targetCount) {
             super("lava", Items.LAVA_BUCKET, targetCount, Blocks.LAVA);

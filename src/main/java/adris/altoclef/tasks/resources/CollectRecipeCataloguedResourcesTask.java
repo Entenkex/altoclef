@@ -7,6 +7,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.CraftTarget;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import org.apache.commons.lang3.ArrayUtils;
 
@@ -14,6 +16,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 
 // Collects everything that's catalogued for a recipe.
+@TaskLayer(Layer.L3)
 public class CollectRecipeCataloguedResourcesTask extends Task {
 
     private final CraftTarget[] _targets;

@@ -14,6 +14,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -35,6 +37,7 @@ import java.util.function.Predicate;
 // the "midpoint" between two spots of obsidian and anything else
 // Then, when pillaring, make sure we move to one of those areas (so we can move further out without
 // risking hitting an obsidian tower)
+@TaskLayer(Layer.L4)
 public class WaitForDragonAndPearlTask extends Task {
 
     // How far to travel away from the portal, in XZ

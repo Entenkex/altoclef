@@ -5,6 +5,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.PlayerSlot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.item.AxeItem;
@@ -17,6 +19,7 @@ import net.minecraft.item.SwordItem;
  * Kills one enderman without provoking the others: looks at its body instead of its eyes, and does not let a sword
  * sweep hit a calm one next to it (an axe does not sweep; without one it waits a moment).
  */
+@TaskLayer(Layer.L1)
 public class HitEndermanTask extends KillEntityTask {
 
     private static final double SWEEP_RANGE = 2;

@@ -4,9 +4,12 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalChunk;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.util.math.ChunkPos;
 
+@TaskLayer(Layer.L1)
 public class GetToChunkTask extends CustomBaritoneGoalTask {
 
     private final ChunkPos _pos;

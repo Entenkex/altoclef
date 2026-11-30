@@ -18,6 +18,8 @@ import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.screen.slot.SlotActionType;
@@ -31,6 +33,7 @@ import java.util.Optional;
 /**
  * Interacts with a container, obtaining and placing one if none were found nearby.
  */
+@TaskLayer(Layer.L2)
 public abstract class DoStuffInContainerTask extends Task {
 
     private final ItemTarget containerTarget;

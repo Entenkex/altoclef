@@ -10,6 +10,8 @@ import adris.altoclef.control.InputControls;
 import adris.altoclef.multiversion.DamageSourceVer;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.*;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.Baritone;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
@@ -38,6 +40,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+@TaskLayer(Layer.L1)
 public class MLGBucketTask extends Task {
 
     private static final MLGClutchConfig _config = new MLGClutchConfig(SettingsService.manager());

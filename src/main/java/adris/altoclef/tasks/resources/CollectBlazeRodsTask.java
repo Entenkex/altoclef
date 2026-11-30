@@ -14,6 +14,8 @@ import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.BlazeEntity;
@@ -26,6 +28,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+@TaskLayer(Layer.L3)
 public class CollectBlazeRodsTask extends ResourceTask implements IFarmsMobs {
 
     private static final double SPAWNER_BLAZE_RADIUS = 32;

@@ -8,6 +8,8 @@ import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DeathScreen;
@@ -19,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 @SuppressWarnings("ConstantConditions")
+@TaskLayer(Layer.L3)
 public class FastTravelTask extends Task {
 
     // Consider ourselves "mostly close enough" when we're in this range of our ideal portal building location in the nether.

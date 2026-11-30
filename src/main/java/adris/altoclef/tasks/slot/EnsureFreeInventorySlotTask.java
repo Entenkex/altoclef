@@ -5,11 +5,14 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L1)
 public class EnsureFreeInventorySlotTask extends Task {
     @Override
     protected void onStart() {

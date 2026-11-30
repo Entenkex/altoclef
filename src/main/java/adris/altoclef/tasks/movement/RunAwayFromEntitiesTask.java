@@ -2,12 +2,15 @@ package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.util.baritone.GoalRunAwayFromEntities;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.entity.Entity;
 
 import java.util.List;
 import java.util.function.Supplier;
 
+@TaskLayer(Layer.L1)
 public abstract class RunAwayFromEntitiesTask extends CustomBaritoneGoalTask {
 
     private final Supplier<List<Entity>> _runAwaySupplier;

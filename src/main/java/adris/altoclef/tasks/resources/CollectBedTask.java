@@ -6,8 +6,11 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 
+@TaskLayer(Layer.L3)
 public class CollectBedTask extends CraftVariantTask {
 
     public static final Block[] BEDS = ItemHelper.itemsToBlocks(ItemHelper.BED);

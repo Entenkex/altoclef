@@ -4,12 +4,15 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L4)
 public class ExampleTask2 extends Task {
 
     private BlockPos target = null;

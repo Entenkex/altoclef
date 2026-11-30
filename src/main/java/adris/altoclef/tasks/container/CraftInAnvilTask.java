@@ -3,10 +3,13 @@ package adris.altoclef.tasks.container;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import org.apache.commons.lang3.NotImplementedException;
 
+@TaskLayer(Layer.L2)
 public class CraftInAnvilTask extends DoStuffInContainerTask {
     public CraftInAnvilTask() {
         super(new Block[]{Blocks.ANVIL, Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL}, new ItemTarget("anvil"));

@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.container.LootContainerTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.util.math.BlockPos;
@@ -11,6 +13,7 @@ import net.minecraft.util.math.Vec3i;
 
 import java.util.List;
 
+@TaskLayer(Layer.L2)
 public class LootDesertTempleTask extends Task {
     public final Vec3i[] CHEST_POSITIONS_RELATIVE = {
             new Vec3i(2, 0, 0),

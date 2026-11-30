@@ -7,10 +7,13 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 
+@TaskLayer(Layer.L3)
 public class ShearAndCollectBlockTask extends MineAndCollectTask {
 
     public ShearAndCollectBlockTask(ItemTarget[] itemTargets, Block... blocksToMine) {

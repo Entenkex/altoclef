@@ -3,6 +3,8 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.SheepEntity;
 import net.minecraft.item.Items;
@@ -10,6 +12,7 @@ import net.minecraft.util.Hand;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L1)
 public class ShearSheepTask extends AbstractDoToEntityTask {
 
     public ShearSheepTask() {

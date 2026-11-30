@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.entity;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 
 import java.util.Objects;
@@ -9,6 +11,7 @@ import java.util.Optional;
 /**
  * Kill a specific entity
  */
+@TaskLayer(Layer.L1)
 public class KillEntityTask extends AbstractKillEntityTask {
 
     private final Entity target;

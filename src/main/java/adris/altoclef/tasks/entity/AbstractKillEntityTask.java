@@ -5,6 +5,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.PlayerSlot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -15,6 +17,7 @@ import java.util.List;
 /**
  * Attacks an entity, but the target entity must be specified.
  */
+@TaskLayer(Layer.L1)
 public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
     private static final double OTHER_FORCE_FIELD_RANGE = 2;
 

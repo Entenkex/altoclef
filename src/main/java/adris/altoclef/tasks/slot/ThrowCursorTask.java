@@ -2,7 +2,10 @@ package adris.altoclef.tasks.slot;
 
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 
+@TaskLayer(Layer.L1)
 public class ThrowCursorTask extends Task {
 
     private final Task throwTask = new ClickSlotTask(Slot.UNDEFINED);

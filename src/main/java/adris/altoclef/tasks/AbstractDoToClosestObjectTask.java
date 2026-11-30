@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.movement.TravelExploreTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
@@ -14,6 +16,7 @@ import java.util.Optional;
  * <p>
  * https://www.notion.so/Closest-threshold-ing-system-utility-c3816b880402494ba9209c9f9b62b8bf
  */
+@TaskLayer(Layer.L1)
 public abstract class AbstractDoToClosestObjectTask<T> extends Task {
 
     private final HashMap<T, CachedHeuristic> heuristicMap = new HashMap<>();

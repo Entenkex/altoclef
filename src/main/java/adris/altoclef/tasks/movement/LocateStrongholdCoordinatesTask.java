@@ -9,6 +9,8 @@ import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EyeOfEnderEntity;
@@ -21,6 +23,7 @@ import net.minecraft.util.math.Vec3i;
 import java.util.List;
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class LocateStrongholdCoordinatesTask extends Task {
 
     private static final int EYE_RETHROW_DISTANCE = 10; // target distance to stronghold guess before rethrowing

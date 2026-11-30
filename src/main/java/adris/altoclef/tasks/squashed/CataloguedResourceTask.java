@@ -8,10 +8,13 @@ import adris.altoclef.tasks.container.UpgradeInSmithingTableTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.*;
 
+@TaskLayer(Layer.L3)
 public class CataloguedResourceTask extends ResourceTask {
 
 

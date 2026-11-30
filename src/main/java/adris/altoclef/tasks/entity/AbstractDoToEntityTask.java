@@ -14,6 +14,8 @@ import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.GoalRunAway;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
@@ -28,6 +30,7 @@ import java.util.Optional;
  * <p>
  * The interaction is abstract.
  */
+@TaskLayer(Layer.L1)
 public abstract class AbstractDoToEntityTask extends Task implements ITaskRequiresGrounded, ProvidesHints {
     private Entity combatTarget = null;
     private boolean lowerForceField = false;

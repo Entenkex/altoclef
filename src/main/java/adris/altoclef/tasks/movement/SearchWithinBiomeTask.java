@@ -3,6 +3,8 @@ package adris.altoclef.tasks.movement;
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.world.WorldVer;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.biome.Biome;
@@ -10,6 +12,7 @@ import net.minecraft.world.biome.Biome;
 /**
  * Explores/Loads all chunks of a biome.
  */
+@TaskLayer(Layer.L2)
 public class SearchWithinBiomeTask extends SearchChunksExploreTask {
 
     private final RegistryKey<Biome> _toSearch;

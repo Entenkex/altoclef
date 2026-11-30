@@ -4,11 +4,14 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 
+@TaskLayer(Layer.L3)
 public class GoToStrongholdPortalTask extends Task {
 
     private LocateStrongholdCoordinatesTask _locateCoordsTask;

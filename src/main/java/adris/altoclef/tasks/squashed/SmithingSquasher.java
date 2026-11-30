@@ -9,6 +9,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.slots.SmithingTableSlot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.SmithingScreenHandler;
 
@@ -33,6 +35,7 @@ public class SmithingSquasher extends TypeSquasher<UpgradeInSmithingTableTask> {
         return result;
     }
 
+    @TaskLayer(Layer.L3)
     private static class GetMaterialsTask extends ResourceTask {
 
         public GetMaterialsTask(ItemTarget[] targets) {

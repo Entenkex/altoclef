@@ -7,12 +7,15 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.CursorSlot;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
 
 import java.util.Objects;
 import java.util.Optional;
 
+@TaskLayer(Layer.L1)
 public class MoveInaccessibleItemToInventoryTask extends Task {
 
     private final ItemTarget target;

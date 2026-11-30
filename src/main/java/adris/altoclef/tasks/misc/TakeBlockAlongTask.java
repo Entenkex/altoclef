@@ -5,6 +5,8 @@ import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
 import adris.altoclef.tasksystem.FailReason;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
@@ -15,6 +17,7 @@ import java.util.Optional;
 /**
  * Breaks this one block and picks up the item (a crafting table or furnace to use again somewhere else).
  */
+@TaskLayer(Layer.L2)
 public class TakeBlockAlongTask extends Task {
 
     private static final int TIMEOUT_TICKS = 400;

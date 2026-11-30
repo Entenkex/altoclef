@@ -4,9 +4,12 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalDirectionXZ;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.util.math.Vec3d;
 
+@TaskLayer(Layer.L1)
 public class GoInDirectionXZTask extends CustomBaritoneGoalTask {
 
     private final Vec3d _origin;

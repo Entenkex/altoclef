@@ -7,9 +7,12 @@ import adris.altoclef.tasks.CraftInInventoryTask;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.*;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 
+@TaskLayer(Layer.L3)
 public class CollectAmethystBlockTask extends ResourceTask {
 
     private final int _count;

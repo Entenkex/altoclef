@@ -3,6 +3,8 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.AbstractDoToClosestObjectTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 
@@ -16,6 +18,7 @@ import java.util.function.Supplier;
  * Finds the closest entity and runs a task on that entity
  */
 @SuppressWarnings("rawtypes")
+@TaskLayer(Layer.L1)
 public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity> {
 
     private final Class[] targetEntities;

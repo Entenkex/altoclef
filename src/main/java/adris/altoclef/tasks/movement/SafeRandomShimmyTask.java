@@ -5,6 +5,8 @@ import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.Baritone;
 import baritone.api.utils.input.Input;
 
@@ -12,6 +14,7 @@ import baritone.api.utils.input.Input;
  * Will move around randomly while holding shift
  * Used to escape weird situations where baritone doesn't work.
  */
+@TaskLayer(Layer.L0)
 public class SafeRandomShimmyTask extends Task {
 
     private final TimerGame _lookTimer;

@@ -8,6 +8,8 @@ import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 
@@ -18,6 +20,7 @@ import java.util.Optional;
 /**
  * Moves items from your inventory to a storage container.
  */
+@TaskLayer(Layer.L2)
 public class StoreInContainerTask extends AbstractDoToStorageContainerTask {
 
     private final BlockPos targetContainer;

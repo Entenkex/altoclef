@@ -8,9 +8,12 @@ import adris.altoclef.tasks.movement.GetToEntityTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.passive.ChickenEntity;
 import net.minecraft.item.Items;
 
+@TaskLayer(Layer.L3)
 public class CollectEggsTask extends ResourceTask {
 
     private final int _count;

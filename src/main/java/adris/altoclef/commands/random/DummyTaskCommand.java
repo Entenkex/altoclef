@@ -5,6 +5,8 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 
 public class DummyTaskCommand extends Command {
     public DummyTaskCommand() {
@@ -16,6 +18,7 @@ public class DummyTaskCommand extends Command {
         mod.runUserTask(new DummyTask(), this::finish);
     }
 
+    @TaskLayer(Layer.L4)
     private class DummyTask extends Task {
 
         @Override

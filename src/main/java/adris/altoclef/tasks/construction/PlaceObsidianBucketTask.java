@@ -13,6 +13,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
@@ -25,6 +27,7 @@ import java.util.Arrays;
 /**
  * Places obsidian at a position using buckets and a cast.
  */
+@TaskLayer(Layer.L2)
 public class PlaceObsidianBucketTask extends Task {
 
     public static final Vec3i[] CAST_FRAME = new Vec3i[]{

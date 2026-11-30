@@ -12,6 +12,8 @@ import adris.altoclef.tasks.movement.MoveAwayTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -31,6 +33,7 @@ import java.util.HashSet;
  * Baritone to get stuck
  * Use "ConstructNetherPortalBucketTask" which is much more methodical and doesn't have this pitfall.
  */
+@TaskLayer(Layer.L3)
 public class ConstructNetherPortalSpeedrunTask extends adris.altoclef.tasksystem.Task {
 
     // The "portalable" region includes the portal (1 x 6 x 4 structure) and an outer buffer for its construction and water bullshit.

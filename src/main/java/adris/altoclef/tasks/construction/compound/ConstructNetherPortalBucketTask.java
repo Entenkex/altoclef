@@ -17,6 +17,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -34,6 +36,7 @@ import java.util.*;
  * <p>
  * Currently the most reliable portal building method.
  */
+@TaskLayer(Layer.L3)
 public class ConstructNetherPortalBucketTask extends Task {
 
     // Order here matters

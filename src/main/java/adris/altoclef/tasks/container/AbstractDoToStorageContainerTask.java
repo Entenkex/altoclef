@@ -8,6 +8,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.trackers.storage.ContainerType;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.util.math.BlockPos;
 
@@ -16,6 +18,7 @@ import java.util.Optional;
 /**
  * Opens a STORAGE container and does whatever you want inside of it
  */
+@TaskLayer(Layer.L2)
 public abstract class AbstractDoToStorageContainerTask extends Task {
 
     private ContainerType currentContainerType = null;

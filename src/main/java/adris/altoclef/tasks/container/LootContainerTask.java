@@ -8,6 +8,8 @@ import adris.altoclef.trackers.storage.ContainerType;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
@@ -19,6 +21,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 
+@TaskLayer(Layer.L2)
 public class LootContainerTask extends Task {
     public final BlockPos chest;
     public final List<Item> targets = new ArrayList<>();

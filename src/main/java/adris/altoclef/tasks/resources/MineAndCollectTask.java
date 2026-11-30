@@ -18,6 +18,8 @@ import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.slots.CursorSlot;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.ItemEntity;
@@ -31,6 +33,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
 
+@TaskLayer(Layer.L3)
 public class MineAndCollectTask extends ResourceTask {
 
     private final Block[] _blocksToMine;
@@ -153,6 +156,7 @@ public class MineAndCollectTask extends ResourceTask {
         }
     }
 
+    @TaskLayer(Layer.L2)
     public static class MineOrCollectTask extends AbstractDoToClosestObjectTask<Object> {
 
         private final Block[] _blocks;

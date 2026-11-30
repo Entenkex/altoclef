@@ -6,6 +6,8 @@ import adris.altoclef.tasks.movement.CustomBaritoneGoalTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalRunAway;
 import net.minecraft.entity.AreaEffectCloudEntity;
@@ -33,6 +35,7 @@ public class DragonBreathTracker {
         return new RunAwayFromDragonsBreathTask();
     }
 
+    @TaskLayer(Layer.L1)
     private class RunAwayFromDragonsBreathTask extends CustomBaritoneGoalTask {
 
         @Override

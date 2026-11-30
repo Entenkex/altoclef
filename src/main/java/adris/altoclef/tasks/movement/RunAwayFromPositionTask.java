@@ -2,12 +2,15 @@ package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalRunAway;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Arrays;
 
+@TaskLayer(Layer.L1)
 public class RunAwayFromPositionTask extends CustomBaritoneGoalTask {
 
     private final BlockPos[] _dangerBlocks;

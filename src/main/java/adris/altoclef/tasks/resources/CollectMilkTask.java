@@ -6,6 +6,8 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.entity.AbstractDoToEntityTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.CowEntity;
 import net.minecraft.item.Items;
@@ -13,6 +15,7 @@ import net.minecraft.util.Hand;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class CollectMilkTask extends ResourceTask {
 
     private final int count;
@@ -59,6 +62,7 @@ public class CollectMilkTask extends ResourceTask {
         return "Collecting " + count + " milk buckets.";
     }
 
+    @TaskLayer(Layer.L1)
     static class MilkCowTask extends AbstractDoToEntityTask {
 
         public MilkCowTask() {

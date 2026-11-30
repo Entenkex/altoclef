@@ -12,6 +12,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BlockOptionalMeta;
@@ -30,6 +32,7 @@ import java.util.List;
 /**
  * Place a block type at a position
  */
+@TaskLayer(Layer.L1)
 public class PlaceBlockTask extends Task implements ITaskRequiresGrounded {
 
     private static final int MIN_MATERIALS = 1;

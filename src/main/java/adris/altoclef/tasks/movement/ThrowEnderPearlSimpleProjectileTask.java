@@ -6,6 +6,8 @@ import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.ProjectileHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
@@ -13,6 +15,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
+@TaskLayer(Layer.L1)
 public class ThrowEnderPearlSimpleProjectileTask extends Task {
 
     private final TimerGame _thrownTimer = new TimerGame(5);

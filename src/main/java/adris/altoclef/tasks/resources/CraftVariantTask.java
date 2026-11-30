@@ -11,6 +11,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MinecraftItemIds;
 import adris.altoclef.util.RegistryCrafting;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 
 import java.util.HashSet;
@@ -22,6 +24,7 @@ import java.util.Set;
  * "Any bed / any stairs": collects any of the variants' material (any wool, any planks), then crafts the variant there is most
  * material for. Which variants there are and what they are made of comes from the recipes ({@link VariantFamily}).
  */
+@TaskLayer(Layer.L3)
 public class CraftVariantTask extends ResourceTask {
 
     private static final int AS_MUCH_AS_NEEDED = 999999;

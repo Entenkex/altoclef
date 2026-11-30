@@ -8,12 +8,15 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ItemStorageTracker;
 import adris.altoclef.util.*;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.minecraft.item.Item;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 
+@TaskLayer(Layer.L3)
 public class CollectPlanksTask extends ResourceTask {
 
     private final Item[] _planks;

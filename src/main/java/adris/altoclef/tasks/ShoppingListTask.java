@@ -19,6 +19,8 @@ import adris.altoclef.util.MinecraftItemIds;
 import adris.altoclef.util.ShoppingPlans;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
@@ -39,6 +41,7 @@ import java.util.Set;
  * catalogue task that could do it anyway. The plan is made anew all the time, {@link PlanProgress} decides what to do
  * with it. Anything that doesn't work out falls back to the plain catalogue task, which finds its own way.
  */
+@TaskLayer(Layer.L4)
 public class ShoppingListTask extends ResourceTask {
 
     /** Ticks between two plans while a step is running. */

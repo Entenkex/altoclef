@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalRunAwayFromEntities;
 import adris.altoclef.util.helpers.BaritoneHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -24,6 +26,7 @@ import java.util.Set;
  * the bot stood still while being shot (two deaths in the 2026-11-28 baseline runs, see docs/baseline-runs.md).
  * A remembered mob is only forgotten when it is dead / unloaded or at least {@code distance} away.
  */
+@TaskLayer(Layer.L1)
 public class RunAwayFromHostilesTask extends CustomBaritoneGoalTask {
 
     private final double distanceToRun;

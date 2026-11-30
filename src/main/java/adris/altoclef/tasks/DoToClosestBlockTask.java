@@ -3,6 +3,8 @@ package adris.altoclef.tasks;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -16,6 +18,7 @@ import java.util.function.Supplier;
 /**
  * Finds the closest reachable block and runs a task on that block.
  */
+@TaskLayer(Layer.L1)
 public class DoToClosestBlockTask extends AbstractDoToClosestObjectTask<BlockPos> {
 
     private final Block[] targetBlocks;

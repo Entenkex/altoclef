@@ -146,8 +146,9 @@ of if-cascades + scoring), `CraftInTableTask`.
   - **L3 Goals:** obtain item X, satisfy mining requirement, get gear,
         go to dimension (`resources/*`, `SatisfyMiningRequirementTask`, `DefaultGoToDimensionTask`).
   - **L4 Plans:** `@get` planner (shopping list, see 4), `BeatMinecraftTask`, survival behaviour.
-- [ ] Mark the layer explicitly with `@TaskLayer` (topic packages stay), checked by a source-scan unit test
-      (report first, hard failure once clean; see `docs/task-architecture.md` 2.5).
+- [x] Mark the layer explicitly with `@TaskLayer` (topic packages stay), checked by a source-scan unit test
+      (`TaskLayersTest`: new violations fail, 28 known ones are listed; see `docs/task-architecture.md` 2.5).
+- [ ] Solve the 28 (groups in 2.5); most of them: crafting / smelting / placing gets its own material instead of the goal above.
 - [ ] Tasks stay small: one responsibility, composed of lower-layer tasks;
       no copy-pasted inventory/movement logic inside higher tasks.
 - [ ] Replace hard-coded values in tasks with parameters / settings (see 1).

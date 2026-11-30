@@ -4,11 +4,14 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.resources.CollectBucketLiquidTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Items;
 
 /**
  * use when bot has too many water buckets but you dont want to throw them out
  */
+@TaskLayer(Layer.L3)
 public class GetRidOfExtraWaterBucketTask extends Task {
 
     private boolean needsPickup = false;

@@ -5,8 +5,11 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 
+@TaskLayer(Layer.L3)
 public class GetBuildingMaterialsTask extends Task {
     private final int _count;
 

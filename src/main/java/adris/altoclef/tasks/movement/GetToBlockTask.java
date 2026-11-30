@@ -7,10 +7,13 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import net.minecraft.util.math.BlockPos;
 
+@TaskLayer(Layer.L1)
 public class GetToBlockTask extends CustomBaritoneGoalTask implements ITaskRequiresGrounded {
 
     private final BlockPos _position;

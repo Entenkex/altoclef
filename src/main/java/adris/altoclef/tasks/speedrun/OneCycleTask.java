@@ -9,6 +9,8 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -20,6 +22,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
+@TaskLayer(Layer.L4)
 public class OneCycleTask extends Task implements ProvidesHints {
 
     TimerGame placeBedTimer = new TimerGame(0.6);

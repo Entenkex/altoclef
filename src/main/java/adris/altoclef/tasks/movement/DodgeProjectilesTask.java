@@ -3,8 +3,11 @@ package adris.altoclef.tasks.movement;
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalDodgeProjectiles;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 
+@TaskLayer(Layer.L1)
 public class DodgeProjectilesTask extends CustomBaritoneGoalTask {
 
     private final double _distanceHorizontal;

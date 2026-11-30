@@ -9,6 +9,8 @@ import adris.altoclef.tasksystem.ITaskWanders;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.GoalXZ;
 import net.minecraft.util.math.Vec3d;
 
@@ -28,6 +30,7 @@ import java.util.Map;
  * Without the failure signal (step 1) an exhausted budget penalises the heading and picks another one instead of
  * failing; it is logged as {@code explore} with reason {@code budget}.
  */
+@TaskLayer(Layer.L1)
 public class TravelExploreTask extends Task implements ITaskRequiresGrounded, ITaskWanders {
 
     static final double TRAVEL_DISTANCE = 400;

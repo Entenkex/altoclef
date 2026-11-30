@@ -24,6 +24,8 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.*;
 import adris.altoclef.multiversion.versionedfields.Blocks;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
@@ -37,6 +39,7 @@ import java.util.Optional;
 /**
  * Left or Right click on a block on a particular (or any) side of the block.
  */
+@TaskLayer(Layer.L0)
 public class InteractWithBlockTask extends Task {
     private final MovementProgressChecker moveChecker = new MovementProgressChecker();
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();

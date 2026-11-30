@@ -4,8 +4,11 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.control.SlotHandler;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.screen.slot.SlotActionType;
 
+@TaskLayer(Layer.L0)
 public class ClickSlotTask extends Task {
 
     private final Slot slot;

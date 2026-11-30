@@ -13,6 +13,8 @@ import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.slots.SmithingTableSlot;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -22,6 +24,7 @@ import net.minecraft.screen.slot.SlotActionType;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L2)
 public class UpgradeInSmithingTableTask extends ResourceTask {
 
     private final ItemTarget _tool;
@@ -147,6 +150,7 @@ public class UpgradeInSmithingTableTask extends ResourceTask {
         return _material;
     }
 
+    @TaskLayer(Layer.L2)
     private class UpgradeInSmithingTableInternalTask extends DoStuffInContainerTask {
 
         private final TimerGame _invTimer;

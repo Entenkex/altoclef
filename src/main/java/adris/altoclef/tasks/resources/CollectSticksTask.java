@@ -10,6 +10,8 @@ import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.CraftTarget;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
@@ -17,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class CollectSticksTask extends ResourceTask {
 
     private final int _targetCount;

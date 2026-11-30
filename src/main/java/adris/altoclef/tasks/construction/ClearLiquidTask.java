@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.RaycastContext;
@@ -11,6 +13,7 @@ import net.minecraft.world.RaycastContext;
 /**
  * Removes a liquid source block at a position.
  */
+@TaskLayer(Layer.L2)
 public class ClearLiquidTask extends Task {
 
     private final BlockPos _liquidPos;

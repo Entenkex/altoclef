@@ -16,6 +16,8 @@ import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementHelper;
@@ -37,6 +39,7 @@ import java.util.function.Predicate;
  * <p>
  * Also known as the "bear strats" task.
  */
+@TaskLayer(Layer.L1)
 public class PlaceBlockNearbyTask extends Task {
 
     private final Block[] toPlace;

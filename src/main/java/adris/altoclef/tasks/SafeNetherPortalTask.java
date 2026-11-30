@@ -8,6 +8,8 @@ import adris.altoclef.tasks.construction.PlaceStructureBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -24,6 +26,7 @@ import net.minecraft.util.math.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
+@TaskLayer(Layer.L2)
 public class SafeNetherPortalTask extends Task implements ProvidesHints {
     /** Then go on anyway: breaking blocks from inside a portal does not always work. */
     private final TimerGame maxDuration = new TimerGame(15);
@@ -173,6 +176,7 @@ public class SafeNetherPortalTask extends Task implements ProvidesHints {
         return finished;
     }
 
+    @TaskLayer(Layer.L1)
     private static class ReplaceSafeBlock extends Task {
 
         private final BlockPos pos;

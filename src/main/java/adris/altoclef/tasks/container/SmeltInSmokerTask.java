@@ -15,6 +15,8 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.slots.SmokerSlot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -36,6 +38,7 @@ import java.util.stream.Stream;
 /**
  * Smelt in a smoker, placing a smoker and collecting fuel as needed.
  */
+@TaskLayer(Layer.L2)
 public class SmeltInSmokerTask extends ResourceTask implements ExtraSmelting.Holder {
 
     private final SmeltTarget target;
@@ -134,6 +137,7 @@ public class SmeltInSmokerTask extends ResourceTask implements ExtraSmelting.Hol
     }
 
     @SuppressWarnings("ConditionCoveredByFurtherCondition")
+    @TaskLayer(Layer.L2)
     static class DoSmeltInSmokerTask extends DoStuffInContainerTask {
 
         private final SmeltTarget _target;

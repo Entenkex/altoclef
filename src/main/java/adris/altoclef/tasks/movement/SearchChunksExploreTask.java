@@ -6,6 +6,8 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.Subscription;
 import adris.altoclef.eventbus.events.ChunkLoadEvent;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.util.math.ChunkPos;
 
 import java.util.HashSet;
@@ -19,6 +21,7 @@ import java.util.Set;
  * <p>
  * For instance, if you wish to explore an entire desert, this function will return whether a chunk is a desert chunk.
  */
+@TaskLayer(Layer.L2)
 public abstract class SearchChunksExploreTask extends Task {
 
     private final Object searcherMutex = new Object();
@@ -105,6 +108,7 @@ public abstract class SearchChunksExploreTask extends Task {
         }
     }
 
+    @TaskLayer(Layer.L2)
     class SearchSubTask extends ChunkSearchTask {
 
         public SearchSubTask(ChunkPos start) {

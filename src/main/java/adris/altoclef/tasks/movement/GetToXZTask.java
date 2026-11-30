@@ -4,10 +4,13 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
 import net.minecraft.util.math.BlockPos;
 
+@TaskLayer(Layer.L1)
 public class GetToXZTask extends CustomBaritoneGoalTask {
 
     private final int x, z;

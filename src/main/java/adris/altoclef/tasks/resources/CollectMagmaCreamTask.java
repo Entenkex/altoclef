@@ -8,9 +8,12 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.mob.MagmaCubeEntity;
 import net.minecraft.item.Items;
 
+@TaskLayer(Layer.L3)
 public class CollectMagmaCreamTask extends ResourceTask {
     private final int count;
 

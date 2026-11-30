@@ -9,6 +9,8 @@ import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -17,6 +19,7 @@ import net.minecraft.entity.mob.SlimeEntity;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L4)
 public class HeroTask extends Task implements IFarmsMobs {
     @Override
     protected void onStart() {

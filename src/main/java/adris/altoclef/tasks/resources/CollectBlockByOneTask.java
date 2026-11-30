@@ -6,11 +6,14 @@ import adris.altoclef.multiversion.versionedfields.Items;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 
 import java.util.Arrays;
 
+@TaskLayer(Layer.L3)
 public class CollectBlockByOneTask extends ResourceTask {
 
     private final Item item;
@@ -60,6 +63,7 @@ public class CollectBlockByOneTask extends ResourceTask {
     }
 
 
+    @TaskLayer(Layer.L3)
     public static class CollectCobblestoneTask extends CollectBlockByOneTask {
 
         public CollectCobblestoneTask(int targetCount) {
@@ -67,6 +71,7 @@ public class CollectBlockByOneTask extends ResourceTask {
         }
     }
 
+    @TaskLayer(Layer.L3)
     public static class CollectCobbledDeepslateTask extends CollectBlockByOneTask {
 
         public CollectCobbledDeepslateTask(int targetCount) {
@@ -74,6 +79,7 @@ public class CollectBlockByOneTask extends ResourceTask {
         }
     }
 
+    @TaskLayer(Layer.L3)
     public static class CollectEndStoneTask extends CollectBlockByOneTask {
 
         public CollectEndStoneTask(int targetCount) {

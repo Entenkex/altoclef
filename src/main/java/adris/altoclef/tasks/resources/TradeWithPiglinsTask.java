@@ -10,6 +10,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.EntityHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.HoglinEntity;
@@ -21,6 +23,7 @@ import net.minecraft.util.Hand;
 import java.util.HashSet;
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class TradeWithPiglinsTask extends ResourceTask {
 
     // TODO: Settings? Custom parameter?
@@ -97,6 +100,7 @@ public class TradeWithPiglinsTask extends ResourceTask {
         return "Trading with Piglins";
     }
 
+    @TaskLayer(Layer.L2)
     static class PerformTradeWithPiglin extends AbstractDoToEntityTask {
 
         private static final double PIGLIN_NEARBY_RADIUS = 10;

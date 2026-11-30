@@ -9,6 +9,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.pathing.goals.GoalXZ;
@@ -25,6 +27,7 @@ import net.minecraft.util.math.Vec3d;
  * parent tries again. With {@code increaseRange} every finished run adds {@code radius} to the next one until
  * {@link #resetWander()}.
  */
+@TaskLayer(Layer.L0)
 public class MoveAwayTask extends Task implements ITaskRequiresGrounded, ITaskWanders {
 
     private static final int MAX_FAILS = 10;

@@ -14,6 +14,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.item.Items;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class KillEndermanTask extends ResourceTask implements IFarmsMobs {
 
     private final int _count;

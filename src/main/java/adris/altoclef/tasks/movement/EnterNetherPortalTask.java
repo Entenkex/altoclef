@@ -10,6 +10,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.utils.input.Input;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
@@ -17,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+@TaskLayer(Layer.L2)
 public class EnterNetherPortalTask extends Task implements ProvidesHints {
     private final Task getPortalTask;
     private final Dimension targetDimension;

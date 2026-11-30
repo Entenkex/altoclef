@@ -47,6 +47,8 @@ import net.minecraft.util.math.*;
 import net.minecraft.world.Difficulty;
 import org.apache.commons.lang3.ArrayUtils;
 import adris.altoclef.multiversion.versionedfields.Items;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 //#if MC <= 12006
 //$$ import adris.altoclef.mixins.EntityAccessor;
 //#endif
@@ -59,6 +61,7 @@ import static adris.altoclef.tasks.resources.CollectMeatTask.COOKABLE_FOODS;
 import static net.minecraft.client.MinecraftClient.getInstance;
 
 
+@TaskLayer(Layer.L4)
 public class BeatMinecraftTask extends Task {
 
     private static final Item[] COLLECT_EYE_ARMOR = new Item[]{

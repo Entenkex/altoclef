@@ -12,6 +12,8 @@ import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.CraftingTableSlot;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
@@ -28,6 +30,7 @@ import java.util.Optional;
  * Marked as {@link ITaskUsesCraftingGrid} so the parent {@code ResourceTask} does not clear the 2x2 grid while this
  * task is filling it (that caused an endless fill/clear loop when crafting without the recipe book).
  */
+@TaskLayer(Layer.L2)
 public class CraftGenericManuallyTask extends Task implements ITaskUsesCraftingGrid {
 
     private final CraftTarget target;

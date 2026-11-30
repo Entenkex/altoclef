@@ -7,6 +7,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.entity.passive.SheepEntity;
 import net.minecraft.item.Item;
@@ -16,6 +18,7 @@ import net.minecraft.util.DyeColor;
 import java.util.Arrays;
 import java.util.HashSet;
 
+@TaskLayer(Layer.L3)
 public class CollectWoolTask extends ResourceTask {
 
     private final int _count;

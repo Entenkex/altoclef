@@ -17,6 +17,8 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.BlastFurnaceSlot;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.BlastFurnaceScreenHandler;
@@ -36,6 +38,7 @@ import java.util.stream.Stream;
 /**
  * Smelt in a blast furnace, placing a blast furnace and collecting fuel as needed.
  */
+@TaskLayer(Layer.L2)
 public class SmeltInBlastFurnaceTask extends ResourceTask implements ExtraSmelting.Holder {
 
     private final SmeltTarget[] _targets;
@@ -138,6 +141,7 @@ public class SmeltInBlastFurnaceTask extends ResourceTask implements ExtraSmelti
     }
 
     @SuppressWarnings("ConditionCoveredByFurtherCondition")
+    @TaskLayer(Layer.L2)
     static class DoSmeltInBlastFurnaceTask extends DoStuffInContainerTask {
 
         private final SmeltTarget _target;

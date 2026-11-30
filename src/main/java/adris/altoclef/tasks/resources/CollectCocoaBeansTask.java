@@ -6,6 +6,8 @@ import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.SearchWithinBiomeTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CocoaBlock;
@@ -16,6 +18,7 @@ import net.minecraft.world.biome.BiomeKeys;
 import java.util.HashSet;
 import java.util.function.Predicate;
 
+@TaskLayer(Layer.L3)
 public class CollectCocoaBeansTask extends ResourceTask {
     private final int _count;
     private final HashSet<BlockPos> _wasFullyGrown = new HashSet<>();

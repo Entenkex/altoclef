@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.services.MobDefenseService;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.baritone.GoalRunAwayFromEntities;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.CreeperEntity;
@@ -12,6 +14,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.List;
 
+@TaskLayer(Layer.L1)
 public class RunAwayFromCreepersTask extends CustomBaritoneGoalTask {
 
     private final double _distanceToRun;

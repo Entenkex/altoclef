@@ -10,6 +10,8 @@ import adris.altoclef.tasks.squashed.CataloguedResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.state.property.Properties;
@@ -17,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class CollectHoneycombTask extends ResourceTask {
     private final boolean campfire;
     private final int count;

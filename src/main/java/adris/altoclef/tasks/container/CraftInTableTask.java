@@ -19,6 +19,8 @@ import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -34,6 +36,7 @@ import java.util.*;
 /**
  * Crafts an item in a crafting table, obtaining and placing the table down if none was found.
  */
+@TaskLayer(Layer.L2)
 public class CraftInTableTask extends ResourceTask {
 
     private final CraftTarget[] targets;
@@ -178,6 +181,7 @@ public class CraftInTableTask extends ResourceTask {
 }
 
 
+@TaskLayer(Layer.L2)
 class DoCraftInTableTask extends DoStuffInContainerTask {
 
     private final float CRAFT_RESET_TIMER_BONUS_SECONDS = 10;

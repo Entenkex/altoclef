@@ -2,6 +2,8 @@ package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.util.math.ChunkPos;
 import org.apache.commons.lang3.ArrayUtils;
@@ -9,6 +11,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import java.util.Arrays;
 import java.util.HashSet;
 
+@TaskLayer(Layer.L2)
 public class SearchChunkForBlockTask extends SearchChunksExploreTask {
 
     private final HashSet<Block> _toSearchFor = new HashSet<>();

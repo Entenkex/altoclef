@@ -10,6 +10,8 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
@@ -26,6 +28,7 @@ import java.util.Optional;
  * parent's) took the filled grid for leftovers and cleared it - a loop every 15 ticks (2026-11-28, planks for a
  * wooden pickaxe: 92 x "Breaking the crafting grid").
  */
+@TaskLayer(Layer.L2)
 public class CraftInInventoryTask extends ResourceTask implements adris.altoclef.tasksystem.ITaskUsesCraftingGrid {
 
     private final CraftTarget _target;

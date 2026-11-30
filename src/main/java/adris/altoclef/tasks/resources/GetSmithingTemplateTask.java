@@ -10,8 +10,11 @@ import adris.altoclef.tasks.movement.SearchChunkForBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.Dimension;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.util.math.BlockPos;
 
+@TaskLayer(Layer.L3)
 public class GetSmithingTemplateTask extends ResourceTask {
 
     private final Task _searcher = new SearchChunkForBlockTask(Blocks.BLACKSTONE);

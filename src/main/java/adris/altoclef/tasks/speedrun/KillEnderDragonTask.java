@@ -18,6 +18,8 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.time.TimerGame;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
@@ -47,6 +49,7 @@ import java.util.List;
  * Until something inevitably fucks up and I gotta go back here to fix it
  * in which case this'll be pretty ironic.
  */
+@TaskLayer(Layer.L4)
 public class KillEnderDragonTask extends Task {
 
     private static final String[] DIAMOND_ARMORS = new String[]{"diamond_chestplate", "diamond_leggings", "diamond_helmet", "diamond_boots"};
@@ -201,6 +204,7 @@ public class KillEnderDragonTask extends Task {
         RAILING
     }
 
+    @TaskLayer(Layer.L4)
     private class PunkEnderDragonTask extends Task {
 
         private final HashMap<BlockPos, Double> _breathCostMap = new HashMap<>();

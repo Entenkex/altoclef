@@ -3,10 +3,13 @@ package adris.altoclef.tasks.movement;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Playground;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 
 /**
  * Do nothing.
  */
+@TaskLayer(Layer.L0)
 public class IdleTask extends Task {
     @Override
     protected void onStart() {

@@ -8,6 +8,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.IronGolemEntity;
@@ -20,6 +22,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Optional;
 
+@TaskLayer(Layer.L3)
 public class ConstructIronGolemTask extends Task {
     private BlockPos position;
     private boolean canBeFinished = false;
