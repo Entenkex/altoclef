@@ -148,7 +148,8 @@ of if-cascades + scoring), `CraftInTableTask`.
   - **L4 Plans:** `@get` planner (shopping list, see 4), `BeatMinecraftTask`, survival behaviour.
 - [x] Mark the layer explicitly with `@TaskLayer` (and one folder per layer, topics inside), checked by a source-scan unit test
       (`TaskLayersTest`: new violations fail, 28 known ones are listed; see `docs/task-architecture.md` 2.5).
-- [ ] Solve the 28 (groups in 2.5); most of them: crafting / smelting / placing gets its own material instead of the goal above.
+- [ ] Solve the 28 (groups in 2.5); most of them: crafting / smelting / placing gets its own material instead of the goal
+      above. Draft: [`docs/material-ownership.md`](docs/material-ownership.md), requirements of a task, steps M1–M7.
 - [ ] Tasks stay small: one responsibility, composed of lower-layer tasks;
       no copy-pasted inventory/movement logic inside higher tasks.
 - [ ] Replace hard-coded values in tasks with parameters / settings (see 1).
