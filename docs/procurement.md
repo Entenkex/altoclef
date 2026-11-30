@@ -104,6 +104,21 @@ Each compiles on all versions, has tests and an in-game check.
 
 The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test keeps open-ended or missing amounts from coming back (from P3 on).
 
+### 4.1 P0: block scanner (checked in game 2026-11-30 17:45)
+- `ChunkSweep` (pure, tested): all chunks in the radius that hang together, near to far; goes on behind chunks that aren't due.
+- **`core.scanRadius`** (chunks, 4–20, default 16; user). Before: everything the client had loaded (every second chunk of it).
+- **A chunk is scanned once** and kept until it is unloaded; again only if a block in it has changed (`World.onBlockChanged`, client world only), it was
+  sent again, or after 5 minutes as a net (user's idea), the 13 closest after 10 s. Before: all of them every 4 s.
+- `BlockIndex` (pure, tested): positions per chunk and block, the 40 nearest usable ones come out of it. A chunk is replaced as a whole, so mined blocks
+  are gone at once (before they stayed among the 40 nearest and pushed others out). Unreachable ones take no place either.
+- Only up to the surface of each column (heightmap, more exact than the biome). At most 16 positions per block in 16 layers of a chunk, so stone costs little
+  and ores are complete; the 17 blocks around the player are looked at completely every tick, as before.
+- Not done: a list of wanted blocks (a chunk without them would cost nothing). Any task may ask for any block at once; with "once per chunk" it isn't needed.
+- Measured (3 × `@get iron_pickaxe`, no search, no target that was gone, no lag warning): 609 chunks in range, 5 ms per chunk, the first scan 2 s, then 57–138 ms per
+  scan once a second on its own thread. Nearly all of that was the 13 close chunks every time (only 9–22 others per minute when nothing much happens, so changes arrive);
+  now every 10 s. 585000 positions kept, about 5 MB. Radius 16 and 20 are the same here: the client had no more loaded.
+- Event `block_scan` once a minute: chunks in range / scanned / kept, ms per scan, positions kept.
+
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
 - **Costs in different units**: everything in ticks, guesses (searching, mobs) as settings, compared with the real time in the log.

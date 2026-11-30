@@ -52,6 +52,7 @@ public class Settings {
     private final Setting<Boolean> avoidSearchingDungeonChests;
     private final Setting<Boolean> avoidOceanBlocks;
     private final Setting<Boolean> useShoppingList;
+    private final Setting<Integer> scanRadius;
     private final Setting<Boolean> takeStationsAlong;
     private final Setting<Boolean> chooseBlockByTime;
     private final Setting<Float> entityReachRange;
@@ -125,6 +126,10 @@ public class Settings {
                         0 disables it, -1 ALWAYS mines a catalogued block (not recommended, may travel very far).""").register(m);
         avoidSearchingDungeonChests = Setting.bool(P + "avoidSearchingDungeonChests", true)
                 .description("When storing items, check the area around a chest so the bot doesn't keep digging up dungeons.").register(m);
+        scanRadius = Setting.integer(P + "scanRadius", 16).range(4, 20)
+                .description("""
+                        Radius in chunks in which blocks are searched. Never more than what the client has loaded (render distance).
+                        Less saves time and memory, more finds things further away.""").register(m);
         useShoppingList = Setting.bool(P + "useShoppingList", true)
                 .description("""
                         get plans everything that is needed first and works through that list. If false, each task
@@ -406,6 +411,10 @@ public class Settings {
 
     public boolean shouldTakeStationsAlong() {
         return takeStationsAlong.get();
+    }
+
+    public int getScanRadius() {
+        return scanRadius.get();
     }
 
     public boolean shouldChooseBlockByTime() {

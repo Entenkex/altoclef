@@ -505,7 +505,7 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
   - Guess: both add up. To look at: waypoints on land instead of one far goal, a higher cost of water (13), boats; log the water share.
 - [ ] **Mines a whole hay bale stack for one wheat** (same run, 6169–6370): 10 hay blocks, 3 picked up, one would have done. `CollectWheatTask` asks for 99999999 hay, so
       "enough drops are lying there" is never true (`DropOrMine`). One of many wrong amounts, goes with the new procurement (`docs/procurement.md`).
-- [ ] **The block scanner goes through chunks only diagonally** (code, `BlockScanner.rescan`: the 4 neighbours are x±1 and z±1 together): from one place it
+- [x] (P0 of `docs/procurement.md`, checked in game) **The block scanner goes through chunks only diagonally** (code, `BlockScanner.rescan`: the 4 neighbours are x±1 and z±1 together): from one place it
       reaches only every second chunk, like the black squares of a chess board. Walking into the next chunk swaps the colour, standing still doesn't.
 - [ ] **Containers are never used to get items** (code): `ResourceTask.allowContainers` is false and nobody sets it true, so the "container" strategy is dead.
 - Not covered by the run at 13:04: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.

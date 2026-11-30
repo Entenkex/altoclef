@@ -1,5 +1,6 @@
 package adris.altoclef.mixins;
 
+import adris.altoclef.AltoClef;
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.BlockPlaceEvent;
 import net.minecraft.block.BlockState;
@@ -25,6 +26,11 @@ public class WorldBlockModifiedMixin {
             at = @At("HEAD")
     )
     public void onBlockWasChanged(BlockPos pos, BlockState oldBlock, BlockState newBlock, CallbackInfo ci) {
+        // Not the integrated server's world.
+        if ((Object) this == MinecraftClient.getInstance().world && oldBlock.getBlock() != newBlock.getBlock()
+                && AltoClef.getInstance() != null && AltoClef.getInstance().getBlockScanner() != null) {
+            AltoClef.getInstance().getBlockScanner().onBlockChanged(pos);
+        }
         if (!hasBlock(oldBlock, pos) && hasBlock(newBlock, pos)) {
             BlockPlaceEvent evt = new BlockPlaceEvent(pos, newBlock);
             EventBus.publish(evt);
