@@ -138,20 +138,20 @@ public class TaskCatalogue {
             simple("obsidian", Items.OBSIDIAN, CollectObsidianTask::new).planned(Kind.MINE, MiningRequirement.DIAMOND).dontMineIfPresent();
             simple("wool", ItemHelper.WOOL, CollectWoolTask::new);
             simple("egg", Items.EGG, CollectEggsTask::new);
-            mob("bone", Items.BONE, SkeletonEntity.class);
-            mob("gunpowder", Items.GUNPOWDER, CreeperEntity.class);
+            mob("bone", Items.BONE, SkeletonEntity.class, 1);
+            mob("gunpowder", Items.GUNPOWDER, CreeperEntity.class, 1);
             simple("ender_pearl", Items.ENDER_PEARL, KillEndermanTask::new).plannedAs(Kind.MOB);
-            mob("spider_eye", Items.SPIDER_EYE, SpiderEntity.class);
-            mob("leather", Items.LEATHER, CowEntity.class);
-            mob("feather", Items.FEATHER, ChickenEntity.class);
-            mob("rotten_flesh", Items.ROTTEN_FLESH, ZombieEntity.class);
-            mob("rabbit_foot", Items.RABBIT_FOOT, RabbitEntity.class);
-            mob("rabbit_hide", Items.RABBIT_HIDE, RabbitEntity.class);
-            mob("slime_ball", Items.SLIME_BALL, SlimeEntity.class);
-            mob("wither_skeleton_skull", Items.WITHER_SKELETON_SKULL, WitherSkeletonEntity.class).forceDimension(Dimension.NETHER);
-            mob("ink_sac", Items.INK_SAC, SquidEntity.class); // Warning, this probably won't work.
-            mob("glow_ink_sac", Items.GLOW_INK_SAC, Entities.GLOW_SQUID); // Warning, this probably won't work.
-            mob("string", Items.STRING, SpiderEntity.class); // Warning, this probably won't work.
+            mob("spider_eye", Items.SPIDER_EYE, SpiderEntity.class, 1 / 3.0);
+            mob("leather", Items.LEATHER, CowEntity.class, 1);
+            mob("feather", Items.FEATHER, ChickenEntity.class, 1);
+            mob("rotten_flesh", Items.ROTTEN_FLESH, ZombieEntity.class, 1);
+            mob("rabbit_foot", Items.RABBIT_FOOT, RabbitEntity.class, 0.1);
+            mob("rabbit_hide", Items.RABBIT_HIDE, RabbitEntity.class, 0.5);
+            mob("slime_ball", Items.SLIME_BALL, SlimeEntity.class, 1);
+            mob("wither_skeleton_skull", Items.WITHER_SKELETON_SKULL, WitherSkeletonEntity.class, 0.025).forceDimension(Dimension.NETHER);
+            mob("ink_sac", Items.INK_SAC, SquidEntity.class, 2); // Warning, this probably won't work.
+            mob("glow_ink_sac", Items.GLOW_INK_SAC, Entities.GLOW_SQUID, 2); // Warning, this probably won't work.
+            mob("string", Items.STRING, SpiderEntity.class, 1); // Warning, this probably won't work.
             mine("sugar_cane", Items.SUGAR_CANE);
             mine("brown_mushroom", MiningRequirement.HAND, new Block[]{Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK}, Items.BROWN_MUSHROOM);
             mine("red_mushroom", MiningRequirement.HAND, new Block[]{Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK}, Items.RED_MUSHROOM);
@@ -626,13 +626,13 @@ public class TaskCatalogue {
 
 
             /// FOOD
-            mobCook("porkchop", Items.PORKCHOP, Items.COOKED_PORKCHOP, PigEntity.class);
-            mobCook("beef", Items.BEEF, Items.COOKED_BEEF, CowEntity.class);
-            mobCook("chicken", Items.CHICKEN, Items.COOKED_CHICKEN, ChickenEntity.class);
-            mobCook("mutton", Items.MUTTON, Items.COOKED_MUTTON, SheepEntity.class);
-            mobCook("rabbit", Items.RABBIT, Items.COOKED_RABBIT, RabbitEntity.class);
-            mobCook("salmon", Items.SALMON, Items.COOKED_SALMON, SalmonEntity.class);
-            mobCook("cod", Items.COD, Items.COOKED_COD, CodEntity.class);
+            mobCook("porkchop", Items.PORKCHOP, Items.COOKED_PORKCHOP, PigEntity.class, 2);
+            mobCook("beef", Items.BEEF, Items.COOKED_BEEF, CowEntity.class, 2);
+            mobCook("chicken", Items.CHICKEN, Items.COOKED_CHICKEN, ChickenEntity.class, 1);
+            mobCook("mutton", Items.MUTTON, Items.COOKED_MUTTON, SheepEntity.class, 1.5);
+            mobCook("rabbit", Items.RABBIT, Items.COOKED_RABBIT, RabbitEntity.class, 0.5);
+            mobCook("salmon", Items.SALMON, Items.COOKED_SALMON, SalmonEntity.class, 1);
+            mobCook("cod", Items.COD, Items.COOKED_COD, CodEntity.class, 1);
             simple("milk", Items.MILK_BUCKET, CollectMilkTask::new).uses("bucket");
             mine("apple", Blocks.OAK_LEAVES, Items.APPLE);
             smelted("baked_potato", Items.BAKED_POTATO);
@@ -781,10 +781,16 @@ public class TaskCatalogue {
         return resource == null ? new Block[0] : resource._grows;
     }
 
-    /** What its crops are planted again with, empty if its own task knows. */
+    /** What its crops are planted again with. */
     public static Item[] cropSeeds(String name) {
         CataloguedResource resource = nameToResourceTask.get(name);
         return resource == null ? new Item[0] : resource._seeds;
+    }
+
+    /** What is killed for an entry, null if only its own task knows. */
+    public static Class<?> mobClass(String name) {
+        CataloguedResource resource = nameToResourceTask.get(name);
+        return resource == null ? null : resource._mobClass;
     }
 
     private static MiningRequirement minimumRequirement(Block[] blocks) {
@@ -947,25 +953,26 @@ public class TaskCatalogue {
         return smith(name, new Item[]{match}, materials, tool);
     }
 
-    private static CataloguedResource mob(String name, Item[] matches, Class mobClass) {
-        return put(name, matches, count -> new KillAndLootTask(mobClass, new ItemTarget(matches, count))).plannedAs(Kind.MOB);
+    /** @param perKill how many one kill brings on average, for the planner */
+    private static CataloguedResource mob(String name, Item[] matches, Class<?> mobClass, double perKill) {
+        return put(name, matches, count -> new KillAndLootTask(mobClass, new ItemTarget(matches, count))).plannedAs(Kind.MOB).droppedBy(mobClass, perKill);
     }
 
-    private static CataloguedResource mob(String name, Item match, Class mobClass) {
-        return mob(name, new Item[]{match}, mobClass);
+    private static CataloguedResource mob(String name, Item match, Class<?> mobClass, double perKill) {
+        return mob(name, new Item[]{match}, mobClass, perKill);
     }
 
-    private static void mobCook(String uncookedName, String cookedName, Item uncooked, Item cooked, Class mobClass) {
-        mob(uncookedName, uncooked, mobClass);
+    private static void mobCook(String uncookedName, String cookedName, Item uncooked, Item cooked, Class<?> mobClass, double perKill) {
+        mob(uncookedName, uncooked, mobClass, perKill);
         smelted(cookedName, cooked);
     }
 
-    private static void mobCook(String uncookedName, Item uncooked, Item cooked, Class mobClass) {
-        mobCook(uncookedName, "cooked_" + uncookedName, uncooked, cooked, mobClass);
+    private static void mobCook(String uncookedName, Item uncooked, Item cooked, Class<?> mobClass, double perKill) {
+        mobCook(uncookedName, "cooked_" + uncookedName, uncooked, cooked, mobClass, perKill);
     }
 
     private static CataloguedResource crop(String name, Item[] matches, Block[] cropBlocks, Item[] cropSeeds) {
-        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds)).plannedAs(Kind.CROP).growsAs(cropBlocks);
+        return put(name, matches, count -> new CollectCropTask(new ItemTarget(matches, count), cropBlocks, cropSeeds)).plannedAs(Kind.CROP).dontMineIfPresent().growsAs(cropBlocks).replantedWith(cropSeeds);
     }
 
     public static CataloguedResource crop(String name, Item match, Block cropBlock, Item cropSeed) {
@@ -1059,6 +1066,8 @@ public class TaskCatalogue {
         private MiningRequirement _alsoMinedWith = MiningRequirement.HAND;
         private Block[] _grows = new Block[0];
         private Item[] _seeds = new Item[0];
+        private Class<?> _mobClass;
+        private double _perKill = 1;
 
         public CataloguedResource(Item[] targets, Function<Integer, ResourceTask> getResource) {
             _targets = targets;
@@ -1092,6 +1101,12 @@ public class TaskCatalogue {
             return this;
         }
 
+        CataloguedResource droppedBy(Class<?> mobClass, double perKill) {
+            _mobClass = mobClass;
+            _perKill = perKill;
+            return this;
+        }
+
         CataloguedResource growsAs(Block... crops) {
             _grows = crops;
             return this;
@@ -1117,7 +1132,7 @@ public class TaskCatalogue {
             Set<String> items = new TreeSet<>();
             for (Item item : _targets) items.add(MinecraftItemIds.id(item));
             return new ResourceInfo(name, items, _kind, _requirement.ordinal(),
-                    _forceDimension ? _targetDimension.name() : null, _inputs, _tools, _station);
+                    _forceDimension ? _targetDimension.name() : null, _inputs, _tools, _station, _perKill);
         }
 
         public CataloguedResource mineIfPresent() {

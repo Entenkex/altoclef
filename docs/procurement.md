@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P4, P5-1 and P5-2 are built (4.1 to 4.9). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P4 and P5 are built (4.1 to 4.10). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -208,6 +208,22 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   Log: `look_into`.
 - Runs: 4 planks picked up instead of a tree; 2 ingots from the chest, 1 iron mined and smelted; a look into a chest at the trees (44 ticks) found the coal, so no pickaxe was made.
   Planning 0.7 ms on average, 3.7 ms at most. Fixed: a detour for a drop started the mining step of the same name instead.
+
+### 4.10 P5-3: mobs and crops (short check in game 2026-12-01 00:22)
+- `HuntProcess` (L2): exact total, kills, picks up, explores if no mob is known; dimension as a requirement. `KillAndLootTask` is only the goal around it.
+  Young animals don't count, they drop nothing (before, calves were killed for leather).
+- `HarvestProcess` (L2): what was `CollectCropTask`, with picking up. Now for all crops, before only wheat. `crop(...)` isn't "mined if present" any more: carrots and
+  potatoes were broken unripe and not planted again.
+- **Drop or next one**: `DropOrMine` for all three, counted by `WantedDrops`. Before, every drop came first for mobs. On the way to a drop a mob has to be 4 blocks closer
+  still (`dropBeforeMob`), because mobs move.
+- **Finder**: the nearest mob of the entry's class that can be reached, mobs known times yield. Class and yield per kill are data (`mob(name, item, class, perKill)`,
+  `ResourceInfo.perKill`); the work is 120 ticks per kill. Less known than needed: searching on top, as with blocks.
+- Yields are averages of the loot tables without looting. Slimes split, not counted. Not counted either: whether a mob is dangerous (risk: later).
+- Stay with their own task (no class): wool, food, blaze rods, ender pearls, eggs.
+- A hunt is not "collected" on the way (`Step.collects`): no detours to mobs, no looking into chests meanwhile.
+- Run: 1 leather missing → one cow in 160 ticks (offer 208); 3 wheat from a field 150 blocks away, 3 crops broken, each planted again (by the tasks in the log), 751 ticks (offer 669). 2 leather took
+  1521 ticks (offer 351): the yield is an average, the second cow was 140 blocks away. Planning 0.27 ms on average, 0.77 ms at most.
+- Not seen: a kill for food in `@gamer` (it took hay, or was stopped on the way), young animals, searching for a mob, another dimension, other crops, other mobs.
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

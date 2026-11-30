@@ -19,6 +19,7 @@ import adris.altoclef.util.Dimension;
 import adris.altoclef.util.DropOrMine;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.util.WantedDrops;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
@@ -53,6 +54,7 @@ public class MineProcess extends AbstractDoToClosestObjectTask<Object> {
     private final Set<BlockPos> blacklist = new HashSet<>();
     private final MovementProgressChecker progressChecker = new MovementProgressChecker();
     private final Task _pickupTask;
+    private final WantedDrops drops;
     private final MineTargets mineTargets;
     private final MiningRequirement requirement;
     /** Null if it may be anywhere. */
@@ -68,6 +70,7 @@ public class MineProcess extends AbstractDoToClosestObjectTask<Object> {
         _blocks = blocks;
         mineTargets = new MineTargets(blocks);
         _targets = targets;
+        drops = new WantedDrops(targets);
         this.requirement = requirement;
         this.dimension = dimension;
         _pickupTask = new PickupDroppedItemTask(_targets, true);
@@ -115,37 +118,15 @@ public class MineProcess extends AbstractDoToClosestObjectTask<Object> {
         // dropSq has +10 from getClosestItemDrop (kept for other callers); use real distances here.
         double dropDistance = closestDrop.getRight().map(drop -> Math.sqrt(drop.squaredDistanceTo(pos))).orElse(Double.POSITIVE_INFINITY);
         double blockDistance = Math.sqrt(blockSq);
-        int dropsNearby = dropsNearby(mod, pos);
+        int dropsNearby = drops.nearby(mod, pos);
+        int stillNeeded = drops.stillNeeded(mod);
         boolean mineFirst = mod.getModSettings().shouldChooseBlockByTime()
-                && DropOrMine.mineFirst(mineTargets.isMineableFromHere(), dropsNearby, stillNeeded(mod));
-        if (!mineFirst && DropOrMine.preferDrop(dropDistance, blockDistance, dropsNearby, stillNeeded(mod))) {
+                && DropOrMine.mineFirst(mineTargets.isMineableFromHere(), dropsNearby, stillNeeded);
+        if (!mineFirst && DropOrMine.preferDrop(dropDistance, blockDistance, dropsNearby, stillNeeded)) {
             return closestDrop.getRight().map(Object.class::cast);
         } else {
             return closestBlock.getRight().map(Object.class::cast);
         }
-    }
-
-    /**
-     * Matching, reachable items lying within {@link adris.altoclef.util.DropOrMine#ENOUGH_ON_GROUND_RANGE}.
-     */
-    private int dropsNearby(AltoClef mod, Vec3d pos) {
-        double rangeSq = DropOrMine.ENOUGH_ON_GROUND_RANGE * DropOrMine.ENOUGH_ON_GROUND_RANGE;
-        int count = 0;
-        for (ItemEntity drop : mod.getEntityTracker().getDroppedItems()) {
-            if (!isValid(mod, drop) || !mod.getEntityTracker().isEntityReachable(drop)) continue;
-            if (drop.squaredDistanceTo(pos) > rangeSq) continue;
-            count += drop.getStack().getCount();
-        }
-        return count;
-    }
-
-    private int stillNeeded(AltoClef mod) {
-        int needed = 0;
-        if (_targets == null) return 0;
-        for (ItemTarget target : _targets) {
-            needed += Math.max(0, target.getTargetCount() - mod.getItemStorage().getItemCount(target));
-        }
-        return needed;
     }
 
     public static Pair<Double, Optional<ItemEntity>> getClosestItemDrop(AltoClef mod,Vec3d pos, ItemTarget... items) {
@@ -247,13 +228,7 @@ public class MineProcess extends AbstractDoToClosestObjectTask<Object> {
             return mod.getBlockScanner().isBlockAtPosition(b, _blocks) && WorldHelper.canBreak(b);
         }
         if (obj instanceof ItemEntity drop) {
-            Item item = drop.getStack().getItem();
-            if (_targets != null) {
-                for (ItemTarget target : _targets) {
-                    if (target.matches(item)) return true;
-                }
-            }
-            return false;
+            return drops.matches(drop);
         }
         return false;
     }

@@ -10,6 +10,7 @@ import adris.altoclef.planning.StationCosts;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
+import adris.altoclef.tasks.L2_Processes.entity.HuntProcess;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -66,7 +67,7 @@ public final class ShoppingPlans {
         return way -> find(mod, way);
     }
 
-    /** Blocks and crops the scanner knows. */
+    /** What lies around, is in chests, mobs, blocks and crops, as far as the trackers know. */
     private static Optional<Finder.Found> find(AltoClef mod, ResourceInfo way) {
         if (way.kind() == ResourceInfo.Kind.DROP) {
             List<ItemEntity> drops = mod.getEntityTracker().getOfferedDrops(items(way));
@@ -77,6 +78,14 @@ public final class ShoppingPlans {
         if (way.kind() == ResourceInfo.Kind.CONTAINER) {
             Item[] items = items(way);
             return Containers.nearestWith(mod, items).map(container -> new Finder.Found(Containers.cost(mod, container.getBlockPos()), container.getItemCount(items)));
+        }
+        if (way.kind() == ResourceInfo.Kind.MOB) {
+            Class<?> mob = TaskCatalogue.mobClass(way.name());
+            if (mob == null) return Optional.empty();
+            List<Entity> mobs = mod.getEntityTracker().getReachable(mob, HuntProcess::hasDrops);
+            Vec3d player = mod.getPlayer().getPos();
+            return mobs.stream().mapToDouble(entity -> DoStuffInContainerTask.walkCost(player, entity.getPos())).min().stream().boxed().findFirst()
+                    .map(cost -> new Finder.Found(cost, Math.max(1, (int) (mobs.size() * way.perKill()))));
         }
         Block[] blocks = switch (way.kind()) {
             case MINE -> TaskCatalogue.minedBlocks(way.name());

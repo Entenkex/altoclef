@@ -520,6 +520,12 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
 - [ ] **A log too few** (same run, 656–800): without the list the table takes the planks collected for the pickaxe, another log has to be fetched. Goes with P4 (the plan
       counts the table).
 - [ ] **Containers are never used to get items** (code): `ResourceTask.allowContainers` is false and nobody sets it true, so the "container" strategy is dead.
+- [ ] **Changes the animal in the middle of the fight** (run 2026-12-01 00:22, `@get leather 2`, ticks 3202–3292: 5 times in 90 ticks among some cows, a kill in between). Code:
+      `AbstractDoToClosestObjectTask` takes any newly closest one it hasn't tried yet ("Trying out NEW pursuit"), a hit one isn't kept.
+- [ ] **The shopping list picks up beside its step** (same run, 3264, 5492, 6487): `ResourceTask`'s "pickup" strategy takes over from the process for goal items, also in the
+      middle of replanting. Nothing got lost (the process goes on at once), but it is done twice. `ShoppingListTask.shouldAvoidPickingUp`.
+- [ ] **Swims after a cow it knows** (same run, 787–1243: 37 blocks in 433 ticks at y 62, not reached, stopped by hand). Walking cost counts water like land, so the offer
+      was 680. Guess: same cause as "Explores through water".
 - Not covered by the run at 13:04: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 
 ## Misc

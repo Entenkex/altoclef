@@ -1,40 +1,38 @@
 package adris.altoclef.tasks.L3_Goals.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.tasks.L2_Processes.entity.HuntProcess;
 import adris.altoclef.tasks.L3_Goals.ResourceTask;
-import adris.altoclef.tasks.L1_Actions.entity.KillEntitiesTask;
-import adris.altoclef.tasks.L1_Actions.movement.TravelExploreTask;
-import adris.altoclef.tasksystem.IFarmsMobs;
 import adris.altoclef.tasksystem.Task;
-import adris.altoclef.util.ItemTarget;
 import adris.altoclef.tasksystem.layers.Layer;
 import adris.altoclef.tasksystem.layers.TaskLayer;
+import adris.altoclef.util.ItemTarget;
 import net.minecraft.entity.Entity;
 
 import java.util.function.Predicate;
 
+/** {@link HuntProcess} as a goal: also goes to the right dimension. */
 @TaskLayer(Layer.L3)
-public class KillAndLootTask extends ResourceTask implements IFarmsMobs {
+public class KillAndLootTask extends ResourceTask {
 
     private final Class<?> _toKill;
 
-    private final Task _killTask;
+    private final HuntProcess process;
 
     public KillAndLootTask(Class<?> toKill, Predicate<Entity> shouldKill, ItemTarget... itemTargets) {
         super(itemTargets.clone());
         _toKill = toKill;
-        _killTask = new KillEntitiesTask(shouldKill, _toKill);
+        process = new HuntProcess(toKill, shouldKill, null, this.itemTargets);
     }
 
     public KillAndLootTask(Class<?> toKill, ItemTarget... itemTargets) {
-        super(itemTargets.clone());
-        _toKill = toKill;
-        _killTask = new KillEntitiesTask(_toKill);
+        this(toKill, HuntProcess::hasDrops, itemTargets);
     }
 
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
-        return false;
+        // The process picks up.
+        return true;
     }
 
     @Override
@@ -44,16 +42,11 @@ public class KillAndLootTask extends ResourceTask implements IFarmsMobs {
 
     @Override
     protected Task onResourceTick(AltoClef mod) {
-        if (!mod.getEntityTracker().entityFound(_toKill)) {
-            if (isInWrongDimension(mod)) {
-                setDebugState("Going to correct dimension.");
-                return getToCorrectDimensionTask(mod);
-            }
-            setDebugState("Searching for mob...");
-            return new TravelExploreTask();
+        if (isInWrongDimension(mod) && !process.isAnyKnown()) {
+            setDebugState("Going to correct dimension.");
+            return getToCorrectDimensionTask(mod);
         }
-        // We found the mob!
-        return _killTask;
+        return process;
     }
 
     @Override

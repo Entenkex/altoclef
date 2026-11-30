@@ -21,8 +21,8 @@ final class WayCosts {
     }
 
     /** Doing it, once there. */
-    static double work(Kind kind, int count, int crafts) {
-        return switch (kind) {
+    static double work(ResourceInfo way, int count, int crafts) {
+        return switch (way.kind()) {
             case CRAFT -> 20 + 5.0 * crafts;
             case SMELT -> 200.0 * crafts + 60;
             case SMITH -> 60.0 * count;
@@ -30,7 +30,7 @@ final class WayCosts {
             case SHEAR -> 40.0 * count;
             case DROP -> 10 + 2.0 * count;
             case CONTAINER -> 60 + 0.5 * count;
-            case MOB -> 120.0 * count;
+            case MOB -> 120.0 * Math.ceil(count / way.perKill());
             case OTHER -> 200.0 * count;
             case UNKNOWN -> Double.POSITIVE_INFINITY;
         };

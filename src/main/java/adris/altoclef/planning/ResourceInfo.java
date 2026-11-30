@@ -21,9 +21,10 @@ import java.util.TreeSet;
  * @param inputs    catalogue name → used up per item (water bucket: one bucket); not for CRAFT / SMELT (recipe)
  * @param tools     catalogue names of tools that are needed but not used up (shears)
  * @param station   catalogue name of a block that is needed (smithing table), null if none; not for CRAFT / SMELT
+ * @param perKill   how many one kill brings on average (MOB, a guess), otherwise 1
  */
 public record ResourceInfo(String name, Set<String> items, Kind kind, int tier, String dimension,
-                           Map<String, Integer> inputs, List<String> tools, String station) {
+                           Map<String, Integer> inputs, List<String> tools, String station, double perKill) {
 
     public enum Kind {
         /** Crafted, recipe from the registry. */
@@ -60,24 +61,33 @@ public record ResourceInfo(String name, Set<String> items, Kind kind, int tier, 
         tools = List.copyOf(tools);
     }
 
+    public ResourceInfo(String name, Set<String> items, Kind kind, int tier, String dimension,
+                        Map<String, Integer> inputs, List<String> tools, String station) {
+        this(name, items, kind, tier, dimension, inputs, tools, station, 1);
+    }
+
     public static ResourceInfo of(String name, Kind kind, String... items) {
         return new ResourceInfo(name, Set.of(items), kind, 0, null, Map.of(), List.of(), null);
     }
 
     public ResourceInfo withTier(int tier) {
-        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station);
+        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station, perKill);
     }
 
     public ResourceInfo withInputs(Map<String, Integer> inputs) {
-        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station);
+        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station, perKill);
     }
 
     public ResourceInfo withTool(String tool) {
-        return new ResourceInfo(name, items, kind, tier, dimension, inputs, List.of(tool), station);
+        return new ResourceInfo(name, items, kind, tier, dimension, inputs, List.of(tool), station, perKill);
     }
 
     public ResourceInfo withStation(String station) {
-        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station);
+        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station, perKill);
+    }
+
+    public ResourceInfo withPerKill(double perKill) {
+        return new ResourceInfo(name, items, kind, tier, dimension, inputs, tools, station, perKill);
     }
 
     /**

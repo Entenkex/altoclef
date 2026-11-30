@@ -372,7 +372,7 @@ public final class ShoppingPlanner {
             }
 
             double cost(int count) {
-                return cost + WayCosts.work(way.kind(), count, 1);
+                return cost + WayCosts.work(way, count, 1);
             }
         }
 
@@ -469,7 +469,7 @@ public final class ShoppingPlanner {
             Optional<Recipe> recipe = choose(way, count, station);
             if (recipe.isEmpty()) return new Offer(way, null, count, Double.POSITIVE_INFINITY, true);
             int crafts = recipe.get().craftsFor(count);
-            double cost = WayCosts.work(way.kind(), count, crafts);
+            double cost = WayCosts.work(way, count, crafts);
             Optional<VariantFamily> family = family(way, station);
             for (Map.Entry<Ingredient, Integer> input : recipe.get().inputsPerCraft().entrySet()) {
                 int missing = input.getValue() * crafts - available(input.getKey().items());
@@ -487,7 +487,7 @@ public final class ShoppingPlanner {
             Optional<Finder.Found> place = found.computeIfAbsent(way, finder::find);
             int there = place.map(Finder.Found::amount).orElse(0);
             double search = alternatives.getOrDefault(way.name(), List.of()).contains(way) ? WayCosts.SEARCH_PLACED : WayCosts.search(way.kind(), way.tier());
-            double cost = WayCosts.work(way.kind(), count, 1) + place.map(Finder.Found::cost).orElse(0.0);
+            double cost = WayCosts.work(way, count, 1) + place.map(Finder.Found::cost).orElse(0.0);
             // The rest has to be looked for.
             if (there < count) cost += search;
             if (way.dimension() != null && place.isEmpty() && !way.dimension().equals("OVERWORLD")) cost += WayCosts.OTHER_DIMENSION;

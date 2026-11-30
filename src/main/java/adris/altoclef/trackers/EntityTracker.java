@@ -72,6 +72,15 @@ public class EntityTracker extends Tracker {
         return result;
     }
 
+    /** Mobs of a kind that can be reached. */
+    public List<Entity> getReachable(Class<?> type, Predicate<Entity> accept) {
+        ensureUpdated();
+        synchronized (BaritoneHelper.MINECRAFT_LOCK) {
+            return entityMap.getOrDefault(type, List.of()).stream()
+                    .filter(entity -> entity.isAlive() && isEntityReachable(entity) && accept.test(entity)).toList();
+        }
+    }
+
     public EntityTracker(TrackerManager manager) {
         super(manager);
 

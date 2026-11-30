@@ -65,6 +65,8 @@ class ShoppingPlannerTest {
                 ResourceInfo.of("iron_ingot", Kind.SMELT, "iron_ingot"),
                 ResourceInfo.of("wheat", Kind.CROP, "wheat"),
                 ResourceInfo.of("hay_block", Kind.CRAFT, "hay_block"),
+                ResourceInfo.of("leather", Kind.MOB, "leather"),
+                ResourceInfo.of("rabbit_hide", Kind.MOB, "rabbit_hide").withPerKill(0.5),
                 ResourceInfo.of("charcoal", Kind.SMELT, "charcoal"),
                 // a circle: the only recipe needs the block, the block needs the ingot
                 ResourceInfo.of("gold_ingot", Kind.CRAFT, "gold_ingot"),
@@ -801,6 +803,32 @@ class ShoppingPlannerTest {
     void thePickaxeLiesWhereYouDied() {
         ShoppingPlan plan = priced(Map.of(), Set.of(), Map.of("iron_pickaxe:DROP", new Finder.Found(400, 1), "diamond:MINE", new Finder.Found(500, 4)), goal("diamond", 1)).plan();
         assertEquals(List.of("iron_pickaxe", "diamond"), names(plan));
+    }
+
+    @Test
+    void aMobThatIsKnownIsHunted() {
+        Map<String, Finder.Found> cow = Map.of("rabbit_hide:MOB", new Finder.Found(20, 8), "leather:MOB", new Finder.Found(50, 4));
+        assertEquals(List.of("leather"), names(priced(Map.of(), Set.of(), cow, goal("leather", 2)).plan()));
+        // no cow anywhere: 16 rabbits here cost less than looking for one
+        Map<String, Finder.Found> rabbits = Map.of("rabbit_hide:MOB", new Finder.Found(20, 8));
+        assertEquals(List.of("rabbit_hide", "leather"), names(priced(Map.of(), Set.of(), rabbits, goal("leather", 2)).plan()));
+    }
+
+    @Test
+    void theYieldDecidesHowManyAreKilled() {
+        ResourceInfo hide = CATALOGUE.get("rabbit_hide");
+        assertEquals(6 * WayCosts.work(hide.withPerKill(1), 1, 1), WayCosts.work(hide, 3, 1));
+        // never a part of a kill
+        assertEquals(WayCosts.work(hide, 1, 1), WayCosts.work(hide.withPerKill(2), 3, 1));
+        Map<String, Finder.Found> one = Map.of("leather:MOB", new Finder.Found(50, 1));
+        double enough = mobOffer(one, 1), tooFew = mobOffer(one, 2);
+        assertTrue(tooFew > enough + WayCosts.search(Kind.MOB, 0), "the second cow has to be looked for");
+        assertTrue(mobOffer(Map.of(), 1) > enough);
+    }
+
+    private static double mobOffer(Map<String, Finder.Found> world, int leather) {
+        return priced(Map.of(), Set.of(), world, goal("leather", leather)).offers().get("leather").stream()
+                .filter(offer -> offer.way().kind() == Kind.MOB).findFirst().orElseThrow().cost();
     }
 
     @Test
