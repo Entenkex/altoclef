@@ -13,9 +13,11 @@ import net.minecraft.util.Identifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -31,8 +33,15 @@ public final class CraftTarget {
     private final Item output;
     private final int targetCount;
     private final ItemTarget[] grid;
+    /** The recipe would take these too, but they are needed for something else. */
+    private final Set<Item> kept;
 
     private CraftTarget(Recipe recipe, Item output, int targetCount, ItemTarget[] grid) {
+        this(recipe, output, targetCount, grid, Set.of());
+    }
+
+    private CraftTarget(Recipe recipe, Item output, int targetCount, ItemTarget[] grid, Set<Item> kept) {
+        this.kept = Set.copyOf(kept);
         this.recipe = recipe;
         this.output = output;
         this.targetCount = targetCount;
@@ -83,7 +92,7 @@ public final class CraftTarget {
     }
 
     public CraftTarget withTargetCount(int count) {
-        return new CraftTarget(recipe, output, count, grid);
+        return new CraftTarget(recipe, output, count, grid, kept);
     }
 
     /**
@@ -91,7 +100,26 @@ public final class CraftTarget {
      */
     public CraftTarget withGrid(ItemTarget[] newGrid) {
         if (newGrid.length != grid.length) throw new IllegalArgumentException("grid size " + newGrid.length + " != " + grid.length);
-        return new CraftTarget(recipe, output, targetCount, newGrid.clone());
+        return new CraftTarget(recipe, output, targetCount, newGrid.clone(), kept);
+    }
+
+    /** Leaves these alone. A cell that could be filled with nothing else stays as it is. */
+    public CraftTarget keeping(Set<Item> items) {
+        Set<Item> left = new HashSet<>();
+        ItemTarget[] newGrid = grid.clone();
+        for (int i = 0; i < newGrid.length; i++) {
+            if (newGrid[i] == null || newGrid[i].isEmpty()) continue;
+            Item[] others = Arrays.stream(newGrid[i].getMatches()).filter(item -> !items.contains(item)).toArray(Item[]::new);
+            if (others.length == 0 || others.length == newGrid[i].getMatches().length) continue;
+            Arrays.stream(newGrid[i].getMatches()).filter(items::contains).forEach(left::add);
+            newGrid[i] = new ItemTarget(others, newGrid[i].getTargetCount());
+        }
+        return left.isEmpty() ? this : new CraftTarget(recipe, output, targetCount, newGrid, left);
+    }
+
+    /** What must not be used, the recipe book would. */
+    public Set<Item> kept() {
+        return kept;
     }
 
     public Recipe getRecipe() {

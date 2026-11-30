@@ -779,6 +779,24 @@ class ShoppingPlannerTest {
         assertEquals(Map.of("wheat", 1), planner().planWithOffers(List.of(goal("wheat", 1)), Map.of(), TABLE, Set.of(), false, finder, choices).plan().raw());
     }
 
+    /** Run 2026-11-30 14:48: the table was planned from birch and made of oak, then a log was missing. */
+    @Test
+    void theOakIsKeptForTheDoor() {
+        Step table = new Step(Kind.CRAFT, "crafting_table", "minecraft:crafting_table", "minecraft:crafting_table", 1,
+                Map.of("minecraft:birch_planks", 4), 0, Set.of(), null, false, null);
+        Step door = new Step(Kind.CRAFT, "wooden_door", "any:wooden_door", "@wooden_door", 3,
+                Map.of("minecraft:oak_planks", 6, "minecraft:crafting_table", 1), 0, Set.of(), "minecraft:crafting_table", true, null);
+        ShoppingPlan plan = new ShoppingPlan(List.of(table, door), Map.of("@wooden_door", 1), List.of());
+        Map<String, Integer> stock = inventory("birch_planks", 4, "oak_planks", 6);
+        assertEquals(Set.of("minecraft:oak_planks"), plan.keptFrom(table, stock));
+        assertEquals(Set.of(), plan.keptFrom(door, inventory("oak_planks", 6, "spruce_planks", 3)));
+        // not there: nothing to keep, the recipe book may be used
+        assertEquals(Set.of(), plan.keptFrom(table, inventory("birch_planks", 8)));
+        // both use it
+        assertEquals(Set.of(), plan.keptFrom(new Step(table.kind(), table.name(), table.recipe(), table.key(), 1,
+                Map.of("minecraft:oak_planks", 4), 0, Set.of(), null, false, null), inventory("oak_planks", 12)));
+    }
+
     @Test
     void wholeRunsOfEverything() {
         for (String name : CATALOGUE.keySet()) {

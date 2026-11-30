@@ -90,7 +90,7 @@ public class ObtainTask extends ResourceTask {
             // Which one depends on what is found.
             next = RegistryCrafting.missingForAny(mod, items, step.count()).map(material -> (Task) TaskCatalogue.getItemTask(material));
         }
-        if (next.isEmpty()) next = PlanSteps.task(mod, step, mod.getItemStorage().getItemCountInventoryOnly(items) + step.count());
+        if (next.isEmpty()) next = PlanSteps.task(mod, step, mod.getItemStorage().getItemCountInventoryOnly(items) + step.count(), Set.of());
         if (next.isEmpty()) {
             fail(FailReason.NOT_POSSIBLE, "no task for " + step.kind() + " " + name);
             return;

@@ -468,13 +468,14 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
     and recipe click then undo each other or client and server disagree. Screens are not logged, so whether the table itself
     opened and closed can't be seen (the log shows no reopening before 3785).
   - Goes with the intents of 11; log screen changes and cursor content.
-  - P2a (`docs/procurement.md` 4.3): the grid is filled for exactly as many as needed, then shift-clicked. Run 23:18: 3 tools at a table without a loop; four at once (`@gamer`) open.
+  - P2a (`docs/procurement.md` 4.3): the grid is filled for exactly as many as needed, then shift-clicked. Run 23:18: 3 tools at a table without a loop. Run 23:48: four at once (`@gamer`) in 31 ticks.
 - [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
       after placing starts, ~25 ticks each; again in run 14:48 (828–862). At 21372 the speedrun then switched to mining and back ("Forcing timer").
       P2a: placing belongs to the craft process, the grid is emptied before and all at once. Run 23:18: placed and opened in 14 ticks, nothing in between.
 - [ ] **The step doesn't use what the plan meant it to** (run 14:48, `@get wooden_door` with one oak and one birch log): the plan had made the table
       of birch (tick 674, 812 "uses birch_planks 4"), so that oak stays for the door. The crafting task took the 4 oak planks (it takes
       what there is most of), so the plan needed another log (881–977, ~100 ticks). `Step.uses` has to reach the task that carries it out.
+      P4b (`docs/procurement.md` 4.7): what another step needs is kept. **In-game check with two kinds of wood open** (run 23:48 had only spruce).
 - [ ] **Furnace extras: fill it up** (user): with extras on, put in the whole amount that fits instead of working it out item by item.
   - Shown: extras go in one at a time. `ExtraSmelting.tick` returns null as soon as the slot isn't empty, which stops its own move task
     after the first item (beef x3, x2, x1 at 13244, 13456, 13672, each ~200 ticks).
@@ -510,7 +511,7 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
 - [x] (P0 of `docs/procurement.md`, checked in game) **The block scanner goes through chunks only diagonally** (code, `BlockScanner.rescan`: the 4 neighbours are x±1 and z±1 together): from one place it
       reaches only every second chunk, like the black squares of a chess board. Walking into the next chunk swaps the colour, standing still doesn't.
 - [ ] **Stands 100 ticks before a table it can't click** (run 2026-11-30 23:18, ticks 1321–1422): `InteractWithBlockTask` at a table about 5 blocks above, then "Move away"
-      and it works at once.
+      and it works at once. Again in run 23:48 (839–1023: 121 ticks standing, 63 moving away, the table 3 above). Costs more than all the crafting.
 - [ ] **Mob defense keeps control without a task for 100 ticks** (same run, 2492–2592, dump t2592): "dodge_projectiles", lingering, nothing done, HP 9.2, the user task waits.
 - [ ] **Stands for 88 s above logs it can't reach** (run 2026-11-30 23:31, `@get planks 5`, 143 s in all; ticks 778–2532). Shown: only logs at y 3 and -9 were known, the bot stood at
       y 67–70 right above them (611, 728 and 415 ticks, "Getting to block"), until each was given up; then trees at 130 blocks were taken at once.

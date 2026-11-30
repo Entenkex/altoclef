@@ -13,6 +13,7 @@ import net.minecraft.item.Item;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** The task that carries out a step of a plan (docs/procurement.md). */
 public final class PlanSteps {
@@ -28,9 +29,10 @@ public final class PlanSteps {
 
     /**
      * @param total how many there should be in the inventory afterwards
+     * @param kept  item ids it must not use up ({@link ShoppingPlan#keptFrom})
      * @return empty if only its catalogue task knows how (obsidian, mobs, ...)
      */
-    public static Optional<Task> task(AltoClef mod, ShoppingPlan.Step step, int total) {
+    public static Optional<Task> task(AltoClef mod, ShoppingPlan.Step step, int total, Set<String> kept) {
         Item[] items = items(step.key());
         if (items.length == 0) return Optional.empty();
         if (step.kind() == ResourceInfo.Kind.MINE && step.uses().isEmpty() && step.tools().isEmpty()) {
@@ -45,7 +47,7 @@ public final class PlanSteps {
             if (crops.length > 0 && seeds.length > 0) return Optional.of(new CollectCropTask(new ItemTarget(items, total), crops, seeds));
         }
         if (step.kind() == ResourceInfo.Kind.CRAFT && step.recipe() != null) {
-            List<CraftTarget> crafts = RegistryCrafting.craftTargets(mod, items, step.recipe(), step.count());
+            List<CraftTarget> crafts = RegistryCrafting.craftTargets(mod, items, step.recipe(), step.count(), kept);
             if (!crafts.isEmpty()) return Optional.of(new CraftProcess(crafts));
         }
         return Optional.empty();

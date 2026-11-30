@@ -25,6 +25,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.CatalogueRequirements;
 import adris.altoclef.util.PlanSteps;
+import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.MinecraftItemIds;
 import adris.altoclef.util.ShoppingPlans;
@@ -462,7 +463,8 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         stepStarted = ticks;
         ShoppingPlan.Step step = progress.active().orElseThrow();
         int have = mod.getItemStorage().getItemCountInventoryOnly(PlanSteps.items(step.key()));
-        stepTask = PlanSteps.task(mod, step, have + step.count()).orElseGet(() -> TaskCatalogue.getItemTask(step.name(), have + step.count()));
+        Set<String> kept = plan.keptFrom(step, RegistryCrafting.inventoryAndGrid(mod));
+        stepTask = PlanSteps.task(mod, step, have + step.count(), kept).orElseGet(() -> TaskCatalogue.getItemTask(step.name(), have + step.count()));
         if (stepTask == null) {
             giveUp("no task for " + step.name());
             return;
@@ -477,6 +479,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         fields.put("step", text);
         fields.put("target", have + step.count());
         fields.put("uses", step.uses());
+        fields.put("kept", kept);
         fields.put("remaining", plan.steps().size() - 1);
         fields.put("toCollect", plan.raw());
         Diagnostics.note("plan_step", "Plan: " + text, fields);

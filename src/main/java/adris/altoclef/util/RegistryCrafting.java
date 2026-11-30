@@ -124,9 +124,11 @@ public final class RegistryCrafting {
      *
      * @param recipe recipe id, or {@code any:...}: any of the outputs, whatever there is material for
      * @param count  how many more
+     * @param kept   item ids that are needed for something else
      * @return empty if a recipe can't be used
      */
-    public static List<CraftTarget> craftTargets(AltoClef mod, Item[] outputs, String recipe, int count) {
+    public static List<CraftTarget> craftTargets(AltoClef mod, Item[] outputs, String recipe, int count, Set<String> kept) {
+        Set<Item> keptItems = Set.of(MinecraftItemIds.items(kept));
         RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
         Set<String> ids = new TreeSet<>();
         for (Item output : outputs) ids.add(MinecraftItemIds.id(output));
@@ -134,7 +136,9 @@ public final class RegistryCrafting {
         if (recipe.startsWith("any:")) {
             List<Recipe> variants = VariantFamily.sameLayout(registry, ids, Station.CRAFTING);
             if (variants.isEmpty()) return List.of();
-            crafts.putAll(VariantSplit.split(variants, variants.get(0).craftsFor(count), inventoryAndGrid(mod)));
+            Map<String, Integer> stock = inventoryAndGrid(mod);
+            stock.keySet().removeAll(kept);
+            crafts.putAll(VariantSplit.split(variants, variants.get(0).craftsFor(count), stock));
         } else {
             for (String id : ids) {
                 registry.byOutput(id, Station.CRAFTING).stream().filter(r -> r.id().equals(recipe)).findFirst()
@@ -149,7 +153,7 @@ public final class RegistryCrafting {
             int total = totals.merge(made.output().item(), inventory.getOrDefault(made.output().item(), 0) + entry.getValue() * made.output().count(),
                     (before, more) -> before + entry.getValue() * made.output().count());
             // Whatever the recipe takes, the plan has seen to it that there is enough.
-            Optional<CraftTarget> target = CraftTarget.of(made, total);
+            Optional<CraftTarget> target = CraftTarget.of(made, total).map(craft -> craft.keeping(keptItems));
             if (target.isEmpty()) return List.of();
             result.add(target.get());
         }

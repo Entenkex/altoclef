@@ -16,7 +16,7 @@ import java.util.Optional;
  * Recipe book vs. manual crafting as strategies (docs/task-architecture.md 2.4, step 3), shared by
  * {@link CraftInInventoryTask} and {@code CraftInTableTask}.
  * <ul>
- *   <li>{@code recipe_book} (1.0): the setting is on, the game's recipe is known and unlocked.</li>
+ *   <li>{@code recipe_book} (1.0): the setting is on, the game's recipe is known and unlocked, nothing it could take has to be kept.</li>
  *   <li>{@code manual} (0.5): always.</li>
  * </ul>
  * Before, the choice was fixed per call; a recipe book craft that did not produce anything (server ignores the
@@ -46,6 +46,8 @@ public final class CraftStrategies {
         @Override
         public Optional<Score> evaluate(AltoClef mod) {
             if (!mod.getModSettings().shouldUseCraftingBookToCraft()) return Optional.empty();
+            // The server takes what it likes.
+            if (target.kept().stream().anyMatch(item -> mod.getItemStorage().hasItem(item))) return Optional.empty();
             var recipe = target.gameRecipe();
             ClientPlayerEntity player = MinecraftClient.getInstance().player;
             if (recipe.isEmpty() || player == null || !player.getRecipeBook().contains(recipe.get().id())) {

@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P3 are built (4.1 to 4.5). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P4 are built (4.1 to 4.7). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -177,7 +177,7 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   gold and iron ingots with P6.
 - **`AmountsTest`** keeps open-ended and missing amounts out of `L3_Goals/resources`; 2 known (`CollectFoodTask`, P5b).
 
-### 4.6 P4a: requirements go to the list (built, not seen in game)
+### 4.6 P4a: requirements go to the list (short check in game 2026-11-30 23:48)
 - `RequirementCollector`: a task that gets what the ones below it require. `Task.fetch` asks the nearest one above; only if it doesn't want it (or there is none) the
   `RequirementProvider` is asked, once instead of every tick.
 - `ShoppingListTask.collect`: leaves the step and plans anew. What the step uses anyway (ingredient, pickaxe) is in the new plan by itself; the rest (table, bucket) is a **wish**,
@@ -185,7 +185,15 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
 - The same missing 4 times without a finished step: the step failed (way blocked). What the planner can't work out is fetched below, by the catalogue.
 - `PlanRequirements` (no list above, `@gamer`): starts one list for it. With `useShoppingList` off the catalogue, as before.
 - `ObtainTask` and `CraftVariantTask` stay until P7: the way without a list, and what is fallen back to.
+- Run 23:48: `@gamer` without planks started one list (log → planks) for the sticks. Not seen: something lost under a list (`plan_requirement`). Planning takes 0.5 ms on
+  average, 2 ms at most (164 plans, `plan_time`).
 - Log: `plan_requirement`.
+
+### 4.7 P4b: the material of a step (only one kind of wood seen in game)
+- `ShoppingPlan.keptFrom` (pure, tested): what is there, isn't used by this step, but by another one or for the goal. `CraftTarget.keeping` takes it out of the grid's cells,
+  "any ..." recipes are split without it. Nothing to keep: as before.
+- With something to keep the recipe book isn't applicable (the server would take it), so by hand.
+- By hand a slot gets one kind only (mixed planks don't stack).
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

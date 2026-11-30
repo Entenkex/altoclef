@@ -14,6 +14,7 @@ import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.tasksystem.layers.Layer;
 import adris.altoclef.tasksystem.layers.TaskLayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
@@ -104,6 +105,7 @@ public class CraftGenericManuallyTask extends Task implements ITaskUsesCraftingG
                 currentCraftSlot = PlayerSlot.getCraftInputSlot(craftSlot);
             }
             ItemStack present = StorageHelper.getItemStackInSlot(currentCraftSlot);
+            if (toFill != null && toFill.getMatches().length > 1) toFill = oneKind(mod, toFill, present, requiredPerSlot);
             if (toFill == null || toFill.isEmpty()) {
                 if (present.getItem() != Items.AIR) {
                     // Move this item OUT if it should be empty
@@ -158,6 +160,21 @@ public class CraftGenericManuallyTask extends Task implements ITaskUsesCraftingG
             // Wait
             return null;
         }
+    }
+
+    /** Different planks don't stack in a slot: the kind that is in it, else one there is enough of, else the one there is most of. */
+    private static ItemTarget oneKind(AltoClef mod, ItemTarget target, ItemStack present, int required) {
+        if (target.matches(present.getItem())) return new ItemTarget(present.getItem(), target.getTargetCount());
+        Item best = null;
+        int most = -1;
+        for (Item item : target.getMatches()) {
+            int count = Math.min(required, mod.getItemStorage().getItemCountInventoryOnly(item));
+            if (count > most) {
+                best = item;
+                most = count;
+            }
+        }
+        return new ItemTarget(best, target.getTargetCount());
     }
 
     @Override
