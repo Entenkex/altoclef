@@ -451,6 +451,15 @@ public final class Diagnostics implements TaskSystemListener {
     }
 
     @Override
+    public void requirementMissing(Task task, adris.altoclef.tasksystem.requirements.Requirement requirement) {
+        if (log == null || !config.logTasks.get()) return;
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("task", String.valueOf(task));
+        fields.put("requirement", requirement.describe());
+        event("requirement", task + " needs " + requirement.describe(), fields);
+    }
+
+    @Override
     public void strategyStalled(Task owner, String strategy, long ticks) {
         if (log == null || !config.logTasks.get()) return;
         Map<String, Object> fields = new LinkedHashMap<>();

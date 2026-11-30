@@ -1,7 +1,7 @@
 # Requirements of a task: who gets the material (task layers) — draft
 
-Part of roadmap step 5 (layers, `docs/task-architecture.md` 2.5). 19 of the 28 known layer violations are the same thing: a process
-(L2: craft, smelt, smith, store, place a station) notices that something is missing and gets it itself (L3). Nothing is built yet.
+Built so far: M1 (`tasksystem/requirements`, `Task.fetch`, `util/CatalogueRequirements`). Part of roadmap step 5 (layers, `docs/task-architecture.md` 2.5). 19 of the 28 known layer violations are the same thing: a process
+(L2: craft, smelt, smith, store, place a station) notices that something is missing and gets it itself (L3).
 
 ## 1. Today
 
@@ -27,8 +27,8 @@ Any task can register **requirements**; it only starts when they are met (user, 
 
 ```java
 protected void requirements(Requirements r) {       // Task, default: none
-    r.items(ingredient, count);                     // any of these
-    r.tool(MiningRequirement.STONE);
+    r.items(target);                                // any of these, so many (built)
+    r.tool(MiningRequirement.STONE);                // this and the following come with the steps that need them
     r.station(Blocks.CRAFTING_TABLE);               // reachable or in the inventory
     r.dimension(Dimension.NETHER);
 }
@@ -48,9 +48,9 @@ Task.tick:  finished?              → as today
 - **What is missing is known beforehand**, all of it: readable without starting (shopping list, `@tasks`, score of a strategy: a strategy with
   much missing is far away). With failures it would come out one at a time.
 - **Circles** (the table needs planks, which need ...): a requirement that is already being fetched further up fails the task instead of nesting.
-- **Back and forth**: a fetched requirement gets finished (its whole count) before the task goes on.
+- **Back and forth**: the requirement has a count, it is fetched until all of it is there.
 - Every fetch is logged (`requirement`: task, what, how many).
-- A task that must not go away from what it does (emergencies, MLG, fights) has none, or fails if one is missing (`Requirements.orFail()`).
+- A task that must not go away from what it does (emergencies, MLG, fights) has none.
 
 It is more than group 1: `InteractWithBlockTask` (bucket), `PickupDroppedItemTask` (pickaxe), `GetToBlockTask` (dimension) and the portal's buckets are
 requirements as well. So **25 of 28** go this way; left is the portal itself (2, `EnterNetherPortalTask`) and `PlaceBlockTask.getMaterialTask`
@@ -84,7 +84,7 @@ Each compiles on all versions, has tests and an in-game check, and shortens `tas
 
 | Step | Content | Violations | Behaviour |
 |---|---|---|---|
-| M1 | `Requirements` in `Task` + provider (tests without Minecraft), one pilot: `InteractWithBlockTask` (bucket) | 28 → 27 | unchanged |
+| M1 ✓ (checked in game: nothing broken; no `requirement` event yet, the callers get the items themselves) | `Requirements` in `Task` + provider (tests without Minecraft), one pilot: `InteractWithBlockTask` (bucket) | 28 → 27 | unchanged |
 | M2 | Crafting | 27 → 23 | unchanged |
 | M3 | Material from the plan (2.1) | — | new: the table is made of the planned wood |
 | M4 | Smelting in one class, `FurnaceJob`, extras | 23 → 14 | new: fills up |

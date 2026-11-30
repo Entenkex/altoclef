@@ -2,7 +2,6 @@ package adris.altoclef.tasks.L0_Primitives;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
-import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.baritone.GoalAnd;
@@ -24,6 +23,8 @@ import net.minecraft.block.*;
 import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.tasksystem.layers.Layer;
 import adris.altoclef.tasksystem.layers.TaskLayer;
+import adris.altoclef.tasksystem.requirements.Requirement;
+import adris.altoclef.tasksystem.requirements.Requirements;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.SlotActionType;
@@ -223,6 +224,16 @@ public class InteractWithBlockTask extends Task {
     }
 
     @Override
+    protected void requirements(Requirements requirements) {
+        requirements.items(toUse);
+    }
+
+    @Override
+    protected void onRequirementMissing(Requirement requirement) {
+        cachedClickStatus = ClickResponse.CANT_REACH;
+    }
+
+    @Override
     protected void onStart() {
         AltoClef.getInstance().getClientBaritone().getPathingBehavior().forceCancel();
 
@@ -275,13 +286,6 @@ public class InteractWithBlockTask extends Task {
         }
 
         cachedClickStatus = ClickResponse.CANT_REACH;
-
-        // Get our use item first
-        if (!ItemTarget.nullOrEmpty(toUse) && !StorageHelper.itemTargetsMet(mod, toUse)) {
-            moveChecker.reset();
-            clickTimer.reset();
-            return TaskCatalogue.getItemTask(toUse);
-        }
 
         // Wander and check
         if (wanderTask.isActive() && !wanderTask.isFinished()) {

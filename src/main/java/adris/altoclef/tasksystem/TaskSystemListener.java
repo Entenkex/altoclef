@@ -43,6 +43,12 @@ public interface TaskSystemListener {
     }
 
     /**
+     * The task has to wait until this is there, it is fetched now.
+     */
+    default void requirementMissing(Task task, adris.altoclef.tasksystem.requirements.Requirement requirement) {
+    }
+
+    /**
      * A strategy selection changed something (switch, pending, none applicable), see {@code StrategyRunner}.
      */
     default void strategySelected(Task owner, adris.altoclef.tasksystem.selection.Selector.Selection<String> selection) {

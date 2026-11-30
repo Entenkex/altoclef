@@ -15,7 +15,6 @@ EnterNetherPortalTask -> ConstructNetherPortalObsidianTask
 GetToBlockTask -> DefaultGoToDimensionTask
 GetToXZTask -> DefaultGoToDimensionTask
 GetToYTask -> DefaultGoToDimensionTask
-InteractWithBlockTask -> TaskCatalogue
 PickupDroppedItemTask -> SatisfyMiningRequirementTask
 PlaceBlockTask -> TaskCatalogue
 PlaceObsidianBucketTask -> TaskCatalogue
