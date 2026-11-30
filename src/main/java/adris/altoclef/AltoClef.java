@@ -192,7 +192,7 @@ public class AltoClef implements ModInitializer {
 
         // Decision log / flight recorder (docs/task-architecture.md 2.6)
         adris.altoclef.diagnostics.Diagnostics.init();
-        adris.altoclef.tasksystem.requirements.RequirementProvider.set(new adris.altoclef.util.CatalogueRequirements());
+        adris.altoclef.tasksystem.requirements.RequirementProvider.set(new adris.altoclef.util.PlanRequirements());
 
         // Receive + cancel chat
         EventBus.subscribe(SendChatEvent.class, evt -> {

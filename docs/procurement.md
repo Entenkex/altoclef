@@ -169,13 +169,23 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
 
 ### 4.5 P3: collecting tasks → data (short check in game 2026-11-30 23:31)
 - **`ObtainTask`** (L3): gets a catalogue entry in the cheapest of its ways, the last step of a plan for it; what that needs is a requirement of the process. Used wherever the
-  catalogue is asked without a shopping list (`@gamer`, requirements). Goes with P4 (the planner itself is asked). A new entry: `obtained(name, item)` + `plannedAs` / `alsoMined` / `growsAs`.
+  catalogue is asked without a shopping list (`@gamer`, requirements). Goes with P7. A new entry: `obtained(name, item)` + `plannedAs` / `alsoMined` / `growsAs`.
 - `util/PlanSteps`: step → process, shared with `ShoppingListTask`; now also crops (`replantedWith`).
 - Gone (12): planks, sticks, sandstone, red sandstone, coarse dirt, amethyst, dripstone, nether bricks, hay, wheat, wheat seeds, "block by one" (cobblestone,
   deepslate, end stone). Dropped on purpose: sticks from dead bushes, seeds from wheat fields (now only grass).
-- Amounts: `CraftVariantTask` asks for what is missing for the best variant; wool, stripped logs, beds, magma cream and nuggets fixed. `CraftVariantTask` goes with P4,
+- Amounts: `CraftVariantTask` asks for what is missing for the best variant; wool, stripped logs, beds, magma cream and nuggets fixed. `CraftVariantTask` goes with P7,
   gold and iron ingots with P6.
 - **`AmountsTest`** keeps open-ended and missing amounts out of `L3_Goals/resources`; 2 known (`CollectFoodTask`, P5b).
+
+### 4.6 P4a: requirements go to the list (built, not seen in game)
+- `RequirementCollector`: a task that gets what the ones below it require. `Task.fetch` asks the nearest one above; only if it doesn't want it (or there is none) the
+  `RequirementProvider` is asked, once instead of every tick.
+- `ShoppingListTask.collect`: leaves the step and plans anew. What the step uses anyway (ingredient, pickaxe) is in the new plan by itself; the rest (table, bucket) is a **wish**,
+  got before the goals, gone as soon as it is met. Not while smelting or smithing, not for a dimension.
+- The same missing 4 times without a finished step: the step failed (way blocked). What the planner can't work out is fetched below, by the catalogue.
+- `PlanRequirements` (no list above, `@gamer`): starts one list for it. With `useShoppingList` off the catalogue, as before.
+- `ObtainTask` and `CraftVariantTask` stay until P7: the way without a list, and what is fallen back to.
+- Log: `plan_requirement`.
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

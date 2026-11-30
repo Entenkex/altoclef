@@ -17,8 +17,13 @@ import adris.altoclef.planning.WayChoices;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.tasks.L2_Processes.construction.TakeBlockAlongTask;
 import adris.altoclef.tasksystem.Failure;
+import adris.altoclef.tasksystem.FailReason;
+import adris.altoclef.tasksystem.requirements.Requirement;
+import adris.altoclef.tasksystem.requirements.RequirementCollector;
+import adris.altoclef.tasksystem.requirements.ToolRequirement;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.util.CatalogueRequirements;
 import adris.altoclef.util.PlanSteps;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.MinecraftItemIds;
@@ -30,10 +35,12 @@ import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +55,7 @@ import java.util.Set;
  * with it. Anything that doesn't work out falls back to the plain catalogue task, which finds its own way.
  */
 @TaskLayer(Layer.L4)
-public class ShoppingListTask extends ResourceTask {
+public class ShoppingListTask extends ResourceTask implements RequirementCollector {
 
     /** Ticks between two plans while a step is running. */
     private static final int REPLAN_TICKS = 5;
@@ -81,6 +88,15 @@ public class ShoppingListTask extends ResourceTask {
     /** Failed steps, after that the plan is given up. */
     private static final int MAX_FAILED = 3;
     private int failedSteps;
+    /** What tasks below require and the plan didn't know of, got before everything else. */
+    private final Map<Requirement, ItemTarget> wishes = new LinkedHashMap<>();
+    /** The planner can't get these. */
+    private final Set<Requirement> refused = new HashSet<>();
+    /** How often the same thing was missing since a step got finished. */
+    private final Map<Requirement, Integer> asked = new HashMap<>();
+    private static final int MAX_ASKED = 3;
+    /** The running step waits for it. */
+    private Requirement missing;
     private static final int MEASURE_TICKS = 1200;
     private long nextMeasure = MEASURE_TICKS;
     private int plansMade;
@@ -114,10 +130,13 @@ public class ShoppingListTask extends ResourceTask {
      * The shopping list if the planner can work everything out (and is enabled), otherwise the plain catalogue task.
      */
     public static Task getItems(AltoClef mod, List<ItemTarget> goals) {
-        if (mod.getModSettings().shouldUseShoppingList() && ShoppingPlans.planWithOffers(mod, goals).plan().isComplete()) {
-            return new ShoppingListTask(goals);
-        }
-        return plain(goals);
+        return forWishes(mod, goals).orElseGet(() -> plain(goals));
+    }
+
+    /** A list for something a task requires, empty if the planner can't work it out or is off. */
+    public static Optional<Task> forWishes(AltoClef mod, List<ItemTarget> goals) {
+        return mod.getModSettings().shouldUseShoppingList() && ShoppingPlans.planWithOffers(mod, goals).plan().isComplete()
+                ? Optional.of(new ShoppingListTask(goals)) : Optional.empty();
     }
 
     private static Task plain(List<ItemTarget> goals) {
@@ -133,13 +152,65 @@ public class ShoppingListTask extends ResourceTask {
         nextPlan = 0;
     }
 
+    /**
+     * What a task below requires isn't fetched there: the plan is made anew. What the step itself uses is in the plan anyway (it got lost), the
+     * rest becomes a wish.
+     */
+    @Override
+    public boolean collect(Task asking, Requirement requirement) {
+        if (fallback != null || takeAlong != null || stepTask == null || refused.contains(requirement)) return false;
+        // What is in the furnace isn't in the inventory, such a step can't be left.
+        ResourceInfo.Kind kind = progress.active().map(ShoppingPlan.Step::kind).orElse(null);
+        if (kind == null || kind == ResourceInfo.Kind.SMELT || kind == ResourceInfo.Kind.SMITH) return false;
+        Optional<ItemTarget> wanted = CatalogueRequirements.wanted(requirement);
+        if (wanted.isEmpty()) return false;
+        if (requirement.equals(missing)) return true;
+        missing = requirement;
+        boolean inPlan = asking == stepTask && (requirement instanceof ToolRequirement || !isStation(wanted.get()));
+        if (!inPlan) wishes.put(requirement, wanted.get());
+        Diagnostics.note("plan_requirement", "Needed for the step: " + requirement.describe(), Map.of("requirement", requirement.describe(),
+                "step", String.valueOf(stepTask), "wish", !inPlan));
+        return true;
+    }
+
+    private static boolean isStation(ItemTarget target) {
+        return target.matches(Items.CRAFTING_TABLE) || target.matches(Items.FURNACE) || target.matches(Items.SMITHING_TABLE);
+    }
+
+    /** The step that ran into it is left, the new plan gets it first. */
+    private void handleMissing() {
+        Requirement requirement = missing;
+        missing = null;
+        if (asked.merge(requirement, 1, Integer::sum) > MAX_ASKED) {
+            asked.clear();
+            wishes.remove(requirement);
+            stepFailed(new Failure(FailReason.NOT_POSSIBLE, requirement.describe() + " is missing again and again", toString()));
+            return;
+        }
+        leaveStep();
+    }
+
+    private void leaveStep() {
+        progress.abandon();
+        stepTask = null;
+        onDetour = false;
+        nextPlan = 0;
+    }
+
+    /** What is wished for, then the goals. */
+    private List<ItemTarget> wanted() {
+        List<ItemTarget> result = new ArrayList<>(wishes.values());
+        result.addAll(goals);
+        return result;
+    }
+
     private ShoppingPlan makePlan(AltoClef mod, Set<String> stations, Set<String> ownStations, boolean keepTables, boolean between) {
         if (finder == null) finder = new FinderCache(ShoppingPlans.finder(mod));
         long start = System.nanoTime();
         Vec3d pos = mod.getPlayer().getPos();
         finder.update(ticks, pos.x, pos.y, pos.z, between ? RENEWALS_BETWEEN : RENEWALS);
         choices.update(ticks, between);
-        ShoppingPlanner.Priced priced = ShoppingPlans.planWithOffers(mod, goals, stations, ownStations, keepTables, finder, choices);
+        ShoppingPlanner.Priced priced = ShoppingPlans.planWithOffers(mod, wanted(), stations, ownStations, keepTables, finder, choices);
         severalWays = priced.offers().keySet();
         measure(System.nanoTime() - start);
         for (WayChoices.Change change : choices.changes()) {
@@ -201,12 +272,20 @@ public class ShoppingListTask extends ResourceTask {
             if (takeAlong != null) return takeAlong;
             nextPlan = 0;
         }
+        wishes.keySet().removeIf(Requirement::isMet);
+        if (missing != null) {
+            handleMissing();
+            if (fallback != null) return fallback;
+        }
         boolean detourTooLong = onDetour && ticks - stepStarted > MAX_DETOUR_TICKS;
         boolean finished = stepTask != null && (stepTask.isFinished() || detourTooLong);
         if (stepTask == null || finished || (ticks >= nextPlan && inventorySettled())) {
             nextPlan = ticks + REPLAN_TICKS;
             boolean wasDetour = finished && onDetour;
-            if (finished) onDetour = false;
+            if (finished) {
+                onDetour = false;
+                asked.clear();
+            }
             updateStationsHere(mod);
             if (finished) {
                 progress.active().map(ShoppingPlan.Step::station).ifPresent(station -> usedStations.put(station, mod.getPlayer().getPos()));
@@ -217,6 +296,12 @@ public class ShoppingListTask extends ResourceTask {
             boolean onTrip = !finished && progress.active().map(ShoppingPlan.Step::isTrip).orElse(false);
             plan = makePlan(mod, stations, stationsHere.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone, stepTask == null || finished);
             tripDone |= onTrip;
+            if (!plan.isComplete() && !wishes.isEmpty()) {
+                // Not with the planner: it is fetched where it is needed.
+                refused.addAll(wishes.keySet());
+                wishes.clear();
+                plan = makePlan(mod, stations, stationsHere.keySet(), false, true);
+            }
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
             // Of what can be collected now, the closest first. Not while a step runs, that would turn it around.
             Optional<ShoppingPlan.Step> goOn = wasDetour && interrupted != null && ShoppingPlans.canStartWith(mod, plan, interrupted, stations)
@@ -421,10 +506,7 @@ public class ShoppingListTask extends ResourceTask {
         }
         Diagnostics.note("plan_step_failed", step.name() + " failed: " + why.detail(), Map.of("step", step.name(), "kind", step.kind().name(), "why", why.detail()));
         if (severalWays.contains(step.name())) choices.block(step.name(), step.kind());
-        progress.abandon();
-        stepTask = null;
-        onDetour = false;
-        nextPlan = 0;
+        leaveStep();
     }
 
     @Override

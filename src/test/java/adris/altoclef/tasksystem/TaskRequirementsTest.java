@@ -232,6 +232,79 @@ class TaskRequirementsTest {
         assertEquals(3, events.size(), "no second start of the task: " + events);
     }
 
+    @Test
+    void theOneAboveGetsIt() {
+        getters.put("bucket", new Node("getBucket"));
+        Node task = new Node("task", "bucket");
+        Collector list = new Collector("list", task, true);
+        source.tick(list);
+        source.tick(list);
+        assertEquals(List.of("list.start", "list.tick", "list: bucket", "list.tick", "list: bucket"), log);
+        there.add("bucket");
+        log.clear();
+        source.tick(list);
+        assertEquals(List.of("list.tick", "task.start", "task.tick"), log);
+    }
+
+    @Test
+    void ifItDoesNotWantItIsFetchedBelow() {
+        getters.put("bucket", new Node("getBucket"));
+        Node task = new Node("task", "bucket");
+        Collector list = new Collector("list", task, false);
+        source.tick(list);
+        assertEquals(List.of("list.start", "list.tick", "list: bucket", "getBucket.start", "getBucket.tick"), log);
+    }
+
+    @Test
+    void onlyTheNearestIsAsked() {
+        Node task = new Node("task", "bucket");
+        Collector inner = new Collector("inner", task, true);
+        Collector outer = new Collector("outer", inner, true);
+        source.tick(outer);
+        assertTrue(log.contains("inner: bucket"));
+        assertFalse(log.contains("outer: bucket"));
+    }
+
+    @Test
+    void lostWhileRunningItAsksTheOneAbove() {
+        there.add("pickaxe");
+        Node child = new Node("child");
+        Node task = new Node("task", () -> child, "pickaxe");
+        Collector list = new Collector("list", task, true);
+        source.tick(list);
+        there.clear();
+        log.clear();
+        source.tick(list);
+        assertEquals(List.of("list.tick", "task.stop", "child.stop", "list: pickaxe"), log);
+    }
+
+    @Test
+    void theProviderIsAskedOnce() {
+        int[] times = {0};
+        RequirementProvider.set(requirement -> {
+            times[0]++;
+            return new Node("get");
+        });
+        Node task = new Node("task", "bucket");
+        for (int i = 0; i < 5; i++) source.tick(task);
+        assertEquals(1, times[0]);
+    }
+
+    private class Collector extends Node implements adris.altoclef.tasksystem.requirements.RequirementCollector {
+        final boolean takes;
+
+        Collector(String name, Task child, boolean takes) {
+            super(name, () -> child);
+            this.takes = takes;
+        }
+
+        @Override
+        public boolean collect(Task asking, Requirement requirement) {
+            log.add(name + ": " + requirement.describe());
+            return takes;
+        }
+    }
+
     private record Thing(String name, Set<String> there) implements Requirement {
         @Override
         public boolean isMet() {

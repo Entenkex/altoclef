@@ -8,11 +8,16 @@ import adris.altoclef.tasksystem.Task;
 public interface RequirementProvider {
 
     /**
-     * Asked every tick while it is missing; an equal task goes on.
+     * Asked once, again if the task is finished and it is still missing.
      *
      * @return null if it can't be got
      */
     Task get(Requirement requirement);
+
+    /** The same below a {@link RequirementCollector} that didn't want it. */
+    default Task getBelow(Requirement requirement) {
+        return get(requirement);
+    }
 
     RequirementProvider NONE = requirement -> null;
 

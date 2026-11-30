@@ -2,6 +2,7 @@ package adris.altoclef.tasksystem;
 
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.requirements.Requirement;
+import adris.altoclef.tasksystem.requirements.RequirementCollector;
 import adris.altoclef.tasksystem.requirements.RequirementProvider;
 import adris.altoclef.tasksystem.requirements.Requirements;
 
@@ -154,7 +155,17 @@ public abstract class Task {
             begin(source);
             waiting = true;
         }
-        if (!requirement.equals(fetching)) {
+        boolean sameAgain = requirement.equals(fetching);
+        if (!sameAgain) TaskSystemListener.get().requirementMissing(this, requirement);
+        RequirementCollector collector = collectorAbove(source);
+        if (collector != null && collector.collect(this, requirement)) {
+            fetching = requirement;
+            stopSub();
+            setDebugState("Waiting for " + requirement.describe());
+            onRequirementMissing(requirement);
+            return;
+        }
+        if (!sameAgain) {
             for (Task above : source.getTasks()) {
                 if (above == this) break;
                 if (requirement.equals(above.fetching)) {
@@ -163,9 +174,11 @@ public abstract class Task {
                 }
             }
             fetching = requirement;
-            TaskSystemListener.get().requirementMissing(this, requirement);
         }
-        Task get = RequirementProvider.get().get(requirement);
+        Task get = sub;
+        if (!sameAgain || sub == null || sub.stopped() || sub.isFinished()) {
+            get = collector == null ? RequirementProvider.get().get(requirement) : RequirementProvider.get().getBelow(requirement);
+        }
         if (get == null) {
             fail(FailReason.NOT_POSSIBLE, "can't get " + requirement.describe());
             return;
@@ -177,6 +190,15 @@ public abstract class Task {
             sub = get;
         }
         runSub(source);
+    }
+
+    private RequirementCollector collectorAbove(TaskSource source) {
+        RequirementCollector nearest = null;
+        for (Task above : source.getTasks()) {
+            if (above == this) break;
+            if (above instanceof RequirementCollector collector) nearest = collector;
+        }
+        return nearest;
     }
 
     /**
