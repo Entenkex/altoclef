@@ -16,7 +16,7 @@ Ground rules:
 - No unit tests exist today. Each step should add tests for the parts that
   run without Minecraft (parsing, planning, validation).
 
-Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6.
+Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6. Open ideas from runs without a place in it yet: 11, 12, 13. Bugs to fix after the move: 14.
 
 Problems we ran into during development are recorded in [`DEVLOG.md`](DEVLOG.md).
 
@@ -64,6 +64,8 @@ Now (package `adris.altoclef.settings`, branch `feature/settings`):
       a different version. Relocate (`shadowJar { relocate ... }`) if that ever shows up.
 - [ ] Later: GUI (screen API differs per version -> needs a multiversion wrapper); `SettingsEditor` is the backend.
 - [ ] Make priority constants (see 3) configurable as settings.
+- [ ] Gamma as a setting (user, 2026-11-29): `@gamma` (`SetGammaCommand`) only lasts for the session, `BeatMinecraftTask` sets 20 on
+      its own. Setting with "leave alone" as default, applied on start / reload / change; `@gamma` and the speedrun go through it.
 
 ### 2. Unified recipe format
 Today: `util/CraftingRecipe` is a flat `ItemTarget[4|9]`; `shapeless` is never set.
@@ -103,9 +105,10 @@ Scope of this step: crafting + smelting (furnace, smoker, blast furnace, campfir
       the registry (`RegistryCrafting.matchingRecipe`, old grid only as last resort). `choose` ties are now
       alphabetical (game sends recipes in random order). Tested in-game 1.21.1: `@recipes check` 311/311,
       glass, charcoal, wooden stairs, birch door, bed (after the bed-mining fix below).
-- [ ] 2.4c (after the shopping list planner, step 4) Replace the `CraftWithMatching*` tasks with one "choose a variant" task (pick the variant output via
-      `RecipeRegistry.choose` across all variants; collect-any-then-craft-majority strategy rebuilt on top);
-      fits the shopping list planner (step 4).
+- [x] 2.4c One task for "any of these" (`CraftVariantTask`) instead of the `CraftWithMatching*` classes and one class per wooden item.
+      Which variants there are, their material and what it is made from comes from the recipes (`recipes/VariantFamily`, pure,
+      tested); the planner uses the same (two white and one black wool are no bed). `CollectBedTask` only keeps "take a bed
+      that stands nearby". Checked in game (2026-11-30 14:48): door, bed, boat; `@plancheck` open.
 - [x] 2.5a Catalogue cleanup: all recipe entries are one line, `crafted(name, item)` / `smelted(name, item)`;
       the old `shapedRecipe*`/`smelt` helpers with hand-written grids are gone (`tools`/`armor` too).
 - [x] 2.5b Remove the backwards adapters between the new recipe model and the old crafting code
@@ -115,7 +118,7 @@ Scope of this step: crafting + smelting (furnace, smoker, blast furnace, campfir
       hand-written grids in ~15 `Collect*Task`s and the last-resort grids of the variant tasks take their recipe
       from the registry (`RegistryCrafting.craftTaskUsing`); `CraftingHelper.canCraftItemNow` runs on the registry
       (`recipes/CraftableFromInventory`, tested). The variant tasks craft the chosen variant's own recipe.
-  - [ ] Left for step 3: the `CraftWithMatching*` tasks themselves (2.4c), recipe book vs. manual as strategies.
+  - [x] Left for step 3: the `CraftWithMatching*` tasks themselves (2.4c), recipe book vs. manual as strategies.
 - [ ] Later: smithing, stonecutter; reading data packs (1.21.2+ clients get no recipes from the server).
 - [ ] Later: prefer recipe variants by their result's usefulness, not only by what is in the inventory
       (e.g. suspicious stew: the flower decides the effect — regeneration/saturation instead of poison or
@@ -232,19 +235,25 @@ forth, never covers distance, the infinite variant never ends.
 - Design: `docs/task-architecture.md` 2.7.
 
 ### 4. Resource shopping list
+Design, limits and steps 4a–4d: [`docs/shopping-list.md`](docs/shopping-list.md) (branch `feature/shopping-list`).
 Today: on-demand recursion. `CollectRecipeCataloguedResourcesTask` recomputes one
 recipe's needs every tick (TODO cache) and returns the first missing item.
 Squashing (`CataloguedResourceTask`, `CraftSquasher`, `SmithingSquasher`) only
 merges top-level crafting/smithing tasks, never mining. Same items can be
 gathered in separate trips.
-- [ ] Resolve the full dependency tree from the recipe graph (needs 2),
-      including tool requirements (`MiningRequirement`) and dimensions.
-- [ ] Aggregate raw material demand, subtract inventory.
-- [ ] Plan the order by mining tier, dimension and distance; pick up nearby
-      needed resources opportunistically (e.g. coal while mining iron).
-- [ ] Greedy choice between alternative recipes (avoid planner explosion).
-- [ ] `@get <item>` uses the shopping list → plans prerequisites automatically
-      (tools, maybe armor for combat-heavy targets).
+- [x] 4a Planner (package `planning`, Minecraft-free, tested) with `@plan` and `@plancheck`; behaviour unchanged.
+      Checked in game (`@plancheck` 667 of 667 after `CraftDepth` / `overworld_log`); open: a placed station nearby.
+  - [x] Resolve the full dependency tree from the recipe graph, including pickaxes, tools, stations and fuel.
+  - [x] Aggregate raw material demand, subtract inventory; same work merged into one step.
+  - [x] Greedy choice between alternative recipes (avoid planner explosion).
+  - [ ] Dimensions: shown in the plan, but the way there (portal) is not planned yet (4c).
+- [x] 4b `@get` carries out the plan (`ShoppingListTask`, `core.useShoppingList`), own tables / furnaces are taken along
+      (`core.takeStationsAlong`). Checked in game (2026-11-29, 15:34): iron things 3:05, then diamond pickaxe 1:45, no detours.
+      Open: taking a furnace along, dying on the way, a comparison at the same place.
+- [x] 4c Order by distance among what can be collected now; detours to what is on the list and close by (coal while mining
+      iron). **In-game check open.**
+  - [ ] Order across dimensions (all nether things in one go), planning the portal.
+- [x] 4d Variant task (2.4c). Armor was moved to "Fleeing and gear" (user, 2026-11-30).
 
 ### 5. Task runner / scheduler (together with 3)
 Design and details: `docs/task-architecture.md` (there this is step 4, with 4a–4d). Branch `feature/scheduler`.
@@ -334,6 +343,9 @@ otherwise the smallest throwaway block stack while keeping
         Item value per slot, not per item; count what a reserve can be crafted into (recipe graph, 2), so the food
         minimum, the garbage slot and the throwaway lists treat hay / wheat as food.
   - [ ] Later: use the same for infinite water (two sources), lava for fuel, topping up arrows / food while passing by.
+- [ ] **Eat first, then plan** (user, 2026-11-29; run 14:05 went down to 10 hunger without food): a plan starts with eating what is
+      there, and food is part of the plan. Low hunger and no food → get some before the first trip, else as a background need
+      (opportunistic upkeep) with a threshold from the length of the plan. Goes with the food part of the wanted loadout.
 - [ ] Build as L2 tasks (compress, drop, store) on top of the slot tasks (see 3a).
 
 ### 8. World memory (per world / server)
@@ -341,6 +353,7 @@ Today: knowledge about a world lives in task fields and is lost when the game is
 `BeatMinecraftTask` (portal and stronghold positions, bed spawn) and the home base setting.
 - [ ] One file per world/server (`altoclef/worlds/<id>.yml`, same YAML infrastructure as step 1); id from the
       singleplayer save name or the server address (+ dimension where needed).
+- [ ] Ownership: what belongs to others (protected areas, players, villages) and what the bot placed itself; not to protect it from the bot.
 - [ ] Stored: world spawn, own spawn point / bed, nether + end portal locations (both sides), stronghold /
       end portal room, last death point (+ what was lost), home base, other places worth remembering.
 - [ ] Speedrun state (`BeatMinecraftTask` variables) read from / written to it, so a run can continue after
@@ -381,6 +394,100 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
       to lava, arriving in a nether portal with soul sand around it, skeletons + hunger (meals finish), creeper during a
       meal, fall with bucket, several angry endermen, mobs around a spawner.
 - [ ] Pure logic stays in unit tests (scheduler, arbiter, goals with a fake world such as `EscapeFromLavaGoal`).
+
+### 11. Slot actions (inventory inputs)
+Today nearly everything is `SlotHandler.clickSlot(..., PICKUP)`: pick up, put down, each followed by
+`core.containerItemMoveDelay` (0.2 s). Taking the result out of a furnace costs two delays (`SmeltInFurnaceTask`: click the output,
+next tick find a slot for the cursor). Only a few places use a shift click (crafting output, smithing, `ExtraSmelting`).
+User, 2026-11-29.
+- [ ] **Intents instead of clicks**: "move N of this from here to there", "take everything out", "make this slot hold N",
+      "equip"; a planner turns them into the fewest actions. Pure and unit tested (slots + cursor + intent → list of actions,
+      result simulated), like `ShoppingPlan.check`.
+- [ ] Actions to choose from: shift click (QUICK_MOVE), right click (half / one), number keys and F (SWAP, no cursor needed), drag
+      (QUICK_CRAFT, spread a stack over crafting slots), double click (PICKUP_ALL), Q / ctrl+Q (THROW).
+- [ ] Where a shift click lands depends on the screen (furnace: fuel or input; player grid; hotbar first or last): table per screen
+      type, verified against the server's answer.
+- [ ] Afterwards: never leave something on the cursor at the end of an intent (source of the "breaking the cursor slot" tasks, of the
+      tools "lost" for a moment and of blocked replanning in the shopping list).
+- [ ] Delay per action type as a setting (some servers are picky), measured before / after: time in containers per run.
+- First uses: furnace output + refill, crafting grid fill (drag), moving tools to the hotbar (SWAP).
+
+### 12. Which block to mine (distance is not time)
+The choice is AltoClef's, not Baritone's: `MineAndCollectTask` takes the nearest known block by a straight-line estimate
+(`BlockScanner.getNearestBlock`, `BaritoneHelper.calculateGenericHeuristic`), `DestroyBlockTask` then gives Baritone that one
+goal. Baritone only finds the way there. So an ore behind 20 blocks of stone wins against one 25 blocks along an open cave
+(user, 2026-11-29).
+- [x] Baritone's path finder estimates the way to the nearest few (`PathEstimate`, `GoalComposite`, own thread), changed only if clearly
+      better (`TargetChoice`), setting `core.chooseBlockByTime`. **In-game check open.** See `docs/shopping-list.md` section 11.
+- [ ] Exposed ores (air next to them, seen from a cave) preferred; veins: count how many are next to each other, the trip
+      is shared (8 iron from one vein beats 8 single ones).
+- [ ] The same estimate for drops, stations and the order of the shopping list steps (4c uses `StationCosts.walk`).
+- [x] Estimate and real ticks are logged per target (`mine_target`, `mine_done`).
+- [ ] Evaluate them after a few runs, compare before / after.
+
+### 13. May AltoClef change Baritone's settings? (decision open)
+Today it does, from three sides: fixed values on start (`AltoClef.initializeBaritoneSettings`), a stack of states
+(`BotBehaviour`, push / pop, also `blockPlacementPenalty` and `blockBreakAdditionalPenalty`), and direct writes in tasks
+(`BeatMinecraftTask` sets the placement penalty by block count, 10 / 7.5 / 5; `LootDesertTempleTask`, `CollectBucketLiquidTask`,
+`ConstructIronGolemTask`). Direct writes and the stack can overwrite each other, and what the user set in Baritone is lost.
+User, 2026-11-29: wanted, e.g. penalties depending on the inventory.
+- [ ] Proposal: one owner (`BaritoneTuning`). Base = the user's Baritone settings, on top modifiers with a reason (task, inventory,
+      tools), computed anew when an input changes; never written to disk, all restored on stop. Tasks ask for a modifier,
+      nobody writes directly.
+- [ ] **Few blocks** → placing costs more (the speedrun's 10 / 7.5 / 5 for everyone, smooth, and "keep N blocks for later steps").
+- [ ] **Tools with low durability** → breaking costs more; with the last pickaxe that is needed for a goal, much more (also
+      plan a spare one, the shopping list doesn't know durability).
+- [ ] Further inputs: health / hunger (sprint, falls), no water bucket (falls, lava), night on the surface.
+- [ ] Pure function inventory → modifiers, unit tested; changes logged (`baritone_tuning`) so a strange path can be explained.
+- [ ] Setting to switch it off as a whole.
+- Careful: changing costs while a path is being walked makes Baritone replan; only change at steps and with a margin.
+
+### 14. Bugs collected while moving to the new system (no patches until then)
+User, 2026-11-30: collect, don't patch one by one. Once everything has moved, settle the responsibilities first (who owns
+movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2026-11-30 13:04 (`@gamer`, 1.21.1,
+`2026-11-30_13-04-17.jsonl` + 3 dumps). "Shown" = log or code, "guess" = not proven.
+- [ ] **Stuck in water, 55 s** (ticks 16945–17983 at 502,62,-604, until `@stop`; dump t17854). Needs a better solution for water as a
+      whole (see also Misc, "getting to land is weak").
+  - Shown: Baritone `pathing` in all 600 snapshots, forward held in all, jump in 390; bobs y 62.0–63.2 every 17 ticks and moves
+    only 0.2 blocks sideways, hitbox against the west / north edges of its cell.
+  - Shown: not AltoClef's swim-up (`WorldSurvivalService.handleDrowning` only runs while Baritone is *not* pathing). Baritone has its
+    own: `Movement.update()` forces jump in liquid below `dest.y + 0.6`; the jump pattern fits `dest.y` = 62.
+  - Guess: that jump keeps it from following its path. Not proven: path nodes, yaw, collision, air and the owner of a key are not logged.
+  - Shown: the safety net can't fire. `UnstuckSource.checkStuckInWater` wants 100 positions, but clears them on every ground
+    contact, and the bobbing touches the ground in 35 of 600 ticks.
+  - Logging needed: current movement (src / dest / type), yaw, collision, air, who holds a key (AltoClef or Baritone).
+- [ ] **Crafting table loop until ESC** (best match: ticks 3672–3785, 13:07:20–13:07:26, four stone tools, first one `stone_axe`).
+  - Shown: every 20 ticks the same: "Receiving output" 3 times ("Picking up output"), 6 times over, the axe never counts as there.
+    Screen gone at 3785, reopened at 3786, axe done at 3792. `_craftResetTimer` (10 s +) had not fired yet.
+  - Guess: the recipe click (`craftAll`) fills the grid for 2 axes, so one is picked up to the cursor instead of shift-clicked; cursor
+    and recipe click then undo each other or client and server disagree. Screens are not logged, so whether the table itself
+    opened and closed can't be seen (the log shows no reopening before 3785).
+  - Goes with the intents of 11; log screen changes and cursor content.
+- [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
+      after placing starts, ~25 ticks each; again in run 14:48 (828–862). At 21372 the speedrun then switched to mining and back ("Forcing timer").
+- [ ] **The step doesn't use what the plan meant it to** (run 14:48, `@get wooden_door` with one oak and one birch log): the plan had made the table
+      of birch (tick 674, 812 "uses birch_planks 4"), so that oak stays for the door. The crafting task took the 4 oak planks (it takes
+      what there is most of), so the plan needed another log (881–977, ~100 ticks). `Step.uses` has to reach the task that carries it out.
+- [ ] **Furnace extras: fill it up** (user): with extras on, put in the whole amount that fits instead of working it out item by item.
+  - Shown: extras go in one at a time. `ExtraSmelting.tick` returns null as soon as the slot isn't empty, which stops its own move task
+    after the first item (beef x3, x2, x1 at 13244, 13456, 13672, each ~200 ticks).
+  - Shown: `SmeltInFurnaceTask` ("Moving Materials") passes the *remaining* amount to `MoveItemToSlotTask`, which expects the *total* in the
+    slot, so a new task per item (iron x4, x3, x2, x1 at 12398–12418).
+  - To decide: today extras only use leftover heat. Filling up needs fuel and waiting time for them, or coming back later (see
+    step 7 and "task delay timers" in Misc).
+- [ ] **Waiting at the furnace**: 801–1201 ticks per batch standing still (10256, 12438, 14810, 19044), about 4000 ticks in the run.
+- [ ] **One table per item**: placed and picked up again for nearly every craft, e.g. two within 200 ticks at 21340 and 21485.
+- [ ] **Shield back and forth in the blaze fight** (dump t36445): Mob Defense "shield" ↔ User Tasks, 6 switches in 99 ticks; shield goes
+      down, the task walks back into range, shield goes up. 7 times in all, until 39073.
+- [ ] **Death in lava in the nether** (tick 40416, 14 HP when falling):
+  - Shown: Baritone's path ended at a ledge (40289, y 41.9), then a fall of ~12 blocks into a lava lake. MLG: "No clutch item" (water
+    doesn't work there), nothing else was tried.
+  - Shown: 110 ticks in lava, moving 2.5 blocks. `EscapeFromLavaTask` switches every 10–20 ticks between "Completing goal" (no forward)
+    and "stepping away". Reached the surface once (40396, y 32.0), started to eat and sank again.
+  - Guess: the goal has no reachable land, so it waits for a path. See "panic strategies" in 9.
+- [ ] **Log noise**: "Blacklist" lines (783) and coordinate scores (about 5400 lines, 13:29–13:32) in `latest.log`; path estimate stats.
+- [ ] **Not logged**: attacker / damage source, screens, inventory around crafting (see above).
+- Not covered by this run: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to
@@ -440,5 +547,13 @@ Each bug found in a run becomes a small scene that can be replayed, instead of s
         up to 1 s); the force field skips such hits; mob defense's "kill" only goes for mobs that are hostile right now
         (by class it chased calm endermen at low health).
   - [ ] Left: look while walking (Baritone) can still meet the eyes of others; safe spot / roof before provoking.
+- Fleeing and gear (user, 2026-11-29):
+  - [x] A single zombie (grown up, empty hands) is fought from `defense.loneFightHealth` (12) on, also by hand. **In-game check open.**
+  - [ ] When it has to flee, consider **gearing up first** (sword, shield, armor; recipes and inventory are known, the planner can tell what is missing and
+        how far it is), if it is "overwhelmed" again and again at the same place.
+  - [ ] After running from a mob, look for another ore close by instead of going back to the same one.
+  - [ ] **Armor for combat-heavy targets** (was 4d of the shopping list, not urgent). Maybe not a prerequisite in the plan but decided by the
+        mob defense, which knows how dangerous it is (user, 2026-11-30). Settle it when everything has moved.
+  - [ ] A real estimate instead of `canDealWith`: hits needed (weapon, cooldown) against hits taken (armor, number, kind, reach).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

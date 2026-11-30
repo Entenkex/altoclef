@@ -59,7 +59,7 @@ Helpers on the model (all pure, all tested):
 - `Shaped.fitsInventory()` → width ≤ 2 and height ≤ 2.
 - `Shaped.toGrid(gridSize)` → the cells placed top-left into a 2x2 or 3x3 grid (fixes the width bug;
   replaces `getSlot(i)` for `CraftGenericManuallyTask`).
-- `Recipe.inputs()` → ingredient → count per craft (for the shopping list, step 4).
+- `Recipe.inputs()` → ingredient → count per craft (for the shopping list, step 4, see `shopping-list.md`).
 - `crafts(n)` → how many crafts are needed for `n` outputs.
 
 `RecipeRegistry`:
@@ -120,7 +120,7 @@ ingots/blocks, glass, stone, charcoal, …).
 3. **Crafting tasks on the new model**: `CraftGenericManuallyTask` uses `toGrid`, the recipe book task uses
    the imported recipe id → `JankCraftingRecipeMapping` goes away. `CraftingHelper` fixed (real copies).
 4. **Catalogue**: crafted/smelted catalogue entries take their recipe from the registry instead of
-   hand-written grids; `CraftWithMatching*` tasks become "choose recipe"; wood/colour variants come for free.
+   hand-written grids; `CraftWithMatching*` tasks become "choose recipe" (done: `VariantFamily`); wood/colour variants come for free.
 5. **Remove** `CraftingRecipe`, `RecipeTarget`, `JankCraftingRecipeMapping`, the `shapedRecipe*` helpers. — done:
    replaced by `util/CraftTarget`; hand-written grids in `Collect*Task`s now come from the registry.
 6. Later: smithing and stonecutter (needs accessor mixins per version); reading data packs for 1.21.2+.

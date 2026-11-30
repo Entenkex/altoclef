@@ -1,10 +1,12 @@
 package adris.altoclef.recipes;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Decides how the bot collects an {@link Ingredient}: the item collection code only knows catalogue names
@@ -16,7 +18,8 @@ import java.util.Set;
  *     <li>a catalogue name with exactly these items</li>
  *     <li>an allowed item that is already in the inventory (most of it)</li>
  *     <li>the catalogue name with the most items that are all allowed (anything it collects fits)</li>
- *     <li>the first allowed single item that can be collected</li>
+ *     <li>the allowed single item that can be collected with the fewest crafting steps ({@link CraftDepth}; ties:
+ *     alphabetical), e.g. sandstone instead of chiseled sandstone (which is made from the slab: endless loop)</li>
  * </ol>
  * In steps 3 and 4, items that can only be collected in another dimension (e.g. blackstone: nether) come last, so
  * a stone pickaxe doesn't send the bot to the nether (that made {@code @get iron_pickaxe} loop: nether portal →
@@ -44,6 +47,7 @@ public final class IngredientResolver {
     private final Map<String, Set<String>> catalogue;
     private final Set<String> obtainableItems;
     private final Set<String> otherDimensionItems;
+    private final Map<String, Integer> depths;
 
     /**
      * @param catalogue       catalogue name → item ids it collects (names with one item are fine too)
@@ -57,9 +61,18 @@ public final class IngredientResolver {
      * @param otherDimensionItems items whose catalogue entry only collects them outside the overworld
      */
     public IngredientResolver(Map<String, Set<String>> catalogue, Set<String> obtainableItems, Set<String> otherDimensionItems) {
+        this(catalogue, obtainableItems, otherDimensionItems, Map.of());
+    }
+
+    /**
+     * @param depths item → crafting steps from raw materials ({@link CraftDepth}); unknown items come last
+     */
+    public IngredientResolver(Map<String, Set<String>> catalogue, Set<String> obtainableItems, Set<String> otherDimensionItems,
+                              Map<String, Integer> depths) {
         this.catalogue = new LinkedHashMap<>(catalogue);
         this.obtainableItems = new HashSet<>(obtainableItems);
         this.otherDimensionItems = new HashSet<>(otherDimensionItems);
+        this.depths = Map.copyOf(depths);
     }
 
     public Optional<Resolution> resolve(Ingredient ingredient) {
@@ -113,14 +126,38 @@ public final class IngredientResolver {
 
         if (best != null) return Optional.of(Resolution.catalogue(best));
 
-        for (String item : items) {
-            if (obtainableItems.contains(item) && !otherDimensionItems.contains(item)) return Optional.of(Resolution.single(item));
-        }
+        Optional<String> near = simplest(items, item -> !otherDimensionItems.contains(item));
+        if (near.isPresent()) return near.map(Resolution::single);
         if (bestFar != null) return Optional.of(Resolution.catalogue(bestFar));
-        for (String item : items) {
-            if (obtainableItems.contains(item)) return Optional.of(Resolution.single(item));
+        return simplest(items, item -> true).map(Resolution::single);
+    }
+
+    /**
+     * For materials where it doesn't matter which one it gets (any wool): the catalogue name that collects most of them,
+     * even if it also collects others ("planks" for boats, which can't be made of crimson planks).
+     */
+    public Optional<Resolution> anyOf(Set<String> items) {
+        String best = null;
+        int bestOverlap = 1;
+        int bestSize = 0;
+        for (Map.Entry<String, Set<String>> entry : catalogue.entrySet()) {
+            int size = entry.getValue().size();
+            int overlap = (int) entry.getValue().stream().filter(items::contains).count();
+            if (overlap * 2 < size || overlap < bestOverlap || overlap == 1) continue;
+            if (overlap == bestOverlap && size >= bestSize) continue;
+            best = entry.getKey();
+            bestOverlap = overlap;
+            bestSize = size;
         }
-        return Optional.empty();
+        return best != null ? Optional.of(Resolution.catalogue(best)) : resolve(new Ingredient(items, ""));
+    }
+
+    private Optional<String> simplest(Set<String> items, Predicate<String> allowed) {
+        return items.stream()
+                .filter(obtainableItems::contains)
+                .filter(allowed)
+                .min(Comparator.comparingInt((String item) -> depths.getOrDefault(item, Integer.MAX_VALUE))
+                        .thenComparing(Comparator.naturalOrder()));
     }
 
     /**

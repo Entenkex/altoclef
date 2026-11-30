@@ -42,6 +42,8 @@ public class AltoClefCommands {
                 new SettingShortcutCommands.Toggle(),
                 new ProfileCommand(),
                 new RecipesCommand(),
+                new PlanCommand(),
+                new PlanCheckCommand(),
                 new GamerCommand(),
                 new MarvionCommand(),
                 new DummyTaskCommand(),

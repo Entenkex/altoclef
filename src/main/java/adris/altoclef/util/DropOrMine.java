@@ -22,6 +22,14 @@ public final class DropOrMine {
     }
 
     /**
+     * A block can be mined right from here: the drops can wait, unless they are all that is needed. Otherwise the bot
+     * went down after the first iron, and for the rest of the vein up again (2026-11-29 16:07).
+     */
+    public static boolean mineFirst(boolean mineableFromHere, int dropsNearby, int stillNeeded) {
+        return mineableFromHere && dropsNearby < Math.max(stillNeeded, 1);
+    }
+
+    /**
      * @param dropDistance   distance to the closest matching drop (infinite if none)
      * @param blockDistance  distance to the closest block to mine (infinite if none)
      * @param dropsNearby    matching items lying within {@link #ENOUGH_ON_GROUND_RANGE}

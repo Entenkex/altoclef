@@ -5,6 +5,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.botstate.BotState;
 import adris.altoclef.combat.DefenseConfig;
 import adris.altoclef.combat.DefenseStall;
+import adris.altoclef.combat.LoneFight;
 import adris.altoclef.combat.SpawnerZones;
 import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.multiversion.versionedfields.Entities;
@@ -242,7 +243,7 @@ public class MobDefenseSource extends SingleTaskSource {
 
                 int canDealWith = (int) Math.ceil((armor * 3.6 / 20.0) + (damage * 0.8) + (shield));
 
-                if (canDealWith >= getDangerousnessScore(toDealWithList) || needsChangeOnAttack) {
+                if (canDealWith >= getDangerousnessScore(toDealWithList) || needsChangeOnAttack || isLoneFight(mod, toDealWithList)) {
                     // we just decided to attack, so we should either get it, or hit something before running away again
                     if (!(mainTask instanceof KillEntitiesTask)) {
                         needsChangeOnAttack = true;
@@ -329,6 +330,18 @@ public class MobDefenseSource extends SingleTaskSource {
         return bestSword;
     }
 
+    /** A grown up zombie and the like: slow, melee only, no trident. */
+    private static boolean isEasy(LivingEntity mob) {
+        return mob instanceof ZombieEntity && !(mob instanceof ZombifiedPiglinEntity) && !mob.isBaby()
+                && mob.getMainHandStack().isEmpty() && !mob.hasVehicle();
+    }
+
+    private boolean isLoneFight(AltoClef mod, List<LivingEntity> mobs) {
+        int easy = (int) mobs.stream().filter(MobDefenseSource::isEasy).count();
+        return LoneFight.fight(mobs.size(), easy, mod.getPlayer().getHealth(), mainTask instanceof KillEntitiesTask,
+                DefenseConfig.get().loneFightHealth.get());
+    }
+
     private boolean isInDanger(AltoClef mod) {
         boolean witchNearby = mod.getEntityTracker().entityFound(WitchEntity.class);
 
@@ -346,15 +359,17 @@ public class MobDefenseSource extends SingleTaskSource {
                 ClientPlayerEntity player = mod.getPlayer();
                 List<LivingEntity> hostiles = mod.getEntityTracker().getHostiles();
 
+                List<LivingEntity> close = new ArrayList<>();
                 synchronized (BaritoneHelper.MINECRAFT_LOCK) {
-                    for (Entity entity : hostiles) {
+                    for (LivingEntity entity : hostiles) {
                         if (entity.isInRange(player, SAFE_KEEP_DISTANCE)
                                 && !mod.getBehaviour().shouldExcludeFromForcefield(entity)
                                 && EntityHelper.isAngryAtPlayer(mod, entity)) {
-                            return true;
+                            close.add(entity);
                         }
                     }
                 }
+                return !close.isEmpty() && !isLoneFight(mod, close);
             } catch (Exception e) {
                 Debug.logWarning("Weird multithread exception. Will fix later. " + e.getMessage());
             }

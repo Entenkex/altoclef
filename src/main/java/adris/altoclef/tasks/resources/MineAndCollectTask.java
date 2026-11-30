@@ -2,6 +2,7 @@ package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.mining.MineTargets;
 import adris.altoclef.multiversion.blockpos.BlockPosVer;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.tasks.AbstractDoToClosestObjectTask;
@@ -159,10 +160,12 @@ public class MineAndCollectTask extends ResourceTask {
         private final Set<BlockPos> blacklist = new HashSet<>();
         private final MovementProgressChecker progressChecker = new MovementProgressChecker();
         private final Task _pickupTask;
+        private final MineTargets mineTargets;
         private BlockPos miningPos;
 
         public MineOrCollectTask(Block[] blocks, ItemTarget[] targets) {
             _blocks = blocks;
+            mineTargets = new MineTargets(blocks);
             _targets = targets;
             _pickupTask = new PickupDroppedItemTask(_targets, true);
         }
@@ -181,6 +184,10 @@ public class MineAndCollectTask extends ResourceTask {
         @Override
         protected Optional<Object> getClosestTo(AltoClef mod, Vec3d pos) {
             Pair<Double, Optional<BlockPos>> closestBlock = getClosestBlock(mod,pos,  _blocks);
+            if (mod.getModSettings().shouldChooseBlockByTime()) {
+                Optional<BlockPos> soonest = mineTargets.choose(mod, pos, closestBlock.getRight());
+                closestBlock = new Pair<>(soonest.map(p -> BlockPosVer.getSquaredDistance(p, pos)).orElse(Double.POSITIVE_INFINITY), soonest);
+            }
             Pair<Double, Optional<ItemEntity>> closestDrop = getClosestItemDrop(mod,pos,  _targets);
 
             double blockSq = closestBlock.getLeft();
@@ -194,7 +201,10 @@ public class MineAndCollectTask extends ResourceTask {
             // dropSq has +10 from getClosestItemDrop (kept for other callers); use real distances here.
             double dropDistance = closestDrop.getRight().map(drop -> Math.sqrt(drop.squaredDistanceTo(pos))).orElse(Double.POSITIVE_INFINITY);
             double blockDistance = Math.sqrt(blockSq);
-            if (adris.altoclef.util.DropOrMine.preferDrop(dropDistance, blockDistance, dropsNearby(mod, pos), stillNeeded(mod))) {
+            int dropsNearby = dropsNearby(mod, pos);
+            boolean mineFirst = mod.getModSettings().shouldChooseBlockByTime()
+                    && adris.altoclef.util.DropOrMine.mineFirst(mineTargets.isMineableFromHere(), dropsNearby, stillNeeded(mod));
+            if (!mineFirst && adris.altoclef.util.DropOrMine.preferDrop(dropDistance, blockDistance, dropsNearby, stillNeeded(mod))) {
                 return closestDrop.getRight().map(Object.class::cast);
             } else {
                 return closestBlock.getRight().map(Object.class::cast);
