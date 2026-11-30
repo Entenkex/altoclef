@@ -345,7 +345,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     private void detour(AltoClef mod) {
         ShoppingPlan.Step running = progress.active().orElse(null);
         // Not away from the middle of a detour, and not while something else than collecting is going on.
-        if (running == null || onDetour || running.kind() != ResourceInfo.Kind.MINE) return;
+        if (running == null || onDetour || running.kind() != ResourceInfo.Kind.MINE && !running.kind().isLimited()) return;
         if (detourSearch != null) {
             if (!detourSearch.isDone()) return;
             PathEstimate.Result way = detourSearch.join();
@@ -368,7 +368,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         Optional<ShoppingPlan.Step> step = plan.steps().stream().filter(s -> s.name().equals(detourName)).findFirst();
         if (step.isEmpty()) return;
         // Only what is right there, not the whole amount from somewhere else.
-        long there = mod.getBlockScanner().getKnownLocations(TaskCatalogue.minedBlocks(detourName)).stream()
+        long there = step.get().kind().isLimited() ? step.get().count() : mod.getBlockScanner().getKnownLocations(TaskCatalogue.minedBlocks(detourName)).stream()
                 .filter(other -> other.isWithinDistance(detourPos, DETOUR_VEIN)).count();
         if (there == 0) return;
         interrupted = running;
@@ -508,7 +508,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             return;
         }
         Diagnostics.note("plan_step_failed", step.name() + " failed: " + why.detail(), Map.of("step", step.name(), "kind", step.kind().name(), "why", why.detail()));
-        if (severalWays.contains(step.name())) choices.block(step.name(), step.kind());
+        if (severalWays.contains(step.name()) || step.kind().isLimited()) choices.block(step.name(), step.kind());
         leaveStep();
     }
 

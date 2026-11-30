@@ -15,12 +15,15 @@ import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CropBlock;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -64,6 +67,12 @@ public final class ShoppingPlans {
 
     /** Blocks and crops the scanner knows. */
     private static Optional<Finder.Found> find(AltoClef mod, ResourceInfo way) {
+        if (way.kind() == ResourceInfo.Kind.DROP) {
+            List<ItemEntity> drops = mod.getEntityTracker().getOfferedDrops(items(way));
+            Vec3d player = mod.getPlayer().getPos();
+            return drops.stream().mapToDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos())).min().stream().boxed().findFirst()
+                    .map(cost -> new Finder.Found(cost, drops.stream().mapToInt(drop -> drop.getStack().getCount()).sum()));
+        }
         Block[] blocks = switch (way.kind()) {
             case MINE -> TaskCatalogue.minedBlocks(way.name());
             case CROP -> TaskCatalogue.cropBlocks(way.name());
@@ -90,8 +99,17 @@ public final class ShoppingPlans {
                 .filter(step -> step.dimension() == null || step.dimension().equals(dimension)).toList();
     }
 
-    /** The nearest known block for a collecting step, as far as the bot can get there. */
+    private static Item[] items(ResourceInfo way) {
+        return MinecraftItemIds.items(way.items());
+    }
+
+    /** The nearest known place for a collecting step, as far as the bot can get there. */
     public static Optional<BlockPos> nearest(AltoClef mod, ShoppingPlan.Step step) {
+        if (step.kind() == ResourceInfo.Kind.DROP) {
+            Vec3d player = mod.getPlayer().getPos();
+            return mod.getEntityTracker().getOfferedDrops(PlanSteps.items(step.key())).stream()
+                    .min(Comparator.comparingDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos()))).map(Entity::getBlockPos);
+        }
         Block[] blocks = step.kind() == ResourceInfo.Kind.MINE ? TaskCatalogue.minedBlocks(step.name()) : TaskCatalogue.blocksToMine(step.name());
         if (blocks.length == 0) return Optional.empty();
         return mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), WorldHelper::canBreak, blocks);

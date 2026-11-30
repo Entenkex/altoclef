@@ -278,6 +278,7 @@ public final class ShoppingPlanner {
         private final WayChoices choices;
         private final Map<String, List<Offer>> considered = new TreeMap<>();
         private final Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
+        private final Map<String, List<Limited>> limited = new HashMap<>();
         private int estimates;
         /** Name and count → price, during one choice (the stock stays the same meanwhile). */
         private final Map<String, Double> prices = new HashMap<>();
@@ -342,6 +343,10 @@ public final class ShoppingPlanner {
                 unknownStep(info, count, "needs itself: " + String.join(" <- ", path));
                 return;
             }
+            if (finder != null) {
+                count = takeWhatIsThere(info, count);
+                if (count == 0) return;
+            }
             ResourceInfo way = finder == null ? info : cheapest(info, count);
             path.push(info.name());
             try {
@@ -353,6 +358,74 @@ public final class ShoppingPlanner {
         }
 
         // -------------------------------------------------------------- choosing a way
+
+        /** A way that only brings as much as there is. */
+        private final class Limited {
+            final ResourceInfo way;
+            final double cost;
+            int left;
+
+            Limited(ResourceInfo way, Finder.Found found) {
+                this.way = way;
+                cost = found.cost();
+                left = found.amount();
+            }
+
+            double cost(int count) {
+                return cost + WayCosts.work(way.kind(), count, 1);
+            }
+        }
+
+        private List<Limited> limited(ResourceInfo info) {
+            return limited.computeIfAbsent(info.name(), name -> {
+                List<Limited> result = new ArrayList<>();
+                for (Kind kind : new Kind[]{Kind.DROP, Kind.CONTAINER}) {
+                    ResourceInfo way = new ResourceInfo(name, info.items(), kind, 0, null, Map.of(), List.of(), null);
+                    if (!choices.isBlocked(way)) finder.find(way).ifPresent(found -> result.add(new Limited(way, found)));
+                }
+                return result;
+            });
+        }
+
+        /**
+         * What lies around or is in a chest, as far as it costs less than it saves: two of three iron ingots don't save the trip.
+         *
+         * @return how many are still missing
+         */
+        private int takeWhatIsThere(ResourceInfo info, int count) {
+            while (count > 0) {
+                Limited best = null;
+                double gain = 0;
+                for (Limited there : limited(info)) {
+                    int now = Math.min(there.left, count);
+                    if (now <= 0) continue;
+                    double saved = priceOfRest(info, count) - priceOfRest(info, count - now);
+                    // Neither can be had in another way.
+                    if (Double.isNaN(saved)) saved = Double.POSITIVE_INFINITY;
+                    if (saved - there.cost(now) <= gain && best != null || saved <= there.cost(now)) continue;
+                    best = there;
+                    gain = saved - there.cost(now);
+                }
+                if (best == null) return count;
+                int now = Math.min(best.left, count);
+                best.left -= now;
+                count -= now;
+                steps.add(new Step(best.way.kind(), info.name(), null, info.key(), now, Map.of(), 0, Set.of(), null, false, null));
+                add(info.key(), info.items(), now);
+            }
+            return 0;
+        }
+
+        /** With the unlimited ways. */
+        private double priceOfRest(ResourceInfo info, int count) {
+            if (count <= 0) return 0;
+            estimates = 0;
+            prices.clear();
+            circleTo = Integer.MAX_VALUE;
+            double best = Double.POSITIVE_INFINITY;
+            for (ResourceInfo way : ways(info)) best = Math.min(best, offer(way, count).cost());
+            return best;
+        }
 
         private ResourceInfo cheapest(ResourceInfo info, int count) {
             List<ResourceInfo> ways = ways(info);
@@ -445,6 +518,7 @@ public final class ShoppingPlanner {
             circleTo = Integer.MAX_VALUE;
             double best = Double.POSITIVE_INFINITY;
             for (ResourceInfo way : ways(info)) best = Math.min(best, offer(way, count).cost());
+            for (Limited there : limited(info)) if (there.left >= count) best = Math.min(best, there.cost(count));
             // Circles inside of it don't matter.
             if (circleTo >= place && estimates <= MAX_ESTIMATES) prices.put(key, best);
             circleTo = Math.min(outside, circleTo);

@@ -50,6 +50,28 @@ public class EntityTracker extends Tracker {
     private final HashMap<PlayerEntity, List<Entity>> entitiesCollidingWithPlayerAccumulator = new HashMap<>();
     private final HashMap<PlayerEntity, HashSet<Entity>> entitiesCollidingWithPlayer = new HashMap<>();
 
+    private final OwnDrops<Item> ownDrops = new OwnDrops<>();
+
+    /** The bot throws this away. */
+    public void noteOwnDrop(Item item) {
+        Vec3d pos = mod.getPlayer().getPos();
+        ownDrops.add(item, pos.x, pos.y, pos.z, WorldHelper.getTicks());
+    }
+
+    /** What lies around and can be reached, without what the bot has just thrown away. */
+    public List<ItemEntity> getOfferedDrops(Item... items) {
+        ensureUpdated();
+        List<ItemEntity> result = new ArrayList<>();
+        for (Item item : items) {
+            for (ItemEntity drop : itemDropLocations.getOrDefault(item, List.of())) {
+                if (drop.isAlive() && isEntityReachable(drop) && !ownDrops.contains(item, drop.getX(), drop.getY(), drop.getZ(), WorldHelper.getTicks())) {
+                    result.add(drop);
+                }
+            }
+        }
+        return result;
+    }
+
     public EntityTracker(TrackerManager manager) {
         super(manager);
 

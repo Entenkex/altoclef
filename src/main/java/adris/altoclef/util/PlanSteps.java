@@ -6,6 +6,7 @@ import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
 import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
+import adris.altoclef.tasks.L2_Processes.mining.PickupProcess;
 import adris.altoclef.tasks.L3_Goals.resources.CollectCropTask;
 import adris.altoclef.tasksystem.Task;
 import net.minecraft.block.Block;
@@ -41,6 +42,7 @@ public final class PlanSteps {
             return Optional.of(new MineProcess(blocks, new ItemTarget[]{new ItemTarget(items, total)}, MiningRequirement.values()[step.tier()],
                     step.dimension() == null ? null : Dimension.valueOf(step.dimension())));
         }
+        if (step.kind() == ResourceInfo.Kind.DROP) return Optional.of(new PickupProcess(new ItemTarget(items, total)));
         if (step.kind() == ResourceInfo.Kind.CROP) {
             Block[] crops = TaskCatalogue.cropBlocks(step.name());
             Item[] seeds = TaskCatalogue.cropSeeds(step.name());

@@ -28,6 +28,8 @@ final class WayCosts {
             case SMITH -> 60.0 * count;
             case MINE, CROP -> 25.0 * count;
             case SHEAR -> 40.0 * count;
+            case DROP -> 10 + 2.0 * count;
+            case CONTAINER -> 60 + 0.5 * count;
             case MOB -> 120.0 * count;
             case OTHER -> 200.0 * count;
             case UNKNOWN -> Double.POSITIVE_INFINITY;

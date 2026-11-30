@@ -49,12 +49,12 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
 
         /** Leads away (ore, mobs, ...), not just to the next tree or stone. */
         public boolean isTrip() {
-            return !kind.fromRecipe() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
+            return !kind.fromRecipe() && !kind.isLimited() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
         }
 
         /** Found in the world, uses nothing up. */
         boolean collects() {
-            return kind == ResourceInfo.Kind.MINE && uses.isEmpty() && station == null;
+            return (kind == ResourceInfo.Kind.MINE || kind.isLimited()) && uses.isEmpty() && station == null;
         }
 
         Step withCount(int count) {

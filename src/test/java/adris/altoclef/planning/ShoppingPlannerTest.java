@@ -769,6 +769,41 @@ class ShoppingPlannerTest {
     }
 
     @Test
+    void whatLiesThereIsTakenAndTheRestMade() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(200, 20), "planks:DROP", new Finder.Found(10, 2));
+        ShoppingPlan plan = priced(Map.of(), Set.of(), world, goal("planks", 5)).plan();
+        assertEquals(List.of("planks", "log", "planks"), names(plan));
+        assertEquals(Kind.DROP, plan.steps().get(0).kind());
+        assertEquals(2, plan.steps().get(0).count());
+        // enough for all of it
+        assertEquals(List.of("planks"), names(priced(Map.of(), Set.of(), Map.of("planks:DROP", new Finder.Found(10, 8)), goal("planks", 5)).plan()));
+    }
+
+    @Test
+    void whatDoesNotSaveAnythingStaysThere() {
+        // one of three ores: the trip is the same
+        Map<String, Finder.Found> world = Map.of("raw_iron:MINE", new Finder.Found(300, 10), "raw_iron:CONTAINER", new Finder.Found(250, 1));
+        assertEquals(List.of(Kind.MINE), priced(inventory("stone_pickaxe", 1), Set.of(), world, goal("raw_iron", 3)).plan().steps().stream().map(Step::kind).toList());
+        Map<String, Finder.Found> ingots = Map.of("raw_iron:MINE", new Finder.Found(300, 10), "iron_ingot:CONTAINER", new Finder.Found(30, 2));
+        ShoppingPlan bucket = priced(inventory("stone_pickaxe", 1, "coal", 1), Set.of("minecraft:furnace", "minecraft:crafting_table"), ingots, goal("bucket", 1)).plan();
+        assertEquals(1, bucket.raw().get("raw_iron"));
+    }
+
+    @Test
+    void whatIsThereIsPlannedOnlyOnce() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(50, 20), "stick:DROP", new Finder.Found(10, 2));
+        ShoppingPlan plan = priced(Map.of(), TABLE, world, goal("wooden_pickaxe", 1), goal("stick", 2)).plan();
+        assertEquals(2, plan.steps().stream().filter(step -> step.kind() == Kind.DROP).mapToInt(Step::count).sum());
+        assertTrue(plan.isComplete());
+    }
+
+    @Test
+    void thePickaxeLiesWhereYouDied() {
+        ShoppingPlan plan = priced(Map.of(), Set.of(), Map.of("iron_pickaxe:DROP", new Finder.Found(400, 1), "diamond:MINE", new Finder.Found(500, 4)), goal("diamond", 1)).plan();
+        assertEquals(List.of("iron_pickaxe", "diamond"), names(plan));
+    }
+
+    @Test
     void aBlockedWayIsNotTaken() {
         WayChoices choices = new WayChoices();
         Finder finder = way -> way.name().equals("hay_block") ? Optional.of(new Finder.Found(100, 10)) : Optional.empty();

@@ -33,6 +33,10 @@ public record ResourceInfo(String name, Set<String> items, Kind kind, int tier, 
         /** Smithing table, {@link #inputs}. */
         SMITH,
         MINE, SHEAR, MOB, CROP,
+        /** Lies around. Only as much as there is, like {@link #CONTAINER}. */
+        DROP,
+        /** In a chest. */
+        CONTAINER,
         /** Its own task knows how (trading, fluids, searching, ...). */
         OTHER,
         /** Nothing known that gets it, see {@link ShoppingPlan#problems()}. */
@@ -40,6 +44,11 @@ public record ResourceInfo(String name, Set<String> items, Kind kind, int tier, 
 
         public boolean fromRecipe() {
             return this == CRAFT || this == SMELT;
+        }
+
+        /** Only as much as is known, there is no searching for it. */
+        public boolean isLimited() {
+            return this == DROP || this == CONTAINER;
         }
     }
 

@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P4 are built (4.1 to 4.7). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P4 and P5-1 are built (4.1 to 4.8). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -194,6 +194,12 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   "any ..." recipes are split without it. Nothing to keep: as before.
 - With something to keep the recipe book isn't applicable (the server would take it), so by hand.
 - By hand a slot gets one kind only (mixed planks don't stack).
+
+### 4.8 P5-1: partial amounts, drops (built, not seen in game)
+- **Limited ways** (`Kind.DROP`, `CONTAINER`): for every item, only as much as there is. The planner takes them first, as far as they cost less than they save (price of all minus
+  price of the rest: one of three ores doesn't save the trip). What is planned counts as gone in the same plan; also the cheapest way inside an estimate if it covers all.
+- `PickupProcess`: until there is enough or nothing more lies there. `OwnDrops`: what the bot threw away itself isn't offered for a minute within 6 blocks.
+- The `FinderCache` doesn't keep them. Detours include them.
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

@@ -41,6 +41,8 @@ public final class FinderCache implements Finder {
 
     @Override
     public Optional<Found> find(ResourceInfo way) {
+        // Cheap, and gone the moment it is taken.
+        if (way.kind().isLimited()) return finder.find(way);
         Answer answer = answers.get(way);
         if (answer != null && (!isOld(answer) || renewals-- <= 0)) return answer.found();
         answer = new Answer(finder.find(way), now, x, y, z);
