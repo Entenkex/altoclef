@@ -10,6 +10,7 @@ import adris.altoclef.planning.StationCosts;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
+import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
@@ -73,6 +74,10 @@ public final class ShoppingPlans {
             return drops.stream().mapToDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos())).min().stream().boxed().findFirst()
                     .map(cost -> new Finder.Found(cost, drops.stream().mapToInt(drop -> drop.getStack().getCount()).sum()));
         }
+        if (way.kind() == ResourceInfo.Kind.CONTAINER) {
+            Item[] items = items(way);
+            return Containers.nearestWith(mod, items).map(container -> new Finder.Found(Containers.cost(mod, container.getBlockPos()), container.getItemCount(items)));
+        }
         Block[] blocks = switch (way.kind()) {
             case MINE -> TaskCatalogue.minedBlocks(way.name());
             case CROP -> TaskCatalogue.cropBlocks(way.name());
@@ -109,6 +114,9 @@ public final class ShoppingPlans {
             Vec3d player = mod.getPlayer().getPos();
             return mod.getEntityTracker().getOfferedDrops(PlanSteps.items(step.key())).stream()
                     .min(Comparator.comparingDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos()))).map(Entity::getBlockPos);
+        }
+        if (step.kind() == ResourceInfo.Kind.CONTAINER) {
+            return Containers.nearestWith(mod, PlanSteps.items(step.key())).map(ContainerCache::getBlockPos);
         }
         Block[] blocks = step.kind() == ResourceInfo.Kind.MINE ? TaskCatalogue.minedBlocks(step.name()) : TaskCatalogue.blocksToMine(step.name());
         if (blocks.length == 0) return Optional.empty();

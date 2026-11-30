@@ -15,6 +15,7 @@ import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
+import adris.altoclef.tasks.L2_Processes.container.LookIntoContainerTask;
 import adris.altoclef.tasks.L2_Processes.construction.TakeBlockAlongTask;
 import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.FailReason;
@@ -24,6 +25,7 @@ import adris.altoclef.tasksystem.requirements.ToolRequirement;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.CatalogueRequirements;
+import adris.altoclef.util.Containers;
 import adris.altoclef.util.PlanSteps;
 import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.util.MiningRequirement;
@@ -110,9 +112,14 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Blocks a detour was made for, each one once. */
     private final Set<BlockPos> detours = new HashSet<>();
     private boolean onDetour;
+    private static final int MAX_LOOK_TICKS = 300;
+    private final Set<BlockPos> lookedInto = new HashSet<>();
+    private Task look;
+    private long lookUntil;
     private CompletableFuture<PathEstimate.Result> detourSearch;
     private BlockPos detourPos;
     private String detourName;
+    private ResourceInfo.Kind detourKind;
     private ShoppingPlan.Step interrupted;
     private long nextDetour;
     private long stepStarted;
@@ -159,7 +166,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
      */
     @Override
     public boolean collect(Task asking, Requirement requirement) {
-        if (fallback != null || takeAlong != null || stepTask == null || refused.contains(requirement)) return false;
+        if (fallback != null || takeAlong != null || look != null || stepTask == null || refused.contains(requirement)) return false;
         // What is in the furnace isn't in the inventory, such a step can't be left.
         ResourceInfo.Kind kind = progress.active().map(ShoppingPlan.Step::kind).orElse(null);
         if (kind == null || kind == ResourceInfo.Kind.SMELT || kind == ResourceInfo.Kind.SMITH) return false;
@@ -278,6 +285,14 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             handleMissing();
             if (fallback != null) return fallback;
         }
+        if (look != null) {
+            if (!look.isFinished() && ticks < lookUntil) {
+                setDebugState("Looking into a chest");
+                return look;
+            }
+            look = null;
+            nextPlan = 0;
+        }
         boolean detourTooLong = onDetour && ticks - stepStarted > MAX_DETOUR_TICKS;
         boolean finished = stepTask != null && (stepTask.isFinished() || detourTooLong);
         if (stepTask == null || finished || (ticks >= nextPlan && inventorySettled())) {
@@ -328,6 +343,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
                 return null;
             } else if (ticks >= nextDetour) {
                 nextDetour = ticks + DETOUR_TICKS;
+                if (lookIntoChest(mod)) return look;
                 detour(mod);
             }
         }
@@ -339,6 +355,20 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         return ShoppingPlans.nearest(mod, step)
                 .map(pos -> DoStuffInContainerTask.walkCost(mod.getPlayer().getPos(), WorldHelper.toVec3d(pos)))
                 .orElse(Double.POSITIVE_INFINITY);
+    }
+
+    /** A chest close by nobody has looked into: each one once, while something is collected. */
+    private boolean lookIntoChest(AltoClef mod) {
+        ResourceInfo.Kind running = progress.active().map(ShoppingPlan.Step::kind).orElse(null);
+        if (onDetour || running != ResourceInfo.Kind.MINE && running != ResourceInfo.Kind.DROP) return false;
+        Optional<BlockPos> chest = Containers.nearestUnknown(mod, CollectOrder.DETOUR, lookedInto);
+        if (chest.isEmpty()) return false;
+        BlockPos pos = chest.get().toImmutable();
+        lookedInto.add(pos);
+        look = new LookIntoContainerTask(pos);
+        lookUntil = ticks + MAX_LOOK_TICKS;
+        Diagnostics.note("look_into", "Looking into the chest at " + pos.toShortString(), Map.of("pos", pos.toShortString()));
+        return true;
     }
 
     /** Coal beside the iron: take it now, as much as is there, then go on with the iron. */
@@ -355,17 +385,20 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             return;
         }
         List<ShoppingPlan.Step> ready = ShoppingPlans.readyToCollect(mod, plan, stations).stream()
+                // What drops from the running step is picked up by it.
+                .filter(step -> !step.key().equals(running.key()))
                 .filter(step -> ShoppingPlans.nearest(mod, step).map(pos -> !detours.contains(pos)).orElse(false)).toList();
         Optional<ShoppingPlan.Step> detour = CollectOrder.detour(ready, running, step -> distance(mod, step));
         if (detour.isEmpty()) return;
         detourPos = ShoppingPlans.nearest(mod, detour.get()).orElseThrow().toImmutable();
         detourName = detour.get().name();
+        detourKind = detour.get().kind();
         detours.add(detourPos);
         detourSearch = PathEstimate.find(mod, List.of(detourPos), detourPos);
     }
 
     private void startDetour(AltoClef mod, ShoppingPlan.Step running) {
-        Optional<ShoppingPlan.Step> step = plan.steps().stream().filter(s -> s.name().equals(detourName)).findFirst();
+        Optional<ShoppingPlan.Step> step = plan.steps().stream().filter(s -> s.name().equals(detourName) && s.kind() == detourKind).findFirst();
         if (step.isEmpty()) return;
         // Only what is right there, not the whole amount from somewhere else.
         long there = step.get().kind().isLimited() ? step.get().count() : mod.getBlockScanner().getKnownLocations(TaskCatalogue.minedBlocks(detourName)).stream()
@@ -496,6 +529,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     @Override
     protected void onChildFailed(Task child, Failure childFailure) {
         if (child == takeAlong) takeAlong = null;
+        else if (child == look) look = null;
         else if (fallback == null && child == stepTask) stepFailed(childFailure);
         else super.onChildFailed(child, childFailure);
     }

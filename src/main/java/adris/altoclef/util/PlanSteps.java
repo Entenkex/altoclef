@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
+import adris.altoclef.tasks.L2_Processes.container.TakeProcess;
 import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
 import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
 import adris.altoclef.tasks.L2_Processes.mining.PickupProcess;
@@ -43,6 +44,9 @@ public final class PlanSteps {
                     step.dimension() == null ? null : Dimension.valueOf(step.dimension())));
         }
         if (step.kind() == ResourceInfo.Kind.DROP) return Optional.of(new PickupProcess(new ItemTarget(items, total)));
+        if (step.kind() == ResourceInfo.Kind.CONTAINER) {
+            return Containers.nearestWith(mod, items).map(container -> new TakeProcess(container.getBlockPos(), new ItemTarget(items, total)));
+        }
         if (step.kind() == ResourceInfo.Kind.CROP) {
             Block[] crops = TaskCatalogue.cropBlocks(step.name());
             Item[] seeds = TaskCatalogue.cropSeeds(step.name());

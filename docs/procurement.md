@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P4 and P5-1 are built (4.1 to 4.8). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P4, P5-1 and P5-2 are built (4.1 to 4.9). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -195,11 +195,19 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
 - With something to keep the recipe book isn't applicable (the server would take it), so by hand.
 - By hand a slot gets one kind only (mixed planks don't stack).
 
-### 4.8 P5-1: partial amounts, drops (built, not seen in game)
+### 4.8 P5-1: partial amounts, drops (short check in game 2026-12-01 00:04)
 - **Limited ways** (`Kind.DROP`, `CONTAINER`): for every item, only as much as there is. The planner takes them first, as far as they cost less than they save (price of all minus
   price of the rest: one of three ores doesn't save the trip). What is planned counts as gone in the same plan; also the cheapest way inside an estimate if it covers all.
 - `PickupProcess`: until there is enough or nothing more lies there. `OwnDrops`: what the bot threw away itself isn't offered for a minute within 6 blocks.
 - The `FinderCache` doesn't keep them. Detours include them.
+
+### 4.9 P5-2: chests (short check in game 2026-12-01 00:04 and 00:08)
+- `util/Containers`: chests, shulkers, barrels with known content in this dimension, not in `areasToProtect`, reachable. Furnaces are left out until P6.
+- `TakeProcess`: the nearest one, exact amount (part of a stack one by one, the rest goes back), closes with an empty cursor. `OpenContainerTask` fails after 30 s.
+- **Looks into chests close by** (user): nobody has opened it, walking cost up to 30 (about 8 blocks), each once, while something is mined or picked up.
+  Log: `look_into`.
+- Runs: 4 planks picked up instead of a tree; 2 ingots from the chest, 1 iron mined and smelted; a look into a chest at the trees (44 ticks) found the coal, so no pickaxe was made.
+  Planning 0.7 ms on average, 3.7 ms at most. Fixed: a detour for a drop started the mining step of the same name instead.
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
