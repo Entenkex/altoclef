@@ -191,6 +191,19 @@ public final class RegistryCrafting {
                 : new ItemTarget(target.getMatches(), count));
     }
 
+    /** What to collect before any of the outputs can be made {@code count} times more, as a total; empty if it is all there. */
+    public static Optional<ItemTarget> missingForAny(AltoClef mod, Item[] outputs, int count) {
+        Set<String> ids = new TreeSet<>();
+        for (Item output : outputs) ids.add(MinecraftItemIds.id(output));
+        List<Recipe> variants = VariantFamily.sameLayout(mod.getRecipeRegistryTracker().getRegistry(), ids, Station.CRAFTING);
+        if (variants.isEmpty()) return Optional.empty();
+        Map<String, Integer> inventory = inventoryAndGrid(mod);
+        return VariantSplit.missing(variants, variants.get(0).craftsFor(count), inventory).entrySet().stream().findFirst().flatMap(missing -> {
+            int there = missing.getKey().items().stream().mapToInt(item -> inventory.getOrDefault(item, 0)).sum();
+            return anyOf(missing.getKey().items(), there + missing.getValue());
+        });
+    }
+
     /** How to collect what may be any of {@code items} in a recipe. */
     public static Optional<ItemTarget> oneOf(Set<String> items, int count) {
         return resolver().resolve(new Ingredient(items, "")).flatMap(RegistryCrafting::toItemTarget).map(target -> target.isCatalogueItem()

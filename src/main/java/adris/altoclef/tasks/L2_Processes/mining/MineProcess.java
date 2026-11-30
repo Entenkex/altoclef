@@ -6,6 +6,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.mining.MineTargets;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.blockpos.BlockPosVer;
+import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.tasks.L1_Actions.AbstractDoToClosestObjectTask;
 import adris.altoclef.tasks.L1_Actions.construction.DestroyBlockTask;
 import adris.altoclef.tasks.L1_Actions.movement.PickupDroppedItemTask;
@@ -264,6 +265,10 @@ public class MineProcess extends AbstractDoToClosestObjectTask<Object> {
         // We're mining, so don't throw away pickaxes.
         behaviour.addProtectedItems(Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE);
         behaviour.addProtectedItems(ItemTarget.getMatches(_targets));
+        // It is what the clusters grow on.
+        if (Arrays.asList(_blocks).contains(Blocks.AMETHYST_CLUSTER)) {
+            behaviour.avoidBlockBreaking(pos -> AltoClef.getInstance().getWorld().getBlockState(pos).getBlock() == Blocks.BUDDING_AMETHYST);
+        }
         progressChecker.reset();
         resetSearch();
         miningPos = null;

@@ -50,13 +50,13 @@ public class CollectMagmaCreamTask extends ResourceTask {
             case NETHER -> {
                 if (mod.getEntityTracker().entityFound(MagmaCubeEntity.class)) {
                     setDebugState("Killing Magma cube");
-                    return new KillAndLootTask(MagmaCubeEntity.class, new ItemTarget(Items.MAGMA_CREAM));
+                    return new KillAndLootTask(MagmaCubeEntity.class, new ItemTarget(Items.MAGMA_CREAM, count));
                 }
                 int currentBlazePowderPotential = mod.getItemStorage().getItemCount(Items.BLAZE_POWDER) + mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
                 if (neededCream > currentBlazePowderPotential) {
                     // Kill blazes as no magma cube was found.
                     setDebugState("Getting blaze powder");
-                    return TaskCatalogue.getItemTask(Items.BLAZE_POWDER, neededCream - currentCream);
+                    return TaskCatalogue.getItemTask(Items.BLAZE_POWDER, neededCream - mod.getItemStorage().getItemCount(Items.BLAZE_ROD));
                 }
                 setDebugState("Going back to overworld to kill slimes, we have enough blaze powder and no nearby magma cubes.");
                 return new DefaultGoToDimensionTask(Dimension.OVERWORLD);
@@ -65,7 +65,7 @@ public class CollectMagmaCreamTask extends ResourceTask {
                 int currentSlime = mod.getItemStorage().getItemCount(Items.SLIME_BALL);
                 if (neededCream > currentSlime) {
                     setDebugState("Getting slime balls");
-                    return TaskCatalogue.getItemTask(Items.SLIME_BALL, neededCream - currentCream);
+                    return TaskCatalogue.getItemTask(Items.SLIME_BALL, neededCream);
                 }
                 setDebugState("Going to nether to get blaze powder and/or kill magma cubes");
                 return new DefaultGoToDimensionTask(Dimension.NETHER);

@@ -63,7 +63,7 @@ public class CollectStrippedLogTask extends ResourceTask {
             Optional<BlockPos> strippedLogBlockPos = mod.getBlockScanner().getNearestBlock(ItemHelper.itemsToBlocks(_strippedLogs));
             if (strippedLogBlockPos.isPresent()) {
                 setDebugState("Getting stripped log");
-                return new MineAndCollectTask(new ItemTarget(_strippedLogs), ItemHelper.itemsToBlocks(_strippedLogs), MiningRequirement.HAND);
+                return new MineAndCollectTask(new ItemTarget(_strippedLogs, _targetCount), ItemHelper.itemsToBlocks(_strippedLogs), MiningRequirement.HAND);
             }
         }
         Optional<BlockPos> strippableLogBlockPos = mod.getBlockScanner().getNearestBlock(ItemHelper.itemsToBlocks(_strippableLogs));

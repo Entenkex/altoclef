@@ -27,8 +27,6 @@ import java.util.Set;
 @TaskLayer(Layer.L3)
 public class CraftVariantTask extends ResourceTask {
 
-    private static final int AS_MUCH_AS_NEEDED = 999999;
-
     private final ItemTarget target;
     private VariantFamily family;
     private int recipesVersion = -1;
@@ -71,7 +69,7 @@ public class CraftVariantTask extends ResourceTask {
             case DONE -> null;
             case COLLECT -> {
                 setDebugState("Collecting material");
-                Optional<ItemTarget> material = RegistryCrafting.anyOf(family.materials(), AS_MUCH_AS_NEEDED);
+                Optional<ItemTarget> material = RegistryCrafting.anyOf(family.materials(), choice.count());
                 if (material.isEmpty()) fail(FailReason.NOT_POSSIBLE, "can't collect any of " + family.materials());
                 yield material.map(TaskCatalogue::getItemTask).orElse(null);
             }

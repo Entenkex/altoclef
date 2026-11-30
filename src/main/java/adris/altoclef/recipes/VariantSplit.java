@@ -1,9 +1,13 @@
 package adris.altoclef.recipes;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * "Any planks", "any bed": which of the recipes how often, so that what is there is enough. Does not depend on Minecraft.
@@ -42,6 +46,19 @@ public final class VariantSplit {
             result.merge(first, missing, Integer::sum);
         }
         return result;
+    }
+
+    /** What is missing for so many crafts of any of the recipes, the cells taken together (any log, any wool). */
+    public static Map<CraftNeeds.Group<String>, Integer> missing(Collection<Recipe> recipes, int crafts, Map<String, Integer> stock) {
+        List<Set<String>> cells = new ArrayList<>();
+        for (Recipe recipe : recipes) {
+            List<Ingredient> ingredients = recipe.shape().ingredients();
+            for (int i = 0; i < ingredients.size(); i++) {
+                if (cells.size() <= i) cells.add(new TreeSet<>());
+                cells.get(i).addAll(ingredients.get(i).items());
+            }
+        }
+        return CraftNeeds.of(cells).take(crafts, new HashMap<>(stock));
     }
 
     /** Nothing can be made: the one with the most of its ingredients. */

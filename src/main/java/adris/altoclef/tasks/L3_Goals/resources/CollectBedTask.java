@@ -31,7 +31,7 @@ public class CollectBedTask extends CraftVariantTask {
         boolean bedNearby = mod.getBlockScanner().getNearestWithinRange(mod.getPlayer().getPos(), NEARBY_BED_RANGE, BEDS).isPresent();
         if (bedNearby || (!hasWoolForABed(mod) && mod.getBlockScanner().anyFound(BEDS))) {
             // Failure + blacklisting is encapsulated within THIS task
-            return new MineAndCollectTask(new ItemTarget(ItemHelper.BED, 1), BEDS, MiningRequirement.HAND);
+            return new MineAndCollectTask(itemTargets[0], BEDS, MiningRequirement.HAND);
         }
         return super.onResourceTick(mod);
     }

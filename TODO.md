@@ -512,6 +512,10 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
 - [ ] **Stands 100 ticks before a table it can't click** (run 2026-11-30 23:18, ticks 1321–1422): `InteractWithBlockTask` at a table about 5 blocks above, then "Move away"
       and it works at once.
 - [ ] **Mob defense keeps control without a task for 100 ticks** (same run, 2492–2592, dump t2592): "dodge_projectiles", lingering, nothing done, HP 9.2, the user task waits.
+- [ ] **Stands for 88 s above logs it can't reach** (run 2026-11-30 23:31, `@get planks 5`, 143 s in all; ticks 778–2532). Shown: only logs at y 3 and -9 were known, the bot stood at
+      y 67–70 right above them (611, 728 and 415 ticks, "Getting to block"), until each was given up; then trees at 130 blocks were taken at once.
+      `MineTargets` found no way (`currentTicks` -1 at 2544), but with one kind of candidate there was nothing to change to. Guess: no pickaxe and no blocks, and
+      `progressChecker` is reset as long as Baritone is "pathing".
 - [ ] **A log too few** (same run, 656–800): without the list the table takes the planks collected for the pickaxe, another log has to be fetched. Goes with P4 (the plan
       counts the table).
 - [ ] **Containers are never used to get items** (code): `ResourceTask.allowContainers` is false and nobody sets it true, so the "container" strategy is dead.

@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P2 are built (4.1 to 4.4). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P3 are built (4.1 to 4.5). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -166,6 +166,16 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   blocked ways, "any ..." recipes with several kinds.
 - Log: `way_choice` (with the offers that lost), `plan_step_failed`, `plan_time` once a minute (average and slowest plan).
 - Missing: lying items that match a step's result are only picked up by the mining process and for the goal (drops: P5).
+
+### 4.5 P3: collecting tasks → data (short check in game 2026-11-30 23:31)
+- **`ObtainTask`** (L3): gets a catalogue entry in the cheapest of its ways, the last step of a plan for it; what that needs is a requirement of the process. Used wherever the
+  catalogue is asked without a shopping list (`@gamer`, requirements). Goes with P4 (the planner itself is asked). A new entry: `obtained(name, item)` + `plannedAs` / `alsoMined` / `growsAs`.
+- `util/PlanSteps`: step → process, shared with `ShoppingListTask`; now also crops (`replantedWith`).
+- Gone (12): planks, sticks, sandstone, red sandstone, coarse dirt, amethyst, dripstone, nether bricks, hay, wheat, wheat seeds, "block by one" (cobblestone,
+  deepslate, end stone). Dropped on purpose: sticks from dead bushes, seeds from wheat fields (now only grass).
+- Amounts: `CraftVariantTask` asks for what is missing for the best variant; wool, stripped logs, beds, magma cream and nuggets fixed. `CraftVariantTask` goes with P4,
+  gold and iron ingots with P6.
+- **`AmountsTest`** keeps open-ended and missing amounts out of `L3_Goals/resources`; 2 known (`CollectFoodTask`, P5b).
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

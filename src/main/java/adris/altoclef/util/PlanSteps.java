@@ -1,0 +1,53 @@
+package adris.altoclef.util;
+
+import adris.altoclef.AltoClef;
+import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.ResourceInfo;
+import adris.altoclef.planning.ShoppingPlan;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
+import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
+import adris.altoclef.tasks.L3_Goals.resources.CollectCropTask;
+import adris.altoclef.tasksystem.Task;
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+
+import java.util.List;
+import java.util.Optional;
+
+/** The task that carries out a step of a plan (docs/procurement.md). */
+public final class PlanSteps {
+
+    private PlanSteps() {
+    }
+
+    /** The items a step brings. */
+    public static Item[] items(String key) {
+        if (key.startsWith("@")) return TaskCatalogue.getItemMatches(key.substring(1));
+        return MinecraftItemIds.item(key).map(item -> new Item[]{item}).orElse(new Item[0]);
+    }
+
+    /**
+     * @param total how many there should be in the inventory afterwards
+     * @return empty if only its catalogue task knows how (obsidian, mobs, ...)
+     */
+    public static Optional<Task> task(AltoClef mod, ShoppingPlan.Step step, int total) {
+        Item[] items = items(step.key());
+        if (items.length == 0) return Optional.empty();
+        if (step.kind() == ResourceInfo.Kind.MINE && step.uses().isEmpty() && step.tools().isEmpty()) {
+            Block[] blocks = TaskCatalogue.minedBlocks(step.name());
+            if (blocks.length == 0) return Optional.empty();
+            return Optional.of(new MineProcess(blocks, new ItemTarget[]{new ItemTarget(items, total)}, MiningRequirement.values()[step.tier()],
+                    step.dimension() == null ? null : Dimension.valueOf(step.dimension())));
+        }
+        if (step.kind() == ResourceInfo.Kind.CROP) {
+            Block[] crops = TaskCatalogue.cropBlocks(step.name());
+            Item[] seeds = TaskCatalogue.cropSeeds(step.name());
+            if (crops.length > 0 && seeds.length > 0) return Optional.of(new CollectCropTask(new ItemTarget(items, total), crops, seeds));
+        }
+        if (step.kind() == ResourceInfo.Kind.CRAFT && step.recipe() != null) {
+            List<CraftTarget> crafts = RegistryCrafting.craftTargets(mod, items, step.recipe(), step.count());
+            if (!crafts.isEmpty()) return Optional.of(new CraftProcess(crafts));
+        }
+        return Optional.empty();
+    }
+}

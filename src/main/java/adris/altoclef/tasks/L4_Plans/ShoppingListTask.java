@@ -14,16 +14,12 @@ import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.planning.WayChoices;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
-import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.tasks.L2_Processes.construction.TakeBlockAlongTask;
 import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
-import adris.altoclef.util.CraftTarget;
-import adris.altoclef.util.Dimension;
-import adris.altoclef.util.RegistryCrafting;
+import adris.altoclef.util.PlanSteps;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.MinecraftItemIds;
 import adris.altoclef.util.ShoppingPlans;
@@ -181,15 +177,10 @@ public class ShoppingListTask extends ResourceTask {
             keys.addAll(step.uses().keySet());
         }
         for (String key : keys) {
-            for (Item item : itemsOf(key)) {
+            for (Item item : PlanSteps.items(key)) {
                 if (!mod.getModSettings().isThrowaway(item)) mod.getBehaviour().addProtectedItems(item);
             }
         }
-    }
-
-    private static Item[] itemsOf(String key) {
-        if (key.startsWith("@")) return TaskCatalogue.getItemMatches(key.substring(1));
-        return MinecraftItemIds.item(key).map(item -> new Item[]{item}).orElse(new Item[0]);
     }
 
     @Override
@@ -385,8 +376,8 @@ public class ShoppingListTask extends ResourceTask {
     private void startStep(AltoClef mod) {
         stepStarted = ticks;
         ShoppingPlan.Step step = progress.active().orElseThrow();
-        int have = mod.getItemStorage().getItemCountInventoryOnly(itemsOf(step.key()));
-        stepTask = taskFor(mod, step, have + step.count());
+        int have = mod.getItemStorage().getItemCountInventoryOnly(PlanSteps.items(step.key()));
+        stepTask = PlanSteps.task(mod, step, have + step.count()).orElseGet(() -> TaskCatalogue.getItemTask(step.name(), have + step.count()));
         if (stepTask == null) {
             giveUp("no task for " + step.name());
             return;
@@ -404,24 +395,6 @@ public class ShoppingListTask extends ResourceTask {
         fields.put("remaining", plan.steps().size() - 1);
         fields.put("toCollect", plan.raw());
         Diagnostics.note("plan_step", "Plan: " + text, fields);
-    }
-
-    /** Mining and crafting by their process, all other ways by the catalogue task. */
-    private static Task taskFor(AltoClef mod, ShoppingPlan.Step step, int total) {
-        Item[] items = itemsOf(step.key());
-        if (step.kind() == ResourceInfo.Kind.MINE && step.uses().isEmpty() && step.tools().isEmpty()) {
-            Block[] blocks = TaskCatalogue.minedBlocks(step.name());
-            // Without any its own task knows how (obsidian).
-            if (blocks.length > 0 && items.length > 0) {
-                return new MineProcess(blocks, new ItemTarget[]{new ItemTarget(items, total)}, MiningRequirement.values()[step.tier()],
-                        step.dimension() == null ? null : Dimension.valueOf(step.dimension()));
-            }
-        }
-        if (step.kind() == ResourceInfo.Kind.CRAFT && step.recipe() != null) {
-            List<CraftTarget> crafts = RegistryCrafting.craftTargets(mod, items, step.recipe(), step.count());
-            if (!crafts.isEmpty()) return new CraftProcess(crafts);
-        }
-        return TaskCatalogue.getItemTask(step.name(), total);
     }
 
     private Task giveUp(String why) {

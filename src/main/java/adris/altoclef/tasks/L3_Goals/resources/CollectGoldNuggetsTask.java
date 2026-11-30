@@ -46,7 +46,7 @@ public class CollectGoldNuggetsTask extends ResourceTask {
                 }
                 // Get gold ingots
                 int nuggiesStillNeeded = count - potentialNuggies;
-                return TaskCatalogue.getItemTask(Items.GOLD_INGOT, (int) Math.ceil((double) nuggiesStillNeeded / 9.0));
+                return TaskCatalogue.getItemTask(Items.GOLD_INGOT, mod.getItemStorage().getItemCount(Items.GOLD_INGOT) + (int) Math.ceil((double) nuggiesStillNeeded / 9.0));
             }
             case NETHER -> {
                 setDebugState("Mining nuggies");

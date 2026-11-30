@@ -10,7 +10,7 @@ import adris.altoclef.tasks.L1_Actions.entity.DoToClosestEntityTask;
 import adris.altoclef.tasks.L3_Goals.misc.EquipArmorTask;
 import adris.altoclef.tasks.L1_Actions.movement.GetToBlockTask;
 import adris.altoclef.tasks.L1_Actions.movement.PickupDroppedItemTask;
-import adris.altoclef.tasks.L3_Goals.resources.CollectBlockByOneTask;
+import adris.altoclef.tasks.L3_Goals.resources.MineAndCollectTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
@@ -24,6 +24,7 @@ import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -55,7 +56,7 @@ public class KillEnderDragonTask extends Task {
     private static final String[] DIAMOND_ARMORS = new String[]{"diamond_chestplate", "diamond_leggings", "diamond_helmet", "diamond_boots"};
     // Don't accidentally anger endermen lol
     private final TimerGame lookDownTimer = new TimerGame(0.5);
-    private final Task collectBuildMaterialsTask = new CollectBlockByOneTask.CollectEndStoneTask(100);
+    private final Task collectBuildMaterialsTask = new MineAndCollectTask(Items.END_STONE, 100, new Block[]{Blocks.END_STONE}, MiningRequirement.WOOD);
     private final PunkEnderDragonTask punkTask = new PunkEnderDragonTask();
     private BlockPos exitPortalTop;
 

@@ -79,6 +79,9 @@ class VariantFamilyTest {
         VariantFamily beds = family("bed", "white", "red", "blue");
         // two beds: one is not started before the other one is possible
         assertEquals(Action.COLLECT, beds.choose(inventory("white_wool", 5), 2, null).action());
+        // as many as are missing for the best one, not everything there is
+        assertEquals(6, beds.choose(inventory("white_wool", 5), 2, null).count());
+        assertEquals(5, beds.choose(inventory("white_wool", 2, "red_wool", 2), 1, null).count());
         assertEquals(Action.CRAFT, beds.choose(inventory("white_wool", 3, "red_wool", 3), 2, null).action());
         // what is there already counts, any colour
         assertEquals(Action.CRAFT, beds.choose(inventory("white_wool", 3, "blue_bed", 1), 2, null).action());

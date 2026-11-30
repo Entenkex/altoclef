@@ -46,4 +46,10 @@ class VariantSplitTest {
         assertEquals(2, VariantSplit.split(List.of(white, black), 2, stock).values().stream().mapToInt(n -> n).sum());
         assertEquals(Map.of(black, 1), VariantSplit.split(List.of(white, black), 1, Map.of("black_wool", 2, "white_wool", 1)));
     }
+
+    @Test
+    void missingOfAnyKind() {
+        assertEquals(Map.of(), VariantSplit.missing(List.of(OAK, BIRCH), 3, Map.of("oak_log", 1, "birch_log", 2)));
+        assertEquals(Map.of(new CraftNeeds.Group<>(Set.of("oak_log", "birch_log"), 1), 2), VariantSplit.missing(List.of(OAK, BIRCH), 3, Map.of("birch_log", 1)));
+    }
 }

@@ -69,7 +69,7 @@ public class CollectWoolTask extends ResourceTask {
         // If we find a wool block, break it.
         Block[] woolBlocks = ItemHelper.itemsToBlocks(_wools);
         if (mod.getBlockScanner().anyFound(woolBlocks)) {
-            return new MineAndCollectTask(new ItemTarget(_wools), woolBlocks, MiningRequirement.HAND);
+            return new MineAndCollectTask(new ItemTarget(_wools, _count), woolBlocks, MiningRequirement.HAND);
         }
 
         // If we have shears, right click nearest sheep
