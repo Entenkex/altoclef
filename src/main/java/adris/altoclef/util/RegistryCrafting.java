@@ -9,10 +9,10 @@ import adris.altoclef.recipes.IngredientResolver;
 import adris.altoclef.recipes.Recipe;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.recipes.Station;
-import adris.altoclef.tasks.CraftInInventoryTask;
-import adris.altoclef.tasks.ResourceTask;
-import adris.altoclef.tasks.container.CraftInTableTask;
-import adris.altoclef.tasks.container.SmeltInFurnaceTask;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftInInventoryTask;
+import adris.altoclef.tasks.L3_Goals.ResourceTask;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftInTableTask;
+import adris.altoclef.tasks.L2_Processes.smelting.SmeltInFurnaceTask;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 

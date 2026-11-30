@@ -5,7 +5,7 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.args.IntArg;
-import adris.altoclef.tasks.resources.CollectMeatTask;
+import adris.altoclef.tasks.L3_Goals.resources.CollectMeatTask;
 
 public class MeatCommand extends Command {
     public MeatCommand() throws CommandException {

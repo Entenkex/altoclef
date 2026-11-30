@@ -1,7 +1,7 @@
 package adris.altoclef.services;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.tasks.entity.AbstractKillEntityTask;
+import adris.altoclef.tasks.L1_Actions.entity.AbstractKillEntityTask;
 import adris.altoclef.tasksystem.TaskSource;
 import adris.altoclef.tasksystem.BackgroundService;
 import baritone.api.BaritoneAPI;

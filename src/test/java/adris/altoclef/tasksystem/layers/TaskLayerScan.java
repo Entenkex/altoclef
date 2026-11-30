@@ -77,6 +77,17 @@ final class TaskLayerScan {
                 .map(t -> t.file() + ":" + t.line() + " " + t.name()).toList();
     }
 
+    /** Tasks in {@code tasks/} whose folder is the one of another layer. Only the class the file is named after counts. */
+    List<String> inWrongFolder(Map<Layer, String> folders) {
+        List<String> result = new ArrayList<>();
+        for (TaskClass task : tasks.values()) {
+            String file = task.file().replace('\\', '/');
+            if (task.layer() == null || !file.startsWith("tasks/") || !file.endsWith("/" + task.name() + ".java")) continue;
+            if (!file.startsWith("tasks/" + folders.get(task.layer()) + "/")) result.add(file + " (" + task.layer() + ")");
+        }
+        return result;
+    }
+
     Optional<Layer> layer(String task) {
         // "Get item x" is a goal, whatever task does it.
         if (task.equals("TaskCatalogue")) return Optional.of(Layer.L3);

@@ -7,7 +7,7 @@ import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.planning.StationCosts;
 import adris.altoclef.recipes.RecipeRegistry;
-import adris.altoclef.tasks.container.DoStuffInContainerTask;
+import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;

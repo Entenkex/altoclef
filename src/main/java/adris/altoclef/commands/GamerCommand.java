@@ -3,7 +3,7 @@ package adris.altoclef.commands;
 import adris.altoclef.AltoClef;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
-import adris.altoclef.tasks.speedrun.beatgame.BeatMinecraftTask;
+import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.BeatMinecraftTask;
 
 public class GamerCommand extends Command {
     public GamerCommand() {

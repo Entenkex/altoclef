@@ -7,7 +7,7 @@ import adris.altoclef.mixins.AbstractFurnaceScreenHandlerAccessor;
 import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.versionedfields.Blocks;
-import adris.altoclef.tasks.CraftInInventoryTask;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftInInventoryTask;
 import adris.altoclef.trackers.storage.ItemStorageTracker;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;

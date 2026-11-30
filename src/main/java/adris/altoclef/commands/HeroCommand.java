@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.entity.HeroTask;
+import adris.altoclef.tasks.L4_Plans.HeroTask;
 
 public class HeroCommand extends Command {
     public HeroCommand() {

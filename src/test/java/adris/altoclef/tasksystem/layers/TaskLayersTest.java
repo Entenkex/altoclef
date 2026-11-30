@@ -22,11 +22,19 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class TaskLayersTest {
 
+    private static final Map<Layer, String> FOLDERS = Map.of(Layer.L0, "L0_Primitives", Layer.L1, "L1_Actions", Layer.L2, "L2_Processes",
+            Layer.L3, "L3_Goals", Layer.L4, "L4_Plans");
+
     @Test
     void everyTaskHasALayer() throws IOException {
         TaskLayerScan scan = scanProject();
         assertTrue(scan.size() > 150, "found only " + scan.size() + " task classes");
         assertEquals(List.of(), scan.missing(), "task classes without @TaskLayer");
+    }
+
+    @Test
+    void theFolderShowsTheLayer() throws IOException {
+        assertEquals(List.of(), scanProject().inWrongFolder(FOLDERS));
     }
 
     @Test
@@ -93,6 +101,15 @@ class TaskLayersTest {
         assertEquals(List.of("A -> High"), keys("@TaskLayer(Layer.L1) class A extends Task { class Helper { Object o = new High(); } }"));
         assertEquals(List.of("A -> B"), keys("@TaskLayer(Layer.L1) class A extends Task { Object b = new B();"
                 + " @TaskLayer(Layer.L3) static class B extends Task { Object o = new High(); } }"));
+    }
+
+    @Test
+    void findsTasksInTheWrongFolder() {
+        TaskLayerScan scan = new TaskLayerScan(Map.of(
+                "tasks/L3_Goals/A.java", "@TaskLayer(Layer.L1) class A extends Task { @TaskLayer(Layer.L0) class Nested extends Task {} }",
+                "tasks/L1_Actions/move/B.java", "@TaskLayer(Layer.L1) class B extends Task {}",
+                "commands/C.java", "@TaskLayer(Layer.L4) class C extends Task {}"));
+        assertEquals(List.of("tasks/L3_Goals/A.java (L1)"), scan.inWrongFolder(FOLDERS));
     }
 
     @Test

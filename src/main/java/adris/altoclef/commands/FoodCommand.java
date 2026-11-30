@@ -5,7 +5,7 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.args.IntArg;
-import adris.altoclef.tasks.resources.CollectFoodTask;
+import adris.altoclef.tasks.L3_Goals.resources.CollectFoodTask;
 
 public class FoodCommand extends Command {
     public FoodCommand() {

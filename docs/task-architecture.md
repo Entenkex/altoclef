@@ -318,8 +318,11 @@ Check (decided, Q5): **source scan in a unit test**, annotation `@TaskLayer(Laye
 - `@TaskLayer` on **every** task class, abstract ones included, not inherited (explicit is easier to read);
   missing annotation fails the test.
 - Commands, sources/chains and `Playground` sit above L4 and are not restricted.
-- Topic packages (`movement/`, `resources/`, …) stay, they help finding things; packages per layer are at most a later
-  option, the annotation decides.
+- **Folders per layer** (2026-11-30, replaces "topic packages stay"): `tasks/L0_Primitives`, `L1_Actions`, `L2_Processes`, `L3_Goals`,
+  `L4_Plans`, the topics are folders inside them. The annotation decides, the test checks that the folder fits
+  (nested classes may have another layer). Helpers that are no tasks lie with the task that uses them. Older paths in the docs
+  (`movement/`, `resources/`, `container/`, …): `movement/`, `entity/`, `slot/` are now in `L1_Actions/`, `resources/`, `squashed/` in `L3_Goals/`,
+  `speedrun/` in `L4_Plans/`, `container/` in `L2_Processes/` (`crafting`, `smelting`, `container`), `construction/` and `misc/` are spread.
 - Stages: all 170 classes are annotated (2026-11-30); known violations are in `src/test/resources/task-layer-violations.txt`
   (28). Instead of only reporting, the test already **fails on a new one**, and on a solved one that is still listed. With
   lines: `versions/<version>/build/task-layers.txt`.

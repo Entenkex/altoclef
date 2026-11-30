@@ -3,7 +3,7 @@ package adris.altoclef.sources;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Settings;
 import adris.altoclef.botstate.BotState;
-import adris.altoclef.tasks.resources.CollectFoodTask;
+import adris.altoclef.tasks.L3_Goals.resources.CollectFoodTask;
 import adris.altoclef.services.EatingService;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Proposal;

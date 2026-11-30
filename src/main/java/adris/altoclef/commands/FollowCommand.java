@@ -5,7 +5,7 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.args.StringArg;
-import adris.altoclef.tasks.movement.FollowPlayerTask;
+import adris.altoclef.tasks.L1_Actions.movement.FollowPlayerTask;
 
 public class FollowCommand extends Command {
     public FollowCommand() {

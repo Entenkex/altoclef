@@ -3,7 +3,7 @@ package adris.altoclef.commands;
 import adris.altoclef.AltoClef;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
-import adris.altoclef.tasks.movement.TravelExploreTask;
+import adris.altoclef.tasks.L1_Actions.movement.TravelExploreTask;
 
 /**
  * Runs {@link TravelExploreTask} on its own, to watch the heading choice (decision log: {@code explore}) without a

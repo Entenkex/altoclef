@@ -1,12 +1,12 @@
 package adris.altoclef.sources;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.tasks.DoToClosestBlockTask;
-import adris.altoclef.tasks.InteractWithBlockTask;
-import adris.altoclef.tasks.construction.PutOutFireTask;
-import adris.altoclef.tasks.movement.EscapeFromLavaTask;
-import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.SafeRandomShimmyTask;
+import adris.altoclef.tasks.L1_Actions.DoToClosestBlockTask;
+import adris.altoclef.tasks.L0_Primitives.InteractWithBlockTask;
+import adris.altoclef.tasks.L1_Actions.construction.PutOutFireTask;
+import adris.altoclef.tasks.L1_Actions.movement.EscapeFromLavaTask;
+import adris.altoclef.tasks.L1_Actions.movement.GetToBlockTask;
+import adris.altoclef.tasks.L0_Primitives.SafeRandomShimmyTask;
 import adris.altoclef.services.WorldSurvivalService;
 import adris.altoclef.tasksystem.TaskRunner;
 import adris.altoclef.tasksystem.scheduler.Emergency;

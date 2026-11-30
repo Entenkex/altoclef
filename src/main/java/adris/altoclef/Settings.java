@@ -5,7 +5,7 @@ import adris.altoclef.multiversion.versionedfields.Items;
 import adris.altoclef.settings.Setting;
 import adris.altoclef.settings.SettingsManager;
 import adris.altoclef.settings.SettingsService;
-import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
+import adris.altoclef.tasks.L3_Goals.dimension.DefaultGoToDimensionTask;
 import adris.altoclef.util.BlockRange;
 import adris.altoclef.util.helpers.ItemHelper;
 import com.fasterxml.jackson.core.type.TypeReference;
