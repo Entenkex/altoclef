@@ -16,7 +16,7 @@ Ground rules:
 - No unit tests exist today. Each step should add tests for the parts that
   run without Minecraft (parsing, planning, validation).
 
-Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6. Open ideas from runs without a place in it yet: 11, 12, 13.
+Suggested order: 0 → 1 → 2 → 3+5 → 4 → 7 → 6. Open ideas from runs without a place in it yet: 11, 12, 13. Bugs to fix after the move: 14.
 
 Problems we ran into during development are recorded in [`DEVLOG.md`](DEVLOG.md).
 
@@ -440,6 +440,50 @@ User, 2026-11-29: wanted, e.g. penalties depending on the inventory.
 - [ ] Pure function inventory → modifiers, unit tested; changes logged (`baritone_tuning`) so a strange path can be explained.
 - [ ] Setting to switch it off as a whole.
 - Careful: changing costs while a path is being walked makes Baritone replan; only change at steps and with a margin.
+
+### 14. Bugs collected while moving to the new system (no patches until then)
+User, 2026-11-30: collect, don't patch one by one. Once everything has moved, settle the responsibilities first (who owns
+movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2026-11-30 13:04 (`@gamer`, 1.21.1,
+`2026-11-30_13-04-17.jsonl` + 3 dumps). "Shown" = log or code, "guess" = not proven.
+- [ ] **Stuck in water, 55 s** (ticks 16945–17983 at 502,62,-604, until `@stop`; dump t17854). Needs a better solution for water as a
+      whole (see also Misc, "getting to land is weak").
+  - Shown: Baritone `pathing` in all 600 snapshots, forward held in all, jump in 390; bobs y 62.0–63.2 every 17 ticks and moves
+    only 0.2 blocks sideways, hitbox against the west / north edges of its cell.
+  - Shown: not AltoClef's swim-up (`WorldSurvivalService.handleDrowning` only runs while Baritone is *not* pathing). Baritone has its
+    own: `Movement.update()` forces jump in liquid below `dest.y + 0.6`; the jump pattern fits `dest.y` = 62.
+  - Guess: that jump keeps it from following its path. Not proven: path nodes, yaw, collision, air and the owner of a key are not logged.
+  - Shown: the safety net can't fire. `UnstuckSource.checkStuckInWater` wants 100 positions, but clears them on every ground
+    contact, and the bobbing touches the ground in 35 of 600 ticks.
+  - Logging needed: current movement (src / dest / type), yaw, collision, air, who holds a key (AltoClef or Baritone).
+- [ ] **Crafting table loop until ESC** (best match: ticks 3672–3785, 13:07:20–13:07:26, four stone tools, first one `stone_axe`).
+  - Shown: every 20 ticks the same: "Receiving output" 3 times ("Picking up output"), 6 times over, the axe never counts as there.
+    Screen gone at 3785, reopened at 3786, axe done at 3792. `_craftResetTimer` (10 s +) had not fired yet.
+  - Guess: the recipe click (`craftAll`) fills the grid for 2 axes, so one is picked up to the cursor instead of shift-clicked; cursor
+    and recipe click then undo each other or client and server disagree. Screens are not logged, so whether the table itself
+    opened and closed can't be seen (the log shows no reopening before 3785).
+  - Goes with the intents of 11; log screen changes and cursor content.
+- [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
+      after placing starts, ~25 ticks each. At 21372 the speedrun then switched to mining and back ("Forcing timer").
+- [ ] **Furnace extras: fill it up** (user): with extras on, put in the whole amount that fits instead of working it out item by item.
+  - Shown: extras go in one at a time. `ExtraSmelting.tick` returns null as soon as the slot isn't empty, which stops its own move task
+    after the first item (beef x3, x2, x1 at 13244, 13456, 13672, each ~200 ticks).
+  - Shown: `SmeltInFurnaceTask` ("Moving Materials") passes the *remaining* amount to `MoveItemToSlotTask`, which expects the *total* in the
+    slot, so a new task per item (iron x4, x3, x2, x1 at 12398–12418).
+  - To decide: today extras only use leftover heat. Filling up needs fuel and waiting time for them, or coming back later (see
+    step 7 and "task delay timers" in Misc).
+- [ ] **Waiting at the furnace**: 801–1201 ticks per batch standing still (10256, 12438, 14810, 19044), about 4000 ticks in the run.
+- [ ] **One table per item**: placed and picked up again for nearly every craft, e.g. two within 200 ticks at 21340 and 21485.
+- [ ] **Shield back and forth in the blaze fight** (dump t36445): Mob Defense "shield" ↔ User Tasks, 6 switches in 99 ticks; shield goes
+      down, the task walks back into range, shield goes up. 7 times in all, until 39073.
+- [ ] **Death in lava in the nether** (tick 40416, 14 HP when falling):
+  - Shown: Baritone's path ended at a ledge (40289, y 41.9), then a fall of ~12 blocks into a lava lake. MLG: "No clutch item" (water
+    doesn't work there), nothing else was tried.
+  - Shown: 110 ticks in lava, moving 2.5 blocks. `EscapeFromLavaTask` switches every 10–20 ticks between "Completing goal" (no forward)
+    and "stepping away". Reached the surface once (40396, y 32.0), started to eat and sank again.
+  - Guess: the goal has no reachable land, so it waits for a path. See "panic strategies" in 9.
+- [ ] **Log noise**: "Blacklist" lines (783) and coordinate scores (about 5400 lines, 13:29–13:32) in `latest.log`; path estimate stats.
+- [ ] **Not logged**: attacker / damage source, screens, inventory around crafting (see above).
+- Not covered by this run: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 
 ## Misc
 - Water: getting to land is weak. Placing a crafting table/furnace no longer targets water spots, switches to
