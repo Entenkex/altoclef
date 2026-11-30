@@ -11,6 +11,7 @@ import adris.altoclef.recipes.Recipe;
 import adris.altoclef.recipes.RecipeRegistry;
 import adris.altoclef.recipes.RecipeShape;
 import adris.altoclef.recipes.Station;
+import adris.altoclef.recipes.VariantFamily;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ public final class ShoppingPlanner {
     private final IngredientResolver resolver;
     private final Map<String, Double> fuels;
     private final String collectedFuel;
+    private final Map<String, Optional<VariantFamily>> families = new HashMap<>();
 
     /**
      * @param catalogue     entry name → info; an alias maps to the info of the original
@@ -128,38 +130,32 @@ public final class ShoppingPlanner {
         return new ResourceInfo(label, items, Kind.UNKNOWN, 0, null, Map.of(), List.of(), null);
     }
 
-    private Optional<ResourceInfo> resolve(Ingredient ingredient) {
-        return resolver.resolve(ingredient).map(r -> r.isCatalogue() ? byName.get(r.catalogueName()) : byItem.get(r.item()));
+    private Optional<ResourceInfo> resolve(Ingredient ingredient, Optional<VariantFamily> family) {
+        boolean material = family.map(f -> f.materials().equals(ingredient.items())).orElse(false);
+        return (material ? resolver.anyOf(ingredient.items()) : resolver.resolve(ingredient)).map(r -> r.isCatalogue() ? byName.get(r.catalogueName()) : byItem.get(r.item()));
     }
 
     // ------------------------------------------------------------------ recipes
 
     /**
      * The recipes for an entry. An entry for several items ("any bed") gets one recipe with the ingredients of all
-     * variants united per slot (any wool): only the amounts count here, which variant is decided when crafting.
+     * variants united per slot (any wool). Where all have to be the same ({@link #family}), see {@link Run#material}.
      */
     private List<Recipe> recipes(ResourceInfo info, Station station) {
-        List<Recipe> all = new ArrayList<>();
-        for (String item : info.items()) all.addAll(registry.byOutput(item, station));
-        all.removeIf(r -> r.shape().ingredients().stream().anyMatch(i -> info.items().stream().anyMatch(i::matches)));
-        if (info.items().size() == 1) return all;
-        Map<String, List<Recipe>> byLayout = new TreeMap<>();
-        for (Recipe recipe : all) byLayout.computeIfAbsent(layout(recipe), k -> new ArrayList<>()).add(recipe);
-        return byLayout.values().stream()
-                .max(Comparator.comparingInt(List::size))
-                .map(variants -> List.of(unite(info, variants)))
-                .orElse(List.of());
+        if (info.items().size() > 1) {
+            List<Recipe> variants = VariantFamily.sameLayout(registry, info.items(), station);
+            return variants.isEmpty() ? List.of() : List.of(unite(info, variants));
+        }
+        List<Recipe> all = new ArrayList<>(registry.byOutput(info.key(), station));
+        all.removeIf(r -> r.shape().ingredients().stream().anyMatch(i -> i.matches(info.key())));
+        return all;
     }
 
-    private static String layout(Recipe recipe) {
-        StringBuilder result = new StringBuilder().append(recipe.output().count()).append(':');
-        if (recipe.shape() instanceof RecipeShape.Shaped shaped) {
-            result.append(shaped.width()).append('x');
-            for (Ingredient cell : shaped.cells()) result.append(cell.isEmpty() ? '-' : '#');
-        } else {
-            result.append(recipe.shape().ingredients().size());
-        }
-        return result.toString();
+    /** Empty if it doesn't matter which material: only one per craft, or the same for all variants. */
+    private Optional<VariantFamily> family(ResourceInfo info, Station station) {
+        if (info.items().size() < 2 || station != Station.CRAFTING) return Optional.empty();
+        return families.computeIfAbsent(info.name(), name -> VariantFamily.of(registry, info.items()))
+                .filter(family -> family.materialPerCraft() > 1);
     }
 
     private static Recipe unite(ResourceInfo info, List<Recipe> variants) {
@@ -195,6 +191,8 @@ public final class ShoppingPlanner {
         private final Map<String, Set<String>> keyItems = new HashMap<>();
         /** Tools that must not be used up as an ingredient. */
         private final Set<String> reserved = new HashSet<>();
+        /** Must not be used at the moment: wood of another kind than the one for the door. */
+        private Set<String> blocked = Set.of();
         private final Set<String> stations;
         private final List<Step> steps = new ArrayList<>();
         private final Set<String> problems = new java.util.LinkedHashSet<>();
@@ -229,7 +227,7 @@ public final class ShoppingPlanner {
          */
         int take(Set<String> items, int count, boolean evenReserved, Map<String, Integer> uses) {
             List<String> keys = new ArrayList<>(stock.keySet());
-            keys.removeIf(key -> !items.containsAll(keyItems.get(key)));
+            keys.removeIf(key -> blocked.contains(key) || !items.containsAll(keyItems.get(key)));
             keys.sort(Comparator.comparing((String key) -> -stock.get(key)).thenComparing(Comparator.naturalOrder()));
             for (String key : keys) {
                 int available = stock.get(key) - (!evenReserved && reserved.contains(key) ? 1 : 0);
@@ -277,11 +275,13 @@ public final class ShoppingPlanner {
             }
             Recipe recipe = chosen.get();
             int crafts = recipe.craftsFor(count);
+            Optional<VariantFamily> family = family(info, station);
             Map<String, Integer> uses = new TreeMap<>();
             for (Map.Entry<Ingredient, Integer> input : recipe.inputsPerCraft().entrySet()) {
                 Ingredient ingredient = input.getKey();
-                ResourceInfo from = resolve(ingredient).orElseGet(() -> unknown(ingredient.toString(), ingredient.items()));
-                need(ingredient.items(), input.getValue() * crafts, from, false, uses);
+                ResourceInfo from = resolve(ingredient, family).orElseGet(() -> unknown(ingredient.toString(), ingredient.items()));
+                if (family.isPresent() && family.get().materials().equals(ingredient.items())) material(family.get(), crafts, from, uses);
+                else need(ingredient.items(), input.getValue() * crafts, from, false, uses);
             }
             String block = null;
             boolean places = false;
@@ -297,11 +297,44 @@ public final class ShoppingPlanner {
             add(info.key(), info.items(), crafts * recipe.output().count());
         }
 
+        /**
+         * The same material within a craft: each variant as often as its material is there, the rest from the one there is
+         * most of. Two white and one black wool are no bed. What is collected then ("any wool") counts as the right one; if
+         * it isn't, the next plan sees that.
+         */
+        private void material(VariantFamily family, int crafts, ResourceInfo from, Map<String, Integer> uses) {
+            int left = crafts;
+            for (VariantFamily.Variant variant : family.byMaterial(stock)) {
+                int now = Math.min(left, family.crafts(variant, stock));
+                if (now > 0) material(family, variant, now, from, uses);
+                left -= now;
+            }
+            if (left > 0) material(family, family.byMaterial(stock).get(0), left, from, uses);
+        }
+
+        private void material(VariantFamily family, VariantFamily.Variant variant, int crafts, ResourceInfo from,
+                              Map<String, Integer> uses) {
+            Set<String> before = blocked;
+            blocked = new HashSet<>(before);
+            for (VariantFamily.Variant other : family.variants()) {
+                if (other == variant) continue;
+                blocked.add(other.material());
+                blocked.addAll(other.sources().keySet());
+            }
+            int count = crafts * family.materialPerCraft();
+            // By its own name, else "planks" is made of whatever log comes first.
+            ResourceInfo own = byItem.get(variant.material());
+            int there = own == null ? 0 : Math.min(count, variant.material(stock));
+            if (there > 0) need(Set.of(variant.material()), there, own, false, uses);
+            if (count > there) need(family.materials(), count - there, from, false, uses);
+            blocked = before;
+        }
+
         private Optional<Recipe> choose(ResourceInfo info, int count, Station station) {
             List<Recipe> usable = new ArrayList<>(recipes(info, station));
             usable.removeIf(recipe -> recipe.inputsPerCraft().entrySet().stream().anyMatch(input -> {
                 if (input.getKey().available(stock) >= input.getValue() * recipe.craftsFor(count)) return false;
-                Optional<ResourceInfo> from = resolve(input.getKey());
+                Optional<ResourceInfo> from = resolve(input.getKey(), family(info, station));
                 return from.isEmpty() || path.contains(from.get().name());
             }));
             if (info.items().size() > 1) return usable.stream().findFirst();

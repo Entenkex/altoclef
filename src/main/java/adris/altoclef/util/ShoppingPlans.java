@@ -13,7 +13,6 @@ import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -46,16 +45,16 @@ public final class ShoppingPlans {
 
     public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
                                     Set<String> ownStations, boolean keepTables) {
-        return planner(mod).plan(goals(targets), inventory(mod), stations, ownStations, keepTables);
+        return planner(mod).plan(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables);
     }
 
     public static boolean canStartWith(AltoClef mod, ShoppingPlan plan, ShoppingPlan.Step step, Set<String> stations) {
-        return plan.canStartWith(step, inventory(mod), stations);
+        return plan.canStartWith(step, RegistryCrafting.inventoryAndGrid(mod), stations);
     }
 
     public static List<ShoppingPlan.Step> readyToCollect(AltoClef mod, ShoppingPlan plan, Set<String> stations) {
         String dimension = WorldHelper.getCurrentDimension().name();
-        return plan.readyToCollect(inventory(mod), stations).stream()
+        return plan.readyToCollect(RegistryCrafting.inventoryAndGrid(mod), stations).stream()
                 .filter(step -> step.dimension() == null || step.dimension().equals(dimension)).toList();
     }
 
@@ -64,15 +63,6 @@ public final class ShoppingPlans {
         Block[] blocks = TaskCatalogue.blocksToMine(step.name());
         if (blocks.length == 0) return Optional.empty();
         return mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), WorldHelper::canBreak, blocks);
-    }
-
-    /** With what lies in an open crafting grid, else a plan in the middle of crafting would collect it again. */
-    private static Map<String, Integer> inventory(AltoClef mod) {
-        Map<String, Integer> counts = RegistryCrafting.inventory(mod);
-        for (ItemStack stack : mod.getItemStorage().getConversionStacks()) {
-            counts.merge(MinecraftItemIds.id(stack.getItem()), stack.getCount(), Integer::sum);
-        }
-        return counts;
     }
 
     /**

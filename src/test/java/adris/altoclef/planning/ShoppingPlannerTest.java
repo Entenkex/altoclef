@@ -42,8 +42,11 @@ class ShoppingPlannerTest {
                 ResourceInfo.of("log", Kind.MINE, LOGS),
                 ResourceInfo.of("sand", Kind.MINE, "sand"),
                 ResourceInfo.of("oak_log", Kind.MINE, "oak_log"),
+                ResourceInfo.of("birch_log", Kind.MINE, "birch_log"),
                 ResourceInfo.of("planks", Kind.CRAFT, PLANKS),
                 ResourceInfo.of("oak_planks", Kind.CRAFT, "oak_planks"),
+                ResourceInfo.of("birch_planks", Kind.CRAFT, "birch_planks"),
+                ResourceInfo.of("wooden_door", Kind.CRAFT, "oak_door", "birch_door", "spruce_door"),
                 ResourceInfo.of("stick", Kind.CRAFT, "stick"),
                 ResourceInfo.of("wool", Kind.OTHER, "white_wool", "black_wool"),
                 ResourceInfo.of("bed", Kind.CRAFT, "white_bed", "black_bed"),
@@ -289,12 +292,33 @@ class ShoppingPlannerTest {
     }
 
     @Test
-    void anyBedTakesAnyWool() {
-        ShoppingPlan plan = plan(inventory("white_wool", 2, "black_wool", 1, "oak_planks", 1), Set.of("minecraft:crafting_table"),
-                goal("bed", 1));
-        // Only amounts: whether the colours fit is decided by the task (see docs).
-        assertEquals("any:bed", step(plan, "bed").recipe());
-        assertFalse(plan.raw().containsKey("wool"));
+    void anyBedNeedsWoolOfOneColour() {
+        Set<String> table = Set.of("minecraft:crafting_table");
+        ShoppingPlan mixed = plan(inventory("white_wool", 2, "black_wool", 1, "oak_planks", 3), table, goal("bed", 1));
+        assertEquals(Map.of("wool", 1), mixed.raw());
+        assertEquals(2, step(mixed, "bed").uses().get("minecraft:white_wool"));
+        assertFalse(step(mixed, "bed").uses().containsKey("minecraft:black_wool"));
+
+        assertTrue(plan(inventory("white_wool", 3, "black_wool", 1, "oak_planks", 3), table, goal("bed", 1)).raw().isEmpty());
+        assertTrue(plan(inventory("white_wool", 3, "black_wool", 3, "oak_planks", 6), table, goal("bed", 2)).raw().isEmpty());
+        // one white bed, the other one black (2 of 3 are there)
+        assertEquals(Map.of("wool", 1), plan(inventory("white_wool", 4, "black_wool", 2, "oak_planks", 6), table, goal("bed", 2)).raw());
+        // any planks, also different ones
+        assertTrue(plan(inventory("white_wool", 3, "oak_planks", 2, "birch_planks", 1), table, goal("bed", 1)).raw().isEmpty());
+    }
+
+    @Test
+    void anyDoorNeedsWoodOfOneKind() {
+        Set<String> table = Set.of("minecraft:crafting_table");
+        // 6 planks of one kind: one more log, not the birch one
+        ShoppingPlan plan = plan(inventory("oak_log", 1, "birch_log", 1, "oak_planks", 1), table, goal("wooden_door", 1));
+        assertEquals(Map.of("log", 1), plan.raw());
+        assertTrue(plan.steps().stream().noneMatch(s -> s.uses().containsKey("minecraft:birch_log")));
+        // planks by their own name, else the task makes them of any log
+        assertEquals(Map.of("minecraft:oak_log", 1), step(plan, "oak_planks").uses());
+
+        assertTrue(plan(inventory("birch_log", 2, "oak_planks", 5), table, goal("wooden_door", 3)).raw().isEmpty());
+        assertEquals(Map.of("log", 2), plan(Map.of(), table, goal("wooden_door", 1)).raw());
     }
 
     @Test

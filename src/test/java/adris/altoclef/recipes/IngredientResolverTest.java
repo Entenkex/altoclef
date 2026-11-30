@@ -38,6 +38,19 @@ class IngredientResolverTest {
     }
 
     @Test
+    void anyOfTakesTheEntryThatCollectsMostOfThem() {
+        Set<String> boatPlanks = Set.of("minecraft:oak_planks", "minecraft:birch_planks");
+        IngredientResolver resolver = new IngredientResolver(Map.of(
+                "planks", Set.of("minecraft:oak_planks", "minecraft:birch_planks", "minecraft:crimson_planks"),
+                "everything", Set.of("minecraft:oak_planks", "minecraft:birch_planks", "minecraft:a", "minecraft:b", "minecraft:c")),
+                Set.of("minecraft:oak_planks", "minecraft:birch_planks"));
+        // "planks" also collects crimson planks, no boat can be made of them
+        assertEquals(Optional.of(IngredientResolver.Resolution.single("minecraft:birch_planks")),
+                resolver.resolve(new Ingredient(boatPlanks, "")));
+        assertEquals(Optional.of(IngredientResolver.Resolution.catalogue("planks")), resolver.anyOf(boatPlanks));
+    }
+
+    @Test
     void singleItemsAndFirstObtainable() {
         assertEquals(Optional.of(IngredientResolver.Resolution.single("minecraft:stick")), resolver().resolve(Ingredient.of("stick")));
         assertTrue(resolver().resolve(Ingredient.of("nether_star")).isEmpty());

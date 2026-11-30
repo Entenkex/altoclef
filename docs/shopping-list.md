@@ -4,7 +4,7 @@ Status: **4a built** (planner + `@plan`), **4b built** (`@get` works through the
 4a in game (1.21.1, 2026-11-29): `@plancheck`
 657 of 666 fine, `@plan` diamond / iron tools / wooden pickaxe as expected. The 9 others led to section 7; after the fixes 667 of 667
 fine, `@get torch` from coal. **Open:** a placed station nearby in game.
-**4c built** (section 11, in-game check open), 4d open. Branch `feature/shopping-list`.
+**4c and 4d built** (sections 11 and 15; 4d checked in game, `@plancheck` open, 4c open). Branch `feature/shopping-list`.
 
 ## 1. Why
 
@@ -22,7 +22,7 @@ missing item. Nobody knows the whole demand, so:
 | 4a ✓ | Planner, `@plan`, `@plancheck` | unchanged |
 | 4b ✓ | `@get` carries out the plan and plans anew when the inventory changes; setting to switch it off for comparison | new |
 | 4c ✓ | Order by pickaxe level, dimension and distance; pick up what is needed and close by (coal while mining iron) | new |
-| 4d | Armor as a prerequisite for combat targets; then the variant task (2.4c) | new |
+| 4d ✓ | Variant task (2.4c), see section 15. Armor: moved to the TODO ("Fleeing and gear") | new |
 
 ## 3. Parts
 
@@ -72,8 +72,7 @@ In the end every plan is played through once more (`check`); if that fails, it i
 
 ## 5. Limits (4a)
 
-- **Variants**: "any bed" counts 3 wool of any colour, "any stairs" any planks. Two white and one black wool look like
-  enough. Needs the variant task (2.4c).
+- **Variants**: what is collected ("any wool") counts as the right colour; if it isn't, the next plan collects more (section 15).
 - **Greedy**: one recipe for the whole amount; no comparison of ways (iron from a chest, obsidian by casting).
 - **Dimensions** are shown, but a portal (obsidian, flint and steel) is not planned.
 - **Not in the plan**: shovels / axes / swords, food, armor, durability (one pickaxe for 64 diamonds), inventory space.
@@ -248,3 +247,16 @@ circles. The path finder's estimates were good (estimate → real ticks): 697 �
   a single grown up zombie with empty hands is fought from `defense.loneFightHealth` (12) on, until 10. Anything else as before.
 
 From here on: what runs show is collected in the TODO, no rule per run.
+
+## 15. Any of several items (4d, TODO 2.4c)
+
+"Any bed", "any stairs": recipes laid out the same way that differ in one material, which has to be the same within a craft.
+`recipes/VariantFamily` works that out from the recipes: variants, material, amount, and what becomes the material in one
+slot (log → planks; not dyeing). New woods need no code, only an entry in the catalogue list.
+- **Task** (`CraftVariantTask`): collect any material until all that is missing can be made, then make the variant there is most
+  material for, stay with it, make planks from the logs of that wood first. Without recipes in this version it fails (hanging
+  signs threw an exception before 1.19).
+- **Planner**: each variant as often as its material is there, the rest from the one there is most of; other colours / woods are left
+  alone. Own planks are planned by name (`oak_planks`), else the planks step may use the wrong log. One per craft (buttons): any mix.
+- **What to collect** (`IngredientResolver.anyOf`): the catalogue entry that covers most of the materials, also if it collects others
+  ("planks" for boats, though there is no crimson boat; the planner took acacia planks for that).

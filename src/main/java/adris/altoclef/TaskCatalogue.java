@@ -11,7 +11,6 @@ import adris.altoclef.tasks.container.CraftInTableTask;
 import adris.altoclef.tasks.container.SmeltInFurnaceTask;
 import adris.altoclef.tasks.container.UpgradeInSmithingTableTask;
 import adris.altoclef.tasks.resources.*;
-import adris.altoclef.tasks.resources.wood.*;
 import adris.altoclef.tasks.squashed.CataloguedResourceTask;
 import adris.altoclef.util.*;
 import adris.altoclef.util.helpers.ItemHelper;
@@ -447,7 +446,7 @@ public class TaskCatalogue {
             alias("gold_pick", "golden_pickaxe");
             alias("diamond_pick", "diamond_pickaxe");
             alias("netherite_pick", "netherite_pickaxe");
-            simple("boat", ItemHelper.WOOD_BOAT, CollectBoatTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("boat", ItemHelper.WOOD_BOAT);
             woodCrafted("boat", woodItems -> woodItems.boat);
             crafted("lead", Items.LEAD);
 
@@ -462,15 +461,15 @@ public class TaskCatalogue {
             crafted("crafting_table", Items.CRAFTING_TABLE).dontMineIfPresent();
             crafted("smithing_table", Items.SMITHING_TABLE);
             crafted("grindstone", Items.GRINDSTONE);
-            simple("wooden_pressure_plate", ItemHelper.WOOD_PRESSURE_PLATE, CollectWoodenPressurePlateTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_pressure_plate", ItemHelper.WOOD_PRESSURE_PLATE);
             woodCrafted("pressure_plate", woodItems -> woodItems.pressurePlate);
-            simple("wooden_button", ItemHelper.WOOD_BUTTON, CollectWoodenButtonTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_button", ItemHelper.WOOD_BUTTON);
             woodCrafted("button", woodItems -> woodItems.button);
             crafted("stone_pressure_plate", Items.STONE_PRESSURE_PLATE);
             crafted("stone_button", Items.STONE_BUTTON);
             crafted("polished_blackstone_pressure_plate", Items.POLISHED_BLACKSTONE_PRESSURE_PLATE);
             crafted("polished_blackstone_button", Items.POLISHED_BLACKSTONE_BUTTON);
-            simple("sign", ItemHelper.WOOD_SIGN, CollectSignTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent(); // By default, we save signs round these parts.
+            anyVariant("sign", ItemHelper.WOOD_SIGN).dontMineIfPresent(); // By default, we save signs round these parts.
             woodCrafted("sign", woodItems -> woodItems.sign);
             {
                 String c = "cobblestone";
@@ -482,7 +481,7 @@ public class TaskCatalogue {
                 crafted("observer", Items.OBSERVER);
                 crafted("lever", Items.LEVER);
             }
-            simple("hanging_sign", ItemHelper.WOOD_HANGING_SIGN, CollectHangingSignTask::new).plannedAs(Kind.CRAFT).dontMineIfPresent();
+            anyVariant("hanging_sign", ItemHelper.WOOD_HANGING_SIGN).dontMineIfPresent();
             woodCrafted("hanging_sign", woodItems -> woodItems.hangingSign);
             crafted("chest", Items.CHEST).dontMineIfPresent();
             crafted("torch", Items.TORCH);
@@ -546,17 +545,17 @@ public class TaskCatalogue {
             crafted("tinted_glass", Items.TINTED_GLASS);
 
             // A BUNCH OF WOODEN STUFF
-            simple("wooden_stairs", ItemHelper.WOOD_STAIRS, CollectWoodenStairsTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_stairs", ItemHelper.WOOD_STAIRS);
             woodCrafted("stairs", woodItems -> woodItems.stairs);
-            simple("wooden_slab", ItemHelper.WOOD_SLAB, CollectWoodenSlabTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_slab", ItemHelper.WOOD_SLAB);
             woodCrafted("slab", woodItems -> woodItems.slab);
-            simple("wooden_door", ItemHelper.WOOD_DOOR, CollectWoodenDoorTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_door", ItemHelper.WOOD_DOOR);
             woodCrafted("door", woodItems -> woodItems.door);
-            simple("wooden_trapdoor", ItemHelper.WOOD_TRAPDOOR, CollectWoodenTrapDoorTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_trapdoor", ItemHelper.WOOD_TRAPDOOR);
             woodCrafted("trapdoor", woodItems -> woodItems.trapdoor);
-            simple("wooden_fence", ItemHelper.WOOD_FENCE, CollectFenceTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_fence", ItemHelper.WOOD_FENCE);
             woodCrafted("fence", woodItems -> woodItems.fence);
-            simple("wooden_fence_gate", ItemHelper.WOOD_FENCE_GATE, CollectFenceGateTask::new).plannedAs(Kind.CRAFT);
+            anyVariant("wooden_fence_gate", ItemHelper.WOOD_FENCE_GATE);
             woodCrafted("fence_gate", woodItems -> woodItems.fenceGate);
             {
                 crafted("chiseled_bookshelf", Items.CHISELED_BOOKSHELF).dontMineIfPresent();
@@ -833,6 +832,11 @@ public class TaskCatalogue {
     private static CataloguedResource crafted(String name, Item match) {
         craftedEntries.put(name, match);
         return put(name, new Item[]{match}, count -> RegistryCrafting.craftTask(match, count)).plannedAs(Kind.CRAFT);
+    }
+
+    /** Any of several items whose recipes differ only in the material (wood, colour). */
+    private static CataloguedResource anyVariant(String name, Item[] matches) {
+        return simple(name, matches, count -> new CraftVariantTask(matches, count)).plannedAs(Kind.CRAFT);
     }
 
     /**

@@ -141,37 +141,11 @@ public final class RegistryCrafting {
         return new SmeltInFurnaceTask(new SmeltTarget(new ItemTarget(output, count), material.get()));
     }
 
-    /**
-     * Recipe + "must be the same item" mask for the CraftWithMatching* tasks ("any stairs": collect any planks,
-     * then craft the wood we have most of). Taken from the registry recipe of one variant, e.g. oak stairs:
-     * every slot with {@code sameMaterial} (oak planks) becomes {@code family} (any planks) and is marked.
-     *
-     * @return empty if the registry has no such recipe (e.g. hanging signs in old versions)
-     */
-    public static Optional<MatchingRecipe> matchingRecipe(Item representative, Item sameMaterial, ItemTarget family) {
-        AltoClef mod = AltoClef.getInstance();
-        if (mod == null || mod.getRecipeRegistryTracker() == null) return Optional.empty();
-        RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
-        IngredientResolver resolver = resolver();
-        String materialId = MinecraftItemIds.id(sameMaterial);
-        Optional<Recipe> recipe = registry.choose(MinecraftItemIds.id(representative), Map.of(),
-                r -> r.station() == Station.CRAFTING
-                        && r.shape().ingredients().stream().anyMatch(i -> i.matches(materialId)));
-        if (recipe.isEmpty()) return Optional.empty();
-        Optional<CraftTarget> target = CraftTarget.of(recipe.get(), 1, ingredient -> ingredient.matches(materialId)
-                ? Optional.of(family)
-                : resolver.resolve(ingredient).flatMap(RegistryCrafting::toItemTarget));
-        if (target.isEmpty()) return Optional.empty();
-        boolean[] mask = new boolean[target.get().getSlotCount()];
-        for (int i = 0; i < mask.length; i++) mask[i] = target.get().getSlot(i) == family;
-        return Optional.of(new MatchingRecipe(target.get(), mask));
-    }
-
-    /**
-     * @param recipe   with target count 1; the CraftWithMatching* tasks set their own count
-     * @param sameMask grid cells that must all hold the same item
-     */
-    public record MatchingRecipe(CraftTarget recipe, boolean[] sameMask) {
+    /** How to collect any of {@code items} (the materials of "any bed"), see {@link IngredientResolver#anyOf}. */
+    public static Optional<ItemTarget> anyOf(Set<String> items, int count) {
+        return resolver().anyOf(items).flatMap(RegistryCrafting::toItemTarget).map(target -> target.isCatalogueItem()
+                ? new ItemTarget(target.getCatalogueName(), count)
+                : new ItemTarget(target.getMatches(), count));
     }
 
     private static Optional<ItemTarget> toItemTarget(IngredientResolver.Resolution resolution) {
@@ -184,6 +158,15 @@ public final class RegistryCrafting {
         Map<String, Integer> counts = new HashMap<>();
         for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
             if (!stack.isEmpty()) counts.merge(MinecraftItemIds.id(stack.getItem()), stack.getCount(), Integer::sum);
+        }
+        return counts;
+    }
+
+    /** With what lies in an open crafting grid, else something in the middle of being crafted would count as gone. */
+    public static Map<String, Integer> inventoryAndGrid(AltoClef mod) {
+        Map<String, Integer> counts = inventory(mod);
+        for (ItemStack stack : mod.getItemStorage().getConversionStacks()) {
+            counts.merge(MinecraftItemIds.id(stack.getItem()), stack.getCount(), Integer::sum);
         }
         return counts;
     }

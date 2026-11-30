@@ -105,9 +105,10 @@ Scope of this step: crafting + smelting (furnace, smoker, blast furnace, campfir
       the registry (`RegistryCrafting.matchingRecipe`, old grid only as last resort). `choose` ties are now
       alphabetical (game sends recipes in random order). Tested in-game 1.21.1: `@recipes check` 311/311,
       glass, charcoal, wooden stairs, birch door, bed (after the bed-mining fix below).
-- [ ] 2.4c (after the shopping list planner, step 4) Replace the `CraftWithMatching*` tasks with one "choose a variant" task (pick the variant output via
-      `RecipeRegistry.choose` across all variants; collect-any-then-craft-majority strategy rebuilt on top);
-      fits the shopping list planner (step 4).
+- [x] 2.4c One task for "any of these" (`CraftVariantTask`) instead of the `CraftWithMatching*` classes and one class per wooden item.
+      Which variants there are, their material and what it is made from comes from the recipes (`recipes/VariantFamily`, pure,
+      tested); the planner uses the same (two white and one black wool are no bed). `CollectBedTask` only keeps "take a bed
+      that stands nearby". Checked in game (2026-11-30 14:48): door, bed, boat; `@plancheck` open.
 - [x] 2.5a Catalogue cleanup: all recipe entries are one line, `crafted(name, item)` / `smelted(name, item)`;
       the old `shapedRecipe*`/`smelt` helpers with hand-written grids are gone (`tools`/`armor` too).
 - [x] 2.5b Remove the backwards adapters between the new recipe model and the old crafting code
@@ -117,7 +118,7 @@ Scope of this step: crafting + smelting (furnace, smoker, blast furnace, campfir
       hand-written grids in ~15 `Collect*Task`s and the last-resort grids of the variant tasks take their recipe
       from the registry (`RegistryCrafting.craftTaskUsing`); `CraftingHelper.canCraftItemNow` runs on the registry
       (`recipes/CraftableFromInventory`, tested). The variant tasks craft the chosen variant's own recipe.
-  - [ ] Left for step 3: the `CraftWithMatching*` tasks themselves (2.4c), recipe book vs. manual as strategies.
+  - [x] Left for step 3: the `CraftWithMatching*` tasks themselves (2.4c), recipe book vs. manual as strategies.
 - [ ] Later: smithing, stonecutter; reading data packs (1.21.2+ clients get no recipes from the server).
 - [ ] Later: prefer recipe variants by their result's usefulness, not only by what is in the inventory
       (e.g. suspicious stew: the flower decides the effect — regeneration/saturation instead of poison or
@@ -252,7 +253,7 @@ gathered in separate trips.
 - [x] 4c Order by distance among what can be collected now; detours to what is on the list and close by (coal while mining
       iron). **In-game check open.**
   - [ ] Order across dimensions (all nether things in one go), planning the portal.
-- [ ] 4d Armor as a prerequisite for combat-heavy targets.
+- [x] 4d Variant task (2.4c). Armor was moved to "Fleeing and gear" (user, 2026-11-30).
 
 ### 5. Task runner / scheduler (together with 3)
 Design and details: `docs/task-architecture.md` (there this is step 4, with 4a–4d). Branch `feature/scheduler`.
@@ -463,7 +464,10 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
     opened and closed can't be seen (the log shows no reopening before 3785).
   - Goes with the intents of 11; log screen changes and cursor content.
 - [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
-      after placing starts, ~25 ticks each. At 21372 the speedrun then switched to mining and back ("Forcing timer").
+      after placing starts, ~25 ticks each; again in run 14:48 (828–862). At 21372 the speedrun then switched to mining and back ("Forcing timer").
+- [ ] **The step doesn't use what the plan meant it to** (run 14:48, `@get wooden_door` with one oak and one birch log): the plan had made the table
+      of birch (tick 674, 812 "uses birch_planks 4"), so that oak stays for the door. The crafting task took the 4 oak planks (it takes
+      what there is most of), so the plan needed another log (881–977, ~100 ticks). `Step.uses` has to reach the task that carries it out.
 - [ ] **Furnace extras: fill it up** (user): with extras on, put in the whole amount that fits instead of working it out item by item.
   - Shown: extras go in one at a time. `ExtraSmelting.tick` returns null as soon as the slot isn't empty, which stops its own move task
     after the first item (beef x3, x2, x1 at 13244, 13456, 13672, each ~200 ticks).
@@ -548,6 +552,8 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
   - [ ] When it has to flee, consider **gearing up first** (sword, shield, armor; recipes and inventory are known, the planner can tell what is missing and
         how far it is), if it is "overwhelmed" again and again at the same place.
   - [ ] After running from a mob, look for another ore close by instead of going back to the same one.
+  - [ ] **Armor for combat-heavy targets** (was 4d of the shopping list, not urgent). Maybe not a prerequisite in the plan but decided by the
+        mob defense, which knows how dangerous it is (user, 2026-11-30). Settle it when everything has moved.
   - [ ] A real estimate instead of `canDealWith`: hits needed (weapon, cooldown) against hits taken (armor, number, kind, reach).
 - Do not hit pigmen in the nether (or implement a special behaviour when do).
 - Maybe avoid bastions somehow?

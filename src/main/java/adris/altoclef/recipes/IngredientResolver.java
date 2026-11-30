@@ -132,6 +132,26 @@ public final class IngredientResolver {
         return simplest(items, item -> true).map(Resolution::single);
     }
 
+    /**
+     * For materials where it doesn't matter which one it gets (any wool): the catalogue name that collects most of them,
+     * even if it also collects others ("planks" for boats, which can't be made of crimson planks).
+     */
+    public Optional<Resolution> anyOf(Set<String> items) {
+        String best = null;
+        int bestOverlap = 1;
+        int bestSize = 0;
+        for (Map.Entry<String, Set<String>> entry : catalogue.entrySet()) {
+            int size = entry.getValue().size();
+            int overlap = (int) entry.getValue().stream().filter(items::contains).count();
+            if (overlap * 2 < size || overlap < bestOverlap || overlap == 1) continue;
+            if (overlap == bestOverlap && size >= bestSize) continue;
+            best = entry.getKey();
+            bestOverlap = overlap;
+            bestSize = size;
+        }
+        return best != null ? Optional.of(Resolution.catalogue(best)) : resolve(new Ingredient(items, ""));
+    }
+
     private Optional<String> simplest(Set<String> items, Predicate<String> allowed) {
         return items.stream()
                 .filter(obtainableItems::contains)
