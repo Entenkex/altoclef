@@ -136,6 +136,19 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   check (0.7 s); recipes, ways and ingredients are remembered, and Baritone's context is made once per question instead of per block. **For P2**: the finder's answers have to be kept for a while, it plans every few ticks.
 - Limits: one way for the whole amount, no sharing; what is needed twice in an estimate counts as there twice.
 
+### 4.3 P2a: processes mine and craft (built, not seen in game)
+- `MineProcess` (L2): what was `MineOrCollectTask`, with pickaxe and dimension as requirements (`Requirements.tool`, `.dimension`; both fetched by the catalogue
+  until P4). `MineAndCollectTask` is only the goal around it.
+- `CraftProcess` (L2, no `ResourceTask`): several recipes one after the other at the same table, exact totals. Ingredients are requirements, counted together with
+  cursor and grid (`recipes/CraftNeeds`, pure, tested); while crafting something is only missing after 20 ticks, items are on the move. Done when the items are in
+  the inventory, cursor and grid are empty and the screen is closed. `CraftAtTableTask` opens the table (`DoStuffInContainerTask` as before).
+- `CraftInInventoryTask` / `CraftInTableTask` keep their names and move to L3: collect with the catalogue, then the process. So `@gamer`, squashers and
+  `@recipes` go on as before, with the new crafting. Violations 27 → 23.
+- **Recipe book, exact**: one click puts in one craft, filled up only if that isn't too much (`CraftNeeds.fill`), then one shift-click. Before, it always filled up
+  and what was made was taken piece by piece to the cursor, the rest stayed in the grid.
+- The 2x2 grid is emptied with the packet for closing the inventory, all at once (`StorageHelper.emptyPlayerCraftingGrid`), only with an empty cursor (before 1.17
+  it would be dropped).
+
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
 - **Costs in different units**: everything in ticks, guesses (searching, mobs) as settings, compared with the real time in the log.

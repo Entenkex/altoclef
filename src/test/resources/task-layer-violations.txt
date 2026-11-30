@@ -1,8 +1,4 @@
 # Tasks that create or extend a task of a higher layer (docs/task-architecture.md 2.5). Only gets shorter.
-CraftInInventoryTask -> CollectRecipeCataloguedResourcesTask
-CraftInInventoryTask -> ResourceTask
-CraftInTableTask -> ResourceTask
-DoCraftInTableTask -> CollectRecipeCataloguedResourcesTask
 DoSmeltInBlastFurnaceTask -> CollectFuelTask
 DoSmeltInBlastFurnaceTask -> TaskCatalogue
 DoSmeltInFurnaceTask -> CollectFuelTask

@@ -468,8 +468,10 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
     and recipe click then undo each other or client and server disagree. Screens are not logged, so whether the table itself
     opened and closed can't be seen (the log shows no reopening before 3785).
   - Goes with the intents of 11; log screen changes and cursor content.
+  - P2a (`docs/procurement.md` 4.3): the grid is filled for exactly as many as needed, then shift-clicked. **In-game check open.**
 - [ ] **Placing the table is thrown out by clearing the 2x2 grid** (ticks 3638–3667, 21341–21365): "Breaking the crafting grid" takes over the tick
       after placing starts, ~25 ticks each; again in run 14:48 (828–862). At 21372 the speedrun then switched to mining and back ("Forcing timer").
+      P2a: placing belongs to the craft process, the grid is emptied before and all at once. **In-game check open.**
 - [ ] **The step doesn't use what the plan meant it to** (run 14:48, `@get wooden_door` with one oak and one birch log): the plan had made the table
       of birch (tick 674, 812 "uses birch_planks 4"), so that oak stays for the door. The crafting task took the 4 oak planks (it takes
       what there is most of), so the plan needed another log (881–977, ~100 ticks). `Step.uses` has to reach the task that carries it out.

@@ -3,7 +3,7 @@ package adris.altoclef.tasks.L3_Goals.resources;
 import adris.altoclef.AltoClef;
 import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.tasks.L3_Goals.ResourceTask;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftInTableTask;
+import adris.altoclef.tasks.L3_Goals.resources.CraftInTableTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;

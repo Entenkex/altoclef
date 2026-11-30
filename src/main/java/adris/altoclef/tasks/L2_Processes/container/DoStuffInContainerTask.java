@@ -135,7 +135,7 @@ public abstract class DoStuffInContainerTask extends Task {
             // Get if we don't have...
             if (!mod.getItemStorage().hasItem(containerTarget)) {
                 setDebugState("Getting container item");
-                return TaskCatalogue.getItemTask(containerTarget);
+                return getContainerItem();
             }
 
             Optional<BlockPos> spawner = isSmelter() ? SpawnerZones.current(mod) : Optional.empty();
@@ -189,6 +189,16 @@ public abstract class DoStuffInContainerTask extends Task {
 
     public ItemTarget getContainerTarget() {
         return containerTarget;
+    }
+
+    /** Null: whoever uses this has seen to it that there is one. */
+    protected Task getContainerItem() {
+        return TaskCatalogue.getItemTask(containerTarget);
+    }
+
+    /** The one placed last, may not be known to the scanner yet. */
+    protected BlockPos getPlaced() {
+        return placeTask.getPlaced();
     }
 
     // Virtual

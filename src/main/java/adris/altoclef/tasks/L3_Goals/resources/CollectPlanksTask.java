@@ -2,7 +2,7 @@ package adris.altoclef.tasks.L3_Goals.resources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftInInventoryTask;
+import adris.altoclef.tasks.L3_Goals.resources.CraftInInventoryTask;
 import adris.altoclef.tasks.L3_Goals.ResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ItemStorageTracker;

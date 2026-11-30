@@ -1,7 +1,7 @@
 package adris.altoclef.util;
 
 /**
- * Pick up an item that is lying around, or mine the next block? (used by {@code MineOrCollectTask})
+ * Pick up an item that is lying around, or mine the next block? (used by {@code MineProcess})
  * <p>
  * Before, only the distance counted ({@code dropSq + 10 <= blockSq}, squared): in a gravel patch the next gravel was
  * always closer than the flint lying a few blocks away, so the bot mined the whole patch while enough flint was on the

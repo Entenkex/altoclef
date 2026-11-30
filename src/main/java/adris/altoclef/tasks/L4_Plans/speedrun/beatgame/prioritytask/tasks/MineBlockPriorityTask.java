@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.tasks;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.tasks.L2_Processes.mining.MineProcess;
 import adris.altoclef.tasks.L3_Goals.resources.MineAndCollectTask;
 import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.prioritycalculators.DistancePriorityCalculator;
 import adris.altoclef.tasksystem.Task;
@@ -75,8 +76,8 @@ public class MineBlockPriorityTask extends PriorityTask{
     private double getClosestDist(AltoClef mod) {
         Vec3d pos = mod.getPlayer().getPos();
 
-        Pair<Double, Optional<BlockPos>> closestBlock = MineAndCollectTask.MineOrCollectTask.getClosestBlock(mod,pos,  toMine);
-        Pair<Double, Optional<ItemEntity>> closestDrop = MineAndCollectTask.MineOrCollectTask.getClosestItemDrop(mod,pos, droppedItemTargets);
+        Pair<Double, Optional<BlockPos>> closestBlock = MineProcess.getClosestBlock(mod,pos,  toMine);
+        Pair<Double, Optional<ItemEntity>> closestDrop = MineProcess.getClosestItemDrop(mod,pos, droppedItemTargets);
 
         return Math.min(closestBlock.getLeft(), closestDrop.getLeft());
     }

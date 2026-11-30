@@ -2,8 +2,8 @@ package adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.tasks;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftInInventoryTask;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftInTableTask;
+import adris.altoclef.tasks.L3_Goals.resources.CraftInInventoryTask;
+import adris.altoclef.tasks.L3_Goals.resources.CraftInTableTask;
 import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.BeatMinecraftTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.CraftTarget;

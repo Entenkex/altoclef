@@ -1,207 +1,115 @@
 package adris.altoclef.tasks.L2_Processes.crafting;
 
 import adris.altoclef.AltoClef;
-import adris.altoclef.Debug;
 import adris.altoclef.multiversion.recipemanager.WrappedRecipeEntry;
-import adris.altoclef.tasks.L1_Actions.slot.EnsureFreePlayerCraftingGridTask;
+import adris.altoclef.recipes.CraftNeeds;
+import adris.altoclef.tasks.L1_Actions.slot.EnsureFreeCursorSlotTask;
 import adris.altoclef.tasks.L1_Actions.slot.ReceiveCraftingOutputSlotTask;
 import adris.altoclef.tasksystem.ITaskUsesCraftingGrid;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 import adris.altoclef.util.CraftTarget;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.slots.CraftingTableSlot;
 import adris.altoclef.util.slots.PlayerSlot;
 import adris.altoclef.util.slots.Slot;
-import adris.altoclef.tasksystem.layers.Layer;
-import adris.altoclef.tasksystem.layers.TaskLayer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
 
+import java.util.List;
 import java.util.Optional;
 
+/**
+ * Crafts with the recipe book, the right grid has to be open. The grid is filled for exactly as many as are needed: one click puts in
+ * one more. Filling it up (which the game does with shift) left the rest lying in the grid, and what was made had to be taken one by one.
+ */
 @TaskLayer(Layer.L2)
 public class CraftGenericWithRecipeBooksTask extends Task implements ITaskUsesCraftingGrid {
 
+    /** The server answers within this time. */
+    private static final int ANSWER_TICKS = 10;
+
     private final CraftTarget target;
+    private int waited;
+    /** The grid before the last click, -1: no answer is awaited. */
+    private int clickedAt = -1;
 
     public CraftGenericWithRecipeBooksTask(CraftTarget target) {
         this.target = target;
     }
 
-    /**
-     * This method is called when the mod starts.
-     */
     @Override
     protected void onStart() {
-
+        waited = 0;
+        clickedAt = -1;
     }
 
-    /**
-     * This method handles the logic for the onTick event.
-     * It checks various conditions and performs actions accordingly.
-     *
-     * @return The next task to execute.
-     */
     @Override
     protected Task onTick() {
         AltoClef mod = AltoClef.getInstance();
-
-        // Check if the big crafting UI or player inventory UI is open
-        boolean isBigCraftingOpen = StorageHelper.isBigCraftingOpen();
-        boolean isPlayerInventoryOpen = StorageHelper.isPlayerInventoryOpen();
-
-        // Get the item stack in the cursor slot
-        ItemStack cursorStack = StorageHelper.getItemStackInCursorSlot();
-
-        // Declare variables for the slots to move to and the garbage slot
-        Optional<Slot> moveTo;
-        Optional<Slot> garbage;
-
-        // Check if neither the big crafting UI nor the player inventory UI is open
-        if (!isBigCraftingOpen && !isPlayerInventoryOpen) {
-            // Check if the cursor stack is not empty
-            if (!cursorStack.isEmpty()) {
-                // Find a slot in the player's inventory to move the item to
-                moveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursorStack, false);
-                if (moveTo.isPresent()) {
-                    // Click the slot to move the item to the player's inventory
-                    mod.getSlotHandler().clickSlot(moveTo.get(), 0, SlotActionType.PICKUP);
-                    return null;
-                }
-                // Check if the item can be thrown away
-                if (ItemHelper.canThrowAwayStack(mod, cursorStack)) {
-                    // Click an undefined slot to throw away the item
-                    mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-                    return null;
-                }
-                // Find the garbage slot and click it to move the item there
-                garbage = StorageHelper.getGarbageSlot(mod);
-                if (garbage.isPresent()) {
-                    mod.getSlotHandler().clickSlot(garbage.get(), 0, SlotActionType.PICKUP);
-                }
-                // Click an undefined slot to clear the cursor stack
-                mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-            } else {
-                // Close the screen
-                StorageHelper.closeScreen();
-            }
-        }
-
-        // Determine the output slot based on whether the big crafting UI is open
-        Slot outputSlot = isBigCraftingOpen ? CraftingTableSlot.OUTPUT_SLOT : PlayerSlot.CRAFT_OUTPUT_SLOT;
-        // Get the item stack in the output slot
-        ItemStack output = StorageHelper.getItemStackInSlot(outputSlot);
-
-        // Check if the output item matches the target item and the target count has not been reached
-        if (target.getOutputItem() == output.getItem() && mod.getItemStorage().getItemCount(target.getOutputItem()) < target.getTargetCount()) {
-            // Return a task to receive the crafting output slot
-            return new ReceiveCraftingOutputSlotTask(outputSlot, target.getTargetCount());
-        }
-
-        // Check if the cursor stack is not empty
-        if (!cursorStack.isEmpty()) {
-            // Find a slot in the player's inventory to move the item to
-            moveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursorStack, false);
-            if (moveTo.isPresent()) {
-                // Click the slot to move the item to the player's inventory
-                mod.getSlotHandler().clickSlot(moveTo.get(), 0, SlotActionType.PICKUP);
-                return null;
-            }
-            // Check if the item can be thrown away
-            if (ItemHelper.canThrowAwayStack(mod, cursorStack)) {
-                // Click an undefined slot to throw away the item
-                mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-                return null;
-            }
-            // Find the garbage slot and click it to move the item there
-            garbage = StorageHelper.getGarbageSlot(mod);
-            // Swap the cursor stack with a garbage slot, then throw the garbage. Without a garbage slot keep
-            // the cursor stack: before, the click below threw it away whatever it was (lost swords, 2026-11-28).
-            if (garbage.isPresent()) {
-                mod.getSlotHandler().clickSlot(garbage.get(), 0, SlotActionType.PICKUP);
-                mod.getSlotHandler().clickSlot(Slot.UNDEFINED, 0, SlotActionType.PICKUP);
-            }
+        boolean big = StorageHelper.isBigCraftingOpen();
+        if (!big && !StorageHelper.isPlayerInventoryOpen()) {
+            if (!StorageHelper.getItemStackInCursorSlot().isEmpty()) return new EnsureFreeCursorSlotTask();
+            StorageHelper.closeScreen();
             return null;
         }
+        Slot outputSlot = big ? CraftingTableSlot.OUTPUT_SLOT : PlayerSlot.CRAFT_OUTPUT_SLOT;
+        ItemStack output = StorageHelper.getItemStackInSlot(outputSlot);
+        boolean ready = output.getItem() == target.getOutputItem();
+        ItemStack cursor = StorageHelper.getItemStackInCursorSlot();
+        if (!cursor.isEmpty() && !(ready && ItemHelper.canStackTogether(output, cursor))) return new EnsureFreeCursorSlotTask();
 
-        // Check if neither the big crafting UI nor the player inventory UI is open
-        if (!isBigCraftingOpen) {
-            PlayerSlot[] playerInputSlots = PlayerSlot.CRAFT_INPUT_SLOTS;
-            for (PlayerSlot playerInputSlot : playerInputSlots) {
-                ItemStack playerInput = StorageHelper.getItemStackInSlot(playerInputSlot);
-                if (!playerInput.isEmpty()) {
-                    // Return a task to ensure a free player crafting grid
-                    return new EnsureFreePlayerCraftingGridTask();
-                }
-            }
+        int inGrid = ready ? inGrid(big) : 0;
+        // Taking it is answered by an empty output; what is left of the grid then comes in a moment.
+        boolean awaiting = clickedAt >= 0 ? inGrid <= clickedAt : inGrid == 0 && inGrid(big) > 0;
+        if (awaiting && ++waited < ANSWER_TICKS) {
+            setDebugState("Waiting for the server");
+            return null;
         }
+        boolean full = clickedAt > 0 && inGrid <= clickedAt;
+        waited = 0;
+        clickedAt = -1;
 
-        Optional<WrappedRecipeEntry> recipeToSend = target.gameRecipe();
-        if (recipeToSend.isPresent()) {
-            if (mod.getSlotHandler().canDoSlotAction()) {
-                ClientPlayerEntity player = MinecraftClient.getInstance().player;
-                assert player != null;
-                // Click the recipe to send it
-                mod.getController().clickRecipe(player.currentScreenHandler.syncId, recipeToSend.get().asRecipe(), true);
-                mod.getSlotHandler().registerSlotAction();
-            }
+        CraftNeeds.Fill fill = CraftProcess.needs(target).fill(CraftProcess.crafts(target), inGrid, full, CraftProcess.stock(List.of(target)));
+        if (fill == CraftNeeds.Fill.TAKE) {
+            setDebugState("Taking " + inGrid);
+            return new ReceiveCraftingOutputSlotTask(outputSlot, target.getTargetCount());
         }
-
+        Optional<WrappedRecipeEntry> recipe = target.gameRecipe();
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (recipe.isPresent() && player != null && mod.getSlotHandler().canDoSlotAction()) {
+            setDebugState("Recipe book: " + fill);
+            mod.getController().clickRecipe(player.currentScreenHandler.syncId, recipe.get().asRecipe(), fill == CraftNeeds.Fill.ALL);
+            mod.getSlotHandler().registerSlotAction();
+            clickedAt = inGrid;
+        }
         return null;
     }
 
-    /**
-     * This method is called when the task is interrupted.
-     *
-     * @param interruptTask The task that interrupted the current task.
-     */
+    /** For how many crafts something lies in the grid. */
+    private static int inGrid(boolean big) {
+        int result = 0;
+        for (Slot slot : big ? CraftingTableSlot.INPUT_SLOTS : PlayerSlot.CRAFT_INPUT_SLOTS) {
+            int count = StorageHelper.getItemStackInSlot(slot).getCount();
+            if (count > 0) result = result == 0 ? count : Math.min(result, count);
+        }
+        return result;
+    }
+
     @Override
     protected void onStop(Task interruptTask) {
-
     }
 
-    /**
-     * Checks if a given Task object is equal to this CraftGenericWithRecipeBooksTask object.
-     *
-     * @param other The Task object to compare with.
-     * @return True if the given Task is equal to this CraftGenericWithRecipeBooksTask, false otherwise.
-     */
     @Override
     protected boolean isEqual(Task other) {
-        // Check if the other Task is an instance of CraftGenericWithRecipeBooksTask
-        if (other instanceof CraftGenericWithRecipeBooksTask) {
-            CraftGenericWithRecipeBooksTask task = (CraftGenericWithRecipeBooksTask) other;
-
-            // Check if the target of the other task is equal to the target of this task
-            boolean isEqual = task.target.equals(target);
-
-            // Log a message if the targets are not equal
-            if (!isEqual) {
-                Debug.logInternal("Task targets are not equal");
-            }
-
-            // Return the result of the equality check
-            return isEqual;
-        }
-
-        // Log a message if the other Task is not an instance of CraftGenericWithRecipeBooksTask
-        Debug.logInternal("Task is not an instance of CraftGenericWithRecipeBooksTask");
-
-        // Return false if the other Task is not an instance of CraftGenericWithRecipeBooksTask
-        return false;
+        return other instanceof CraftGenericWithRecipeBooksTask task && task.target.equals(target);
     }
 
-    /**
-     * Returns a debug string representation of the object.
-     *
-     * @return The debug string representation.
-     */
     @Override
     protected String toDebugString() {
-        // Return the debug string.
-        return getClass().getSimpleName() + " (w/ RECIPE): " + target;
+        return "Recipe book: " + target;
     }
 }

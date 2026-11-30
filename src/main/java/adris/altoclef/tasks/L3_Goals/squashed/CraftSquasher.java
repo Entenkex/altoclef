@@ -1,7 +1,7 @@
 package adris.altoclef.tasks.L3_Goals.squashed;
 
 import adris.altoclef.tasks.L3_Goals.ResourceTask;
-import adris.altoclef.tasks.L2_Processes.crafting.CraftInTableTask;
+import adris.altoclef.tasks.L3_Goals.resources.CraftInTableTask;
 import adris.altoclef.util.CraftTarget;
 
 import java.util.ArrayList;

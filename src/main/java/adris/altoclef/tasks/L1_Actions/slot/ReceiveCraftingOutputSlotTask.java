@@ -64,7 +64,8 @@ public class ReceiveCraftingOutputSlotTask extends Task implements ITaskUsesCraf
 
         int craftCount = inOutput.getCount() * getCraftMultipleCount(mod);
         int weWantToAddToInventory = _toTake - mod.getItemStorage().getItemCountInventoryOnly(inOutput.getItem());
-        boolean takeAll = weWantToAddToInventory >= craftCount;
+        // All of the crafts are needed, the last one may bring more than that (7 sticks).
+        boolean takeAll = weWantToAddToInventory > craftCount - inOutput.getCount();
         if (takeAll && mod.getItemStorage().getSlotThatCanFitInPlayerInventory(inOutput, true).isPresent()) {
             setDebugState("Quick moving output");
             mod.getSlotHandler().clickSlot(_slot, 0, SlotActionType.QUICK_MOVE);

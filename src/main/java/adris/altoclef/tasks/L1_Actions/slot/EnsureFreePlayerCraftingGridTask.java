@@ -1,14 +1,9 @@
 package adris.altoclef.tasks.L1_Actions.slot;
 
-import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.StorageHelper;
-import adris.altoclef.util.slots.PlayerSlot;
-import adris.altoclef.util.slots.Slot;
 import adris.altoclef.tasksystem.layers.Layer;
 import adris.altoclef.tasksystem.layers.TaskLayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
 
 @TaskLayer(Layer.L1)
 public class EnsureFreePlayerCraftingGridTask extends Task {
@@ -20,17 +15,10 @@ public class EnsureFreePlayerCraftingGridTask extends Task {
     @Override
     protected Task onTick() {
         setDebugState("Clearing the 2x2 crafting grid");
-        for (Slot slot : PlayerSlot.CRAFT_INPUT_SLOTS) {
-            ItemStack items = StorageHelper.getItemStackInSlot(slot);
-            ItemStack cursor = StorageHelper.getItemStackInCursorSlot();
-            if (!cursor.isEmpty()) {
-                return new EnsureFreeCursorSlotTask();
-            }
-            if (!items.isEmpty()) {
-                AltoClef.getInstance().getSlotHandler().clickSlot(slot, 0, SlotActionType.PICKUP);
-                return null;
-            }
+        if (!StorageHelper.isPlayerCraftingGridEmpty() && !StorageHelper.getItemStackInCursorSlot().isEmpty()) {
+            return new EnsureFreeCursorSlotTask();
         }
+        StorageHelper.emptyPlayerCraftingGrid();
         return null;
     }
 

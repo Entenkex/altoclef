@@ -324,7 +324,7 @@ Check (decided, Q5): **source scan in a unit test**, annotation `@TaskLayer(Laye
   (`movement/`, `resources/`, `container/`, …): `movement/`, `entity/`, `slot/` are now in `L1_Actions/`, `resources/`, `squashed/` in `L3_Goals/`,
   `speedrun/` in `L4_Plans/`, `container/` in `L2_Processes/` (`crafting`, `smelting`, `container`), `construction/` and `misc/` are spread.
 - Stages: all 170 classes are annotated (2026-11-30); known violations are in `src/test/resources/task-layer-violations.txt`
-  (28 at first, now 27). Instead of only reporting, the test already **fails on a new one**, and on a solved one that is still listed. With
+  (28 at first, now 23). Instead of only reporting, the test already **fails on a new one**, and on a solved one that is still listed. With
   lines: `versions/<version>/build/task-layers.txt`.
 - **Extending** a task of a higher layer counts as a violation too: crafting and smelting tasks are `ResourceTask`s and bring
   its whole cascade (pick up, loot, mine) along.
