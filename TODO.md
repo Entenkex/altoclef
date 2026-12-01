@@ -64,6 +64,8 @@ Now (package `adris.altoclef.settings`, branch `feature/settings`):
       a different version. Relocate (`shadowJar { relocate ... }`) if that ever shows up.
 - [ ] Later: GUI (screen API differs per version -> needs a multiversion wrapper); `SettingsEditor` is the backend.
 - [ ] Make priority constants (see 3) configurable as settings.
+- [ ] **Command suggestions as a search** (user, 2026-12-01): like Minecraft's own command suggestions, what is typed may be anywhere in the name
+      (`pick` finds `iron_pickaxe`). For all arguments (items, settings, enums, ...); today only the beginning counts (`startsWith`).
 - [ ] Gamma as a setting (user, 2026-11-29): `@gamma` (`SetGammaCommand`) only lasts for the session, `BeatMinecraftTask` sets 20 on
       its own. Setting with "leave alone" as default, applied on start / reload / change; `@gamma` and the speedrun go through it.
 
@@ -499,6 +501,14 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
   - Shown: the Food source can't become active with the default settings: `minimumFoodAllowed` = 0, and it asks `foodScore < 0`. Only the food in
     the inventory counts, not the hunger. So outside the speedrun nobody ever gets food.
   - Decided: the inventory manager registers food (and worn tools, blocks, ...) on the shopping list, `docs/procurement.md` 2.5, P5b.
+  - P5b-1 (`docs/procurement.md` 4.11): food goes on the list. Run 2026-12-01 19:38: fine for `@goto`.
+- [ ] **Eating by the situation** (user, 2026-12-01), independent of getting food: in a fight for saturation, otherwise what fills the bar best. The situation
+      (fight, fleeing, trip, ...) over the event bus. Today `EatingService` asks flags; "fits exactly" only counts below 15 hunger, so never for food
+      with 5 points or less (bread, raw meat): that waits for 10.
+  - Which food (user): golden apples and golden carrots only if health is missing too, to heal. Otherwise the small stuff first, so that slots get free again.
+  - Task hints too (user, idea, not decided): today `TaskHints`, collected anew every tick from the active task path. `suppressEating`, `enteringPortal`, `combatTarget`, `forceFieldRange`.
+- [ ] **Cooks in small parts** (run 2026-12-01 19:38, `@goto`): of 10 porkchops only 2 were cooked (all of them seemed to cost more than `backupFoodTicks`), 5 minutes later
+      6 more, with a new table and furnace each time (about 1000 and 600 ticks before the cooking began). The furnace is left behind; once it is built, the rest costs little.
 - [ ] **Explores through water** (run 16:49, `@get wheat`: 89 of 280 s in water, two stretches).
   - Shown: while exploring NNE (from tick 2887, score 1.00) 303 blocks in 96 s, about half the walking speed; the heading was not changed
     again for 1921 ticks (a kept heading isn't logged, nor the water share of a heading).
@@ -526,6 +536,10 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
       middle of replanting. Nothing got lost (the process goes on at once), but it is done twice. `ShoppingListTask.shouldAvoidPickingUp`.
 - [ ] **Swims after a cow it knows** (same run, 787–1243: 37 blocks in 433 ticks at y 62, not reached, stopped by hand). Walking cost counts water like land, so the offer
       was 680. Guess: same cause as "Explores through water".
+- [ ] **Swims along the coast** (run 2026-12-01 15:18, `@goto 1000 1000`: 93 of 148 s in water; user: 3 blocks beside the shore). Shown in Baritone's code: grass and ferns are in
+      `blocksToAvoid` (`AltoClef.initializeBaritoneSettings`, since 2022), so they are obstacles that have to be broken: about 6.6 per block instead of 3.6, tall grass 8.6, and no
+      diagonal steps (2 blocks instead of one: 13.3). Water costs 9.1, diagonally 12.9. At hunger 6 and below there is no sprinting either (4.6). Guess: that is why the water wins beside
+      a meadow. Probably part of "Explores through water" and "Swims after a cow it knows". To try: take grass and ferns out of the list.
 - Not covered by the run at 13:04: the shopping list (`@gamer` doesn't use it) and the lone zombie (no such decision in the log), still open.
 
 ## Misc

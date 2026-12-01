@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P4 and P5 are built (4.1 to 4.10). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P5 and the food of P5b are built (4.1 to 4.11). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -76,7 +76,7 @@ the planner can weigh and prepare them. Trackers for the speedrun (its own sched
 - An entry = items, amount, weight, who asked; it goes when it is met or withdrawn.
 - A wish with little weight is only met in passing (as the detours of 4c). With the need it grows, until it comes first: hunger 18 with a cow next to the way,
   hunger 6 without food before anything else. Emergencies and fights stay with the scheduler.
-- The length of the plan counts for food: before a long trip more of it ("Eat first, then plan").
+- The length of the plan counts for food: before a long trip more of it ("Eat first, then plan"). Dropped with 4.11 (user): only the set amount counts.
 - The manager only registers; it neither gets nor eats anything. So `FoodSource` / `CollectFoodTask`'s own trigger goes (it can't start with the default
   settings anyway, run 15:33), eating stays with `EatingService`.
 
@@ -224,6 +224,32 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
 - Run: 1 leather missing → one cow in 160 ticks (offer 208); 3 wheat from a field 150 blocks away, 3 crops broken, each planted again (by the tasks in the log), 751 ticks (offer 669). 2 leather took
   1521 ticks (offer 351): the yield is an average, the second cow was 140 blocks away. Planning 0.27 ms on average, 0.77 ms at most.
 - Not seen: a kill for food in `@gamer` (it took hay, or was stopped on the way), young animals, searching for a mob, another dimension, other crops, other mobs.
+
+### 4.11 P5b-1: wishes with weight, food (runs 2026-12-01 15:05 to 18:58; rules changed, 19:38 fine for `@goto`; with a list and urgent not seen)
+- **The weight of a wish is what it may cost, in ticks** (user): the planner's price (`ShoppingPlanner.price`) decides. What a task requires may cost anything.
+- **Eating and getting food are separate** (user): the manager only looks at the inventory, `EatingService` decides alone what is eaten when (unchanged, as in the last
+  commit by Miran, `1f8e038b`; by situation: TODO 14).
+- `FoodNeed` (pure, tested), in hunger points, raw food counts:
+  - **Refill**: less than `minimumFoodAllowed` (10) in the inventory → up to `foodUnitsToCollect` (30), however full. If that costs too much: up to the minimum. 0 switches it all off.
+  - **Cook**: raw food and nothing ready → what is there, or as much as the minimum if that costs too much. `cooks` in `InventoryManager.food`.
+  - **Urgent**: hunger at `minimumHunger` (10: at 6 it can't sprint) and nothing to eat → before everything else, up to the minimum.
+  - Refilling and cooking may cost `backupFoodTicks` (2400; 0: off), between steps; for tasks without a list at any time.
+- Run 19:38 (`@goto`, empty inventory): 10 porkchops (30 points) first, then on; later cooked 2 of them and ate (hunger 13 → 20), then 6 more. Cooking in parts: TODO 14.
+- Gone: worth growing with the hunger, more for a long plan, 10 points of raw meat as a special case. Run 18:58: it got 4 porkchops instead of 30 points, ate them and hunted again, full.
+- `InventoryManager` (no state): counts, and asks the price of every food in the catalogue for the missing points; the cheapest is the wish. So hay and wheat in
+  the inventory count by themselves. Left out: golden apples and carrots, apples and fish (guessed much too cheap), stews.
+- `ShoppingListTask.weighFood`: between steps, with the goals in one plan ("by the way"). **What can't wait** also ends a running step (not while crafting, smelting, smithing)
+  and is planned alone, else what is closer by would be collected first. Changed if another food costs 30 % less, dropped at twice its worth. A failed step drops the
+  food for 2 minutes, not the goal.
+- Food of a wish isn't protected, nor the raw meat for it: protected food isn't eaten. Second run (15:18): 6 beef carried at hunger 6 for 1600 ticks (protected by the plan), and
+  4 porkchops with `@goto` for 2900 (`FoodSource` didn't stop its finished list, what that protected stayed protected). Corrected. Seen: getting bread from hay, pork for `@goto`.
+- A kill without a weapon took about 600 ticks there (guessed 120), so the price of meat is too low.
+- `FoodSource`: only tasks without a list (`IGetsFood`), same rules, with a list of its own. Doesn't look while it smelts (what is in the furnace would seem missing). `@gamer` and `@food` keep `CollectFoodTask` (P7).
+- **What can wait is only got if it is known**, nothing is searched for. What can't wait: every 40 ticks another food that has turned up is compared.
+- First run (15:05): melons, unknown, were "cheapest" (975: every block without a pickaxe counted as found in 600 ticks), looked for for 100 s and then 2 minutes, also before
+  the goal. Now the search guess is data for what isn't everywhere (`searched(ticks)`: melon, pumpkin, cocoa, rabbits), and the two rules above.
+- Cooking is expensive (200 ticks each). Cooking by the way: P6.
+- Log: `food_wish` (wanted, why, price, worth), `food_wish_done`.
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

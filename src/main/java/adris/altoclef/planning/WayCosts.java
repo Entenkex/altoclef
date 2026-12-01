@@ -1,7 +1,5 @@
 package adris.altoclef.planning;
 
-import adris.altoclef.planning.ResourceInfo.Kind;
-
 /**
  * Guesses in ticks, to be compared with the real times in the decision log. Does not depend on Minecraft.
  */
@@ -37,9 +35,10 @@ final class WayCosts {
     }
 
     /** Finding the first one if nothing is known. */
-    static double search(Kind kind, int tier) {
-        return switch (kind) {
-            case MINE -> switch (tier) {
+    static double search(ResourceInfo way) {
+        if (way.search() > 0) return way.search();
+        return switch (way.kind()) {
+            case MINE -> switch (way.tier()) {
                 case 0 -> 600;
                 case 1 -> 300;
                 case 2 -> 1200;

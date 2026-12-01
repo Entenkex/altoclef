@@ -149,6 +149,24 @@ public final class ShoppingPlanner {
         return plan(goals, inventory, nearbyStations, ownStations, keepTables, () -> new Run(inventory, nearbyStations, finder, choices));
     }
 
+    /**
+     * What it would cost by the cheapest way, infinite if it can't be had.
+     *
+     * @param known only with what is known, nothing is looked for
+     */
+    public double price(Goal goal, Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder, WayChoices choices, boolean known) {
+        Run run = new Run(inventory, nearbyStations, finder, choices);
+        run.known = known;
+        int missing = run.take(goal.items(), goal.count(), true, new TreeMap<>());
+        if (missing == 0) return 0;
+        ResourceInfo info = info(goal);
+        return info == null ? Double.POSITIVE_INFINITY : run.price(info, missing);
+    }
+
+    private ResourceInfo info(Goal goal) {
+        return goal.name() != null ? byName.get(goal.name()) : goal.items().size() == 1 ? byItem.get(goal.items().iterator().next()) : null;
+    }
+
     private ShoppingPlan planOnce(List<Goal> goals, Map<String, Integer> inventory, Collection<String> nearbyStations, Run run) {
         Map<String, Integer> delivers = new TreeMap<>();
         // First what is already there, so that making one goal doesn't use up another one.
@@ -159,8 +177,7 @@ public final class ShoppingPlanner {
         for (int i = 0; i < missing.length; i++) {
             if (missing[i] == 0) continue;
             Goal goal = goals.get(i);
-            ResourceInfo info = goal.name() != null ? byName.get(goal.name())
-                    : goal.items().size() == 1 ? byItem.get(goal.items().iterator().next()) : null;
+            ResourceInfo info = info(goal);
             String label = goal.name() != null ? goal.name() : String.join("|", goal.items());
             run.need(goal.items(), missing[i], info != null ? info : unknown(label, goal.items()), true, delivers);
         }
@@ -276,6 +293,8 @@ public final class ShoppingPlanner {
         /** Null: only the way of the entry. */
         private final Finder finder;
         private final WayChoices choices;
+        /** Looking for something is no way. */
+        private boolean known;
         private final Map<String, List<Offer>> considered = new TreeMap<>();
         private final Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
         private final Map<String, List<Limited>> limited = new HashMap<>();
@@ -485,8 +504,9 @@ public final class ShoppingPlanner {
 
         private Offer offerPlace(ResourceInfo way, int count) {
             Optional<Finder.Found> place = found.computeIfAbsent(way, finder::find);
+            if (known && place.isEmpty()) return new Offer(way, null, count, Double.POSITIVE_INFINITY, false);
             int there = place.map(Finder.Found::amount).orElse(0);
-            double search = alternatives.getOrDefault(way.name(), List.of()).contains(way) ? WayCosts.SEARCH_PLACED : WayCosts.search(way.kind(), way.tier());
+            double search = alternatives.getOrDefault(way.name(), List.of()).contains(way) ? WayCosts.SEARCH_PLACED : WayCosts.search(way);
             double cost = WayCosts.work(way, count, 1) + place.map(Finder.Found::cost).orElse(0.0);
             // The rest has to be looked for.
             if (there < count) cost += search;

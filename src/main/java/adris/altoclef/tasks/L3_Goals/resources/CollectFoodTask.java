@@ -12,6 +12,7 @@ import adris.altoclef.tasks.L3_Goals.resources.CraftInTableTask;
 import adris.altoclef.tasks.L2_Processes.smelting.SmeltInSmokerTask;
 import adris.altoclef.tasks.L1_Actions.movement.PickupDroppedItemTask;
 import adris.altoclef.tasks.L1_Actions.movement.TravelExploreTask;
+import adris.altoclef.tasksystem.IGetsFood;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.tasksystem.selection.Score;
 import adris.altoclef.tasksystem.strategy.Strategy;
@@ -46,7 +47,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 @TaskLayer(Layer.L3)
-public class CollectFoodTask extends Task {
+public class CollectFoodTask extends Task implements IGetsFood {
 
 
     // Represents order of preferred mobs to least preferred

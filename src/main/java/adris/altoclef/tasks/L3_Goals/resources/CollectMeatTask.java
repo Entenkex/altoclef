@@ -6,6 +6,7 @@ import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.tasks.L2_Processes.smelting.SmeltInSmokerTask;
 import adris.altoclef.tasks.L1_Actions.movement.PickupDroppedItemTask;
 import adris.altoclef.tasks.L1_Actions.movement.TravelExploreTask;
+import adris.altoclef.tasksystem.IGetsFood;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.SmeltTarget;
@@ -29,7 +30,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 @TaskLayer(Layer.L3)
-public class CollectMeatTask extends Task {
+public class CollectMeatTask extends Task implements IGetsFood {
     public static final CookableFoodTarget[] COOKABLE_FOODS = new CookableFoodTarget[]{
             new CookableFoodTarget("beef", CowEntity.class),
             new CookableFoodTarget("porkchop", PigEntity.class),

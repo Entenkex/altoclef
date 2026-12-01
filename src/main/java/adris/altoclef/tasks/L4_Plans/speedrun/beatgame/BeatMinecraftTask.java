@@ -51,6 +51,7 @@ import adris.altoclef.tasks.L3_Goals.misc.SleepThroughNightTask;
 import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.prioritycalculators.CollectFoodPriorityCalculator;
 import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.prioritycalculators.DistanceItemPriorityCalculator;
 import adris.altoclef.tasks.L4_Plans.speedrun.beatgame.prioritytask.prioritycalculators.StaticItemPriorityCalculator;
+import adris.altoclef.tasksystem.IGetsFood;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.EntityTracker;
 import adris.altoclef.trackers.storage.ItemStorageTracker;
@@ -91,7 +92,7 @@ import static net.minecraft.client.MinecraftClient.getInstance;
 
 
 @TaskLayer(Layer.L4)
-public class BeatMinecraftTask extends Task {
+public class BeatMinecraftTask extends Task implements IGetsFood {
 
     private static final Item[] COLLECT_EYE_ARMOR = new Item[]{
             Items.DIAMOND_CHESTPLATE,

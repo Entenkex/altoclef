@@ -1,5 +1,6 @@
 package adris.altoclef;
 
+import adris.altoclef.planning.FoodNeed;
 import adris.altoclef.control.KillAura;
 import adris.altoclef.multiversion.versionedfields.Items;
 import adris.altoclef.settings.Setting;
@@ -47,6 +48,8 @@ public class Settings {
     private final Setting<Float> resourcePickupDropRange;
     private final Setting<Integer> minimumFoodAllowed;
     private final Setting<Integer> foodUnitsToCollect;
+    private final Setting<Integer> minimumHunger;
+    private final Setting<Integer> backupFoodTicks;
     private final Setting<Float> resourceChestLocateRange;
     private final Setting<Float> resourceMineRange;
     private final Setting<Boolean> avoidSearchingDungeonChests;
@@ -112,10 +115,18 @@ public class Settings {
                 .description("Use the recipe book to fill the crafting grid (much faster). If false, items are placed slot by slot.").register(m);
         resourcePickupDropRange = Setting.floating(P + "resourcePickupDropRange", -1f).range(-1f, 10_000f)
                 .description("Dropped resource items further away than this are not picked up. -1 disables the limit.").register(m);
-        minimumFoodAllowed = Setting.integer(P + "minimumFoodAllowed", 0).range(0, 10_000)
-                .description("Minimum food (units) to keep in the inventory; below this the bot collects more.").register(m);
-        foodUnitsToCollect = Setting.integer(P + "foodUnitsToCollect", 0).range(0, 10_000)
-                .description("Food units to collect when food is below minimumFoodAllowed.").register(m);
+        minimumFoodAllowed = Setting.integer(P + "minimumFoodAllowed", 10).range(0, 10_000)
+                .description("With less food than this in the inventory (hunger points, a bread has 5) more is got. 0: never.").register(m);
+        foodUnitsToCollect = Setting.integer(P + "foodUnitsToCollect", 30).range(0, 10_000)
+                .description("How much food (hunger points) there should be then.").register(m);
+        minimumHunger = Setting.integer(P + "minimumHunger", 10).range(0, 20)
+                .description("""
+                        With this hunger and nothing to eat in the inventory, food comes before everything else, also in the middle of a step.
+                        At 6 the bot can't sprint any more, neither to hunt nor to run away.""").register(m);
+        backupFoodTicks = Setting.integer(P + "backupFoodTicks", 2400).range(0, 72_000)
+                .description("""
+                        What getting more food, or cooking if there is only raw food, may take as long as it can wait (ticks, 20 per second).
+                        Only food it knows of. 0: not before it can't wait.""").register(m);
         resourceChestLocateRange = Setting.floating(P + "resourceChestLocateRange", 500f).range(0f, 10_000f)
                 .description("""
                         Cached chests within this range are used to get resources from. 0 disables chest pickups.
@@ -332,8 +343,8 @@ public class Settings {
         return foodUnitsToCollect.get();
     }
 
-    public int getMinimumFoodAllowed() {
-        return minimumFoodAllowed.get();
+    public FoodNeed.Rules getFoodRules() {
+        return new FoodNeed.Rules(minimumFoodAllowed.get(), foodUnitsToCollect.get(), minimumHunger.get(), backupFoodTicks.get());
     }
 
     public boolean isMobDefense() {

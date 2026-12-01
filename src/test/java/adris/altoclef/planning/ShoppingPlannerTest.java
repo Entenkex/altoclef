@@ -822,13 +822,47 @@ class ShoppingPlannerTest {
         assertEquals(WayCosts.work(hide, 1, 1), WayCosts.work(hide.withPerKill(2), 3, 1));
         Map<String, Finder.Found> one = Map.of("leather:MOB", new Finder.Found(50, 1));
         double enough = mobOffer(one, 1), tooFew = mobOffer(one, 2);
-        assertTrue(tooFew > enough + WayCosts.search(Kind.MOB, 0), "the second cow has to be looked for");
+        assertTrue(tooFew > enough + WayCosts.search(CATALOGUE.get("leather")), "the second cow has to be looked for");
         assertTrue(mobOffer(Map.of(), 1) > enough);
     }
 
     private static double mobOffer(Map<String, Finder.Found> world, int leather) {
         return priced(Map.of(), Set.of(), world, goal("leather", leather)).offers().get("leather").stream()
                 .filter(offer -> offer.way().kind() == Kind.MOB).findFirst().orElseThrow().cost();
+    }
+
+    private static double price(Map<String, Integer> inventory, Map<String, Finder.Found> world, ShoppingPlanner.Goal goal) {
+        return planner().price(goal, inventory, TABLE, way -> way.kind().fromRecipe() ? Optional.empty() : Optional.ofNullable(world.get(way.name() + ":" + way.kind())), new WayChoices(), false);
+    }
+
+    @Test
+    void whatIsThereMakesItCheaper() {
+        Map<String, Finder.Found> field = Map.of("wheat:CROP", new Finder.Found(260, 30));
+        ShoppingPlanner.Goal wheat = goal("wheat", 10);
+        assertEquals(0, price(inventory("wheat", 10), field, wheat));
+        double all = price(Map.of(), field, wheat);
+        assertTrue(price(inventory("wheat", 6), field, wheat) < all);
+        // two hay blocks: only crafting
+        assertTrue(price(inventory("hay_block", 2), field, wheat) < 100);
+        assertTrue(price(Map.of(), Map.of(), wheat) > all);
+        assertTrue(Double.isInfinite(price(Map.of(), Map.of(), new ShoppingPlanner.Goal(null, Set.of("minecraft:bedrock"), 1))));
+    }
+
+    /** Run 2026-12-01 15:05: melons were looked for for 2 minutes, no jungle anywhere. */
+    @Test
+    void whatIsNotEverywhereIsFarAway() {
+        ResourceInfo sand = CATALOGUE.get("sand");
+        assertEquals(WayCosts.search(sand), WayCosts.search(sand.withSearch(0)));
+        assertEquals(20_000, WayCosts.search(sand.withSearch(20_000)));
+    }
+
+    @Test
+    void nothingIsLookedForIfItHasToBeKnown() {
+        Finder field = way -> way.kind() == Kind.CROP ? Optional.of(new Finder.Found(260, 30)) : Optional.empty();
+        assertEquals(price(Map.of(), Map.of("wheat:CROP", new Finder.Found(260, 30)), goal("wheat", 3)),
+                planner().price(goal("wheat", 3), Map.of(), TABLE, field, new WayChoices(), true));
+        assertTrue(Double.isInfinite(planner().price(goal("wheat", 3), Map.of(), TABLE, way -> Optional.empty(), new WayChoices(), true)));
+        assertTrue(planner().price(goal("wheat", 3), inventory("hay_block", 1), TABLE, way -> Optional.empty(), new WayChoices(), true) < 100);
     }
 
     @Test

@@ -6,8 +6,10 @@ import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.mining.PathEstimate;
+import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.planning.CollectOrder;
 import adris.altoclef.planning.FinderCache;
+import adris.altoclef.planning.FoodNeed;
 import adris.altoclef.planning.Offer;
 import adris.altoclef.planning.PlanProgress;
 import adris.altoclef.planning.ResourceInfo;
@@ -19,6 +21,8 @@ import adris.altoclef.tasks.L2_Processes.container.LookIntoContainerTask;
 import adris.altoclef.tasks.L2_Processes.construction.TakeBlockAlongTask;
 import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.FailReason;
+import adris.altoclef.tasksystem.IGetsFood;
+import adris.altoclef.tasksystem.requirements.ItemRequirement;
 import adris.altoclef.tasksystem.requirements.Requirement;
 import adris.altoclef.tasksystem.requirements.RequirementCollector;
 import adris.altoclef.tasksystem.requirements.ToolRequirement;
@@ -26,6 +30,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.CatalogueRequirements;
 import adris.altoclef.util.Containers;
+import adris.altoclef.util.InventoryManager;
 import adris.altoclef.util.PlanSteps;
 import adris.altoclef.util.RegistryCrafting;
 import adris.altoclef.util.MiningRequirement;
@@ -44,9 +49,11 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -58,7 +65,7 @@ import java.util.Set;
  * with it. Anything that doesn't work out falls back to the plain catalogue task, which finds its own way.
  */
 @TaskLayer(Layer.L4)
-public class ShoppingListTask extends ResourceTask implements RequirementCollector {
+public class ShoppingListTask extends ResourceTask implements RequirementCollector, IGetsFood {
 
     /** Ticks between two plans while a step is running. */
     private static final int REPLAN_TICKS = 5;
@@ -93,6 +100,16 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     private int failedSteps;
     /** What tasks below require and the plan didn't know of, got before everything else. */
     private final Map<Requirement, ItemTarget> wishes = new LinkedHashMap<>();
+    /** Ticks between two looks at the food: between steps, while one runs. */
+    private static final int FOOD_BETWEEN = 20, FOOD_RUNNING = 40;
+    /** After food couldn't be had. */
+    private static final int FOOD_PAUSE = 2400;
+    /** Weighs food too. Not for what a task requires, there somebody else does. */
+    private final boolean withFood;
+    /** One of the wishes: food, got by the way or before everything else. */
+    private ItemRequirement food;
+    private boolean foodUrgent, foodCooks;
+    private long nextFood;
     /** The planner can't get these. */
     private final Set<Requirement> refused = new HashSet<>();
     /** How often the same thing was missing since a step got finished. */
@@ -129,22 +146,27 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Was on a trip: tables come along only if the wood is there. */
     private boolean tripDone;
 
-    public ShoppingListTask(List<ItemTarget> goals) {
+    private ShoppingListTask(List<ItemTarget> goals, boolean withFood) {
         super(goals.toArray(new ItemTarget[0]));
         this.goals = List.copyOf(goals);
+        this.withFood = withFood;
     }
 
     /**
      * The shopping list if the planner can work everything out (and is enabled), otherwise the plain catalogue task.
      */
     public static Task getItems(AltoClef mod, List<ItemTarget> goals) {
-        return forWishes(mod, goals).orElseGet(() -> plain(goals));
+        return list(mod, goals, true).orElseGet(() -> plain(goals));
     }
 
     /** A list for something a task requires, empty if the planner can't work it out or is off. */
     public static Optional<Task> forWishes(AltoClef mod, List<ItemTarget> goals) {
+        return list(mod, goals, false);
+    }
+
+    private static Optional<Task> list(AltoClef mod, List<ItemTarget> goals, boolean withFood) {
         return mod.getModSettings().shouldUseShoppingList() && ShoppingPlans.planWithOffers(mod, goals).plan().isComplete()
-                ? Optional.of(new ShoppingListTask(goals)) : Optional.empty();
+                ? Optional.of(new ShoppingListTask(goals, withFood)) : Optional.empty();
     }
 
     private static Task plain(List<ItemTarget> goals) {
@@ -198,6 +220,74 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         leaveStep();
     }
 
+    @Override
+    public boolean getsFood() {
+        return withFood && fallback == null;
+    }
+
+    /**
+     * Food as a wish: taken if it costs no more than it is worth. While a step runs only if it can't wait.
+     */
+    private void weighFood(AltoClef mod, boolean between) {
+        if (!withFood || ticks < nextFood || finder == null) return;
+        if (!between) {
+            ResourceInfo.Kind kind = progress.active().map(ShoppingPlan.Step::kind).orElse(null);
+            // Items are on the move.
+            if (onDetour || kind == null || kind.fromRecipe() || kind == ResourceInfo.Kind.SMITH || !inventorySettled()) return;
+        }
+        nextFood = ticks + (between ? FOOD_BETWEEN : FOOD_RUNNING);
+        FoodNeed need = InventoryManager.foodNeed(mod, goals);
+        // Being on the way for it, that it is above the minimum again is no reason to stop. What is being cooked isn't in the inventory.
+        boolean enough = foodUrgent ? need.relieved() : foodCooks ? between && !need.cook() : need.missing() == 0;
+        if (food != null && enough) {
+            dropFood("enough");
+            if (!between) leaveStep();
+            return;
+        }
+        if (need.worth() == 0 || !between && !need.isUrgent()) return;
+        Optional<InventoryManager.Food> found = InventoryManager.food(mod, need, goals, stations, finder, choices);
+        if (food != null && (foodUrgent || !need.isUrgent())) {
+            double now = price(mod, food.target());
+            if (!foodUrgent && now > 2 * need.worth()) {
+                dropFood("too expensive now");
+            } else if (found.isEmpty() || !InventoryManager.isClearlyCheaper(found.get(), now)) {
+                return;
+            }
+        }
+        if (found.isEmpty()) return;
+        InventoryManager.Food best = found.get();
+        if (food != null) wishes.remove(food);
+        food = new ItemRequirement(best.target());
+        foodUrgent |= need.isUrgent();
+        foodCooks = best.cooks();
+        wishes.put(food, best.target());
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("wanted", best.target().toString());
+        fields.put("why", best.cooks() ? "cook" : need.kind().name().toLowerCase(Locale.ROOT));
+        fields.put("price", Math.round(best.price()));
+        fields.put("worth", need.isUrgent() ? "any" : String.valueOf(Math.round(need.worth())));
+        fields.put("missing", need.missing());
+        Diagnostics.note("food_wish", "Food: " + best.target(), fields);
+        if (!between) leaveStep();
+    }
+
+    private double price(AltoClef mod, ItemTarget target) {
+        return ShoppingPlans.price(mod, target, stations, finder, choices, false);
+    }
+
+    private void dropFood(String why) {
+        Diagnostics.note("food_wish_done", "Food: " + why, Map.of("wanted", food.target().toString(), "why", why));
+        wishes.remove(food);
+        food = null;
+        foodUrgent = false;
+        foodCooks = false;
+    }
+
+    private void pauseFood(String why) {
+        dropFood(why);
+        nextFood = ticks + FOOD_PAUSE;
+    }
+
     private void leaveStep() {
         progress.abandon();
         stepTask = null;
@@ -207,6 +297,8 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
 
     /** What is wished for, then the goals. */
     private List<ItemTarget> wanted() {
+        // Alone: what is closer by would be collected before it.
+        if (foodUrgent) return List.of(food.target());
         List<ItemTarget> result = new ArrayList<>(wishes.values());
         result.addAll(goals);
         return result;
@@ -251,9 +343,17 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
      */
     private void protectPlannedItems(AltoClef mod) {
         Set<String> keys = new HashSet<>();
-        for (ShoppingPlan.Step step : plan.steps()) {
-            keys.add(step.key());
-            keys.addAll(step.uses().keySet());
+        // Food for the bot and what it is cooked from, as far as that can be eaten: protected it wouldn't be.
+        Set<String> eaten = new HashSet<>();
+        for (int i = plan.steps().size() - 1; i >= 0; i--) {
+            ShoppingPlan.Step step = plan.steps().get(i);
+            boolean forFood = food != null && Arrays.stream(PlanSteps.items(step.key())).anyMatch(food.target()::matches) || eaten.contains(step.key());
+            if (forFood) eaten.add(step.key());
+            else keys.add(step.key());
+            for (String used : step.uses().keySet()) {
+                if (forFood && Arrays.stream(PlanSteps.items(used)).allMatch(ItemVer::isFood)) eaten.add(used);
+                else keys.add(used);
+            }
         }
         for (String key : keys) {
             for (Item item : PlanSteps.items(key)) {
@@ -281,6 +381,8 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             nextPlan = 0;
         }
         wishes.keySet().removeIf(Requirement::isMet);
+        if (food != null && !wishes.containsKey(food)) dropFood("got it");
+        if (stepTask != null && !stepTask.isFinished()) weighFood(mod, false);
         if (missing != null) {
             handleMissing();
             if (fallback != null) return fallback;
@@ -306,7 +408,10 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             if (finished) {
                 progress.active().map(ShoppingPlan.Step::station).ifPresent(station -> usedStations.put(station, mod.getPlayer().getPos()));
             }
-            if (stepTask == null || finished) stations = ShoppingPlans.stations(mod, usedStations);
+            if (stepTask == null || finished) {
+                stations = ShoppingPlans.stations(mod, usedStations);
+                weighFood(mod, true);
+            }
             else countPlacedStation(mod);
             // On a trip it is too late to get wood for a table to take along.
             boolean onTrip = !finished && progress.active().map(ShoppingPlan.Step::isTrip).orElse(false);
@@ -315,7 +420,9 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             if (!plan.isComplete() && !wishes.isEmpty()) {
                 // Not with the planner: it is fetched where it is needed.
                 refused.addAll(wishes.keySet());
+                refused.remove(food);
                 wishes.clear();
+                if (food != null) pauseFood("can't be planned");
                 plan = makePlan(mod, stations, stationsHere.keySet(), false, true);
             }
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
@@ -537,6 +644,13 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Another way, as long as there is one. If nothing helps, the plain task may know one, and if that fails too, so do we. */
     private void stepFailed(Failure why) {
         ShoppingPlan.Step step = progress.active().orElse(null);
+        if (food != null) {
+            // Not a reason to give up the goal.
+            if (step != null) choices.block(step.name(), step.kind());
+            pauseFood("step failed: " + why.detail());
+            leaveStep();
+            return;
+        }
         if (step == null || ++failedSteps >= MAX_FAILED) {
             giveUp("step failed: " + why.detail());
             return;

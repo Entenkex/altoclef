@@ -62,6 +62,15 @@ public final class ShoppingPlans {
         return planner(mod).planWithOffers(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables, finder, choices);
     }
 
+    /**
+     * What a target would cost in ticks, infinite if it can't be had.
+     *
+     * @param known only with what is known, nothing is looked for
+     */
+    public static double price(AltoClef mod, ItemTarget target, Set<String> stations, Finder finder, WayChoices choices, boolean known) {
+        return planner(mod).price(goals(List.of(target)).get(0), RegistryCrafting.inventoryAndGrid(mod), stations, finder, choices, known);
+    }
+
     /** What the trackers know, asked anew every time: a millisecond each, see {@link adris.altoclef.planning.FinderCache}. */
     public static Finder finder(AltoClef mod) {
         return way -> find(mod, way);

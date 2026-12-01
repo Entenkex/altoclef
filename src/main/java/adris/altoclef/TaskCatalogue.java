@@ -145,8 +145,8 @@ public class TaskCatalogue {
             mob("leather", Items.LEATHER, CowEntity.class, 1);
             mob("feather", Items.FEATHER, ChickenEntity.class, 1);
             mob("rotten_flesh", Items.ROTTEN_FLESH, ZombieEntity.class, 1);
-            mob("rabbit_foot", Items.RABBIT_FOOT, RabbitEntity.class, 0.1);
-            mob("rabbit_hide", Items.RABBIT_HIDE, RabbitEntity.class, 0.5);
+            mob("rabbit_foot", Items.RABBIT_FOOT, RabbitEntity.class, 0.1).searched(6000);
+            mob("rabbit_hide", Items.RABBIT_HIDE, RabbitEntity.class, 0.5).searched(6000);
             mob("slime_ball", Items.SLIME_BALL, SlimeEntity.class, 1);
             mob("wither_skeleton_skull", Items.WITHER_SKELETON_SKULL, WitherSkeletonEntity.class, 0.025).forceDimension(Dimension.NETHER);
             mob("ink_sac", Items.INK_SAC, SquidEntity.class, 2); // Warning, this probably won't work.
@@ -156,8 +156,8 @@ public class TaskCatalogue {
             mine("brown_mushroom", MiningRequirement.HAND, new Block[]{Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK}, Items.BROWN_MUSHROOM);
             mine("red_mushroom", MiningRequirement.HAND, new Block[]{Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK}, Items.RED_MUSHROOM);
             mine("mushroom", MiningRequirement.HAND, new Block[]{Blocks.BROWN_MUSHROOM, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.RED_MUSHROOM, Blocks.RED_MUSHROOM_BLOCK}, Items.BROWN_MUSHROOM, Items.RED_MUSHROOM);
-            mine("melon_slice", MiningRequirement.HAND, Blocks.MELON, Items.MELON_SLICE);
-            mine("pumpkin", MiningRequirement.HAND, Blocks.PUMPKIN, Items.PUMPKIN);
+            mine("melon_slice", MiningRequirement.HAND, Blocks.MELON, Items.MELON_SLICE).searched(20_000);
+            mine("pumpkin", MiningRequirement.HAND, Blocks.PUMPKIN, Items.PUMPKIN).searched(8000);
             mine("bell", MiningRequirement.WOOD, Blocks.BELL, Items.BELL);
             mine("nether_wart", MiningRequirement.HAND, Blocks.NETHER_WART, Items.NETHER_WART).forceDimension(Dimension.NETHER);
             mine("crimson_fungus", MiningRequirement.HAND, Blocks.CRIMSON_FUNGUS, Items.CRIMSON_FUNGUS).forceDimension(Dimension.NETHER);
@@ -172,7 +172,7 @@ public class TaskCatalogue {
             simple("blaze_rod", Items.BLAZE_ROD, CollectBlazeRodsTask::new).plannedAs(Kind.MOB).forceDimension(Dimension.NETHER); // Not super simple tbh lmao
             //simple("quartz", Items.QUARTZ, CollectQuartzTask::new);
             mine("quartz", MiningRequirement.WOOD, Blocks.NETHER_QUARTZ_ORE, Items.QUARTZ).forceDimension(Dimension.NETHER);
-            simple("cocoa_beans", Items.COCOA_BEANS, CollectCocoaBeansTask::new);
+            simple("cocoa_beans", Items.COCOA_BEANS, CollectCocoaBeansTask::new).searched(20_000);
             shear("cobweb", Blocks.COBWEB, Items.COBWEB).dontMineIfPresent();
             colorfulTasks("wool", color -> color.wool, (color, count) -> new CollectWoolTask(color.color, count), Kind.OTHER);
             // Misc greenery
@@ -963,7 +963,7 @@ public class TaskCatalogue {
     }
 
     private static void mobCook(String uncookedName, String cookedName, Item uncooked, Item cooked, Class<?> mobClass, double perKill) {
-        mob(uncookedName, uncooked, mobClass, perKill);
+        mob(uncookedName, uncooked, mobClass, perKill).searched(mobClass == RabbitEntity.class ? 6000 : 0);
         smelted(cookedName, cooked);
     }
 
@@ -1068,6 +1068,7 @@ public class TaskCatalogue {
         private Item[] _seeds = new Item[0];
         private Class<?> _mobClass;
         private double _perKill = 1;
+        private double _search;
 
         public CataloguedResource(Item[] targets, Function<Integer, ResourceTask> getResource) {
             _targets = targets;
@@ -1098,6 +1099,12 @@ public class TaskCatalogue {
 
         CataloguedResource replantedWith(Item... seeds) {
             _seeds = seeds;
+            return this;
+        }
+
+        /** Ticks to find the first one, for what isn't everywhere (jungle, desert). */
+        CataloguedResource searched(double ticks) {
+            _search = ticks;
             return this;
         }
 
@@ -1132,7 +1139,7 @@ public class TaskCatalogue {
             Set<String> items = new TreeSet<>();
             for (Item item : _targets) items.add(MinecraftItemIds.id(item));
             return new ResourceInfo(name, items, _kind, _requirement.ordinal(),
-                    _forceDimension ? _targetDimension.name() : null, _inputs, _tools, _station, _perKill);
+                    _forceDimension ? _targetDimension.name() : null, _inputs, _tools, _station, _perKill, _search);
         }
 
         public CataloguedResource mineIfPresent() {
