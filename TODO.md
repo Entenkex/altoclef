@@ -64,8 +64,8 @@ Now (package `adris.altoclef.settings`, branch `feature/settings`):
       a different version. Relocate (`shadowJar { relocate ... }`) if that ever shows up.
 - [ ] Later: GUI (screen API differs per version -> needs a multiversion wrapper); `SettingsEditor` is the backend.
 - [ ] Make priority constants (see 3) configurable as settings.
-- [ ] **Command suggestions as a search** (user, 2026-12-01): like Minecraft's own command suggestions, what is typed may be anywhere in the name
-      (`pick` finds `iron_pickaxe`). For all arguments (items, settings, enums, ...); today only the beginning counts (`startsWith`).
+- [ ] **Command suggestions as a search** (user, 2026-12-01): like Minecraft's own command suggestions, what is typed may be anywhere in the name:
+      `@get pick` suggests all pickaxes. Only the suggestions, no alias. For all arguments (items, settings, enums, ...); today only the beginning counts (`startsWith`).
 - [ ] Gamma as a setting (user, 2026-11-29): `@gamma` (`SetGammaCommand`) only lasts for the session, `BeatMinecraftTask` sets 20 on
       its own. Setting with "leave alone" as default, applied on start / reload / change; `@gamma` and the speedrun go through it.
 
@@ -442,8 +442,8 @@ User, 2026-11-29: wanted, e.g. penalties depending on the inventory.
       tools), computed anew when an input changes; never written to disk, all restored on stop. Tasks ask for a modifier,
       nobody writes directly.
 - [ ] **Few blocks** → placing costs more (the speedrun's 10 / 7.5 / 5 for everyone, smooth, and "keep N blocks for later steps").
-- [ ] **Tools with low durability** → breaking costs more; with the last pickaxe that is needed for a goal, much more (also
-      plan a spare one, the shopping list doesn't know durability).
+- [ ] **Tools with low durability** → breaking costs more; with the last pickaxe that is needed for a goal, much more (the
+      spare one is planned: `docs/procurement.md` 4.12).
 - [ ] Further inputs: health / hunger (sprint, falls), no water bucket (falls, lava), night on the surface.
 - [ ] Pure function inventory → modifiers, unit tested; changes logged (`baritone_tuning`) so a strange path can be explained.
 - [ ] Setting to switch it off as a whole.
@@ -502,6 +502,16 @@ movement keys, screens / cursor, furnaces), then fix these in that frame. Run: 2
     the inventory counts, not the hunger. So outside the speedrun nobody ever gets food.
   - Decided: the inventory manager registers food (and worn tools, blocks, ...) on the shopping list, `docs/procurement.md` 2.5, P5b.
   - P5b-1 (`docs/procurement.md` 4.11): food goes on the list. Run 2026-12-01 19:38: fine for `@goto`.
+  - [ ] Not seen in game: refill and cook between the steps of a list (`@get iron_pickaxe`, no food, animals near); urgent (hunger 10, nothing to eat, in the
+        middle of a step, `/effect give @s minecraft:hunger 60 60`); `backupFoodTicks` 0; raw chicken and potatoes; only one kind known and too few of it.
+- [ ] **Repair enchanted tools** (user, 2026-12-01) instead of replacing them: anvil (levels), mending, or two of a kind on the grindstone / in the grid (takes the enchantments).
+      Nothing there repairs today; put an enchanted tool aside before it breaks. Goes with P5b-2 (`docs/procurement.md` 4.12): that only makes a new plain one.
+- [ ] **A saved iron pickaxe counts as a pickaxe** (found in code, not seen): `StorageHelper.shouldSaveStack` doesn't use it below 30 uses for stone (below 8 only for diamonds),
+      planner and requirement think it can be used. With no other one the block would be mined by hand.
+- [ ] **Hits animals with the pickaxe** (user, run 2026-12-01): without a sword `AbstractKillEntityTask.bestWeapon` keeps whatever is in the hand, so a pickaxe wears out
+      (2 uses a hit). Wanted: axe, else the hand or something without durability; never the last pickaxe.
+- [ ] **A crafting table too many** (run 2026-12-02 17:04, ticks 1237–1462): crafted one for the spare pickaxe, the step then asked for a table again (`plan_requirement`),
+      2 more logs; later another one was crafted. Placed and not found again, or crafted into the furnace plan? Not looked into.
 - [ ] **Eating by the situation** (user, 2026-12-01), independent of getting food: in a fight for saturation, otherwise what fills the bar best. The situation
       (fight, fleeing, trip, ...) over the event bus. Today `EatingService` asks flags; "fits exactly" only counts below 15 hunger, so never for food
       with 5 points or less (bread, raw meat): that waits for 10.

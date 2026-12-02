@@ -78,7 +78,7 @@ In the end every plan is played through once more (`check`); if that fails, it i
 - **Variants**: what is collected ("any wool") counts as the right colour; if it isn't, the next plan collects more (section 15).
 - **Greedy**: one recipe for the whole amount; no comparison of ways (iron from a chest, obsidian by casting).
 - **Dimensions** are shown, but a portal (obsidian, flint and steel) is not planned.
-- **Not in the plan**: shovels / axes / swords, food, armor, durability (one pickaxe for 64 diamonds), inventory space.
+- **Not in the plan**: shovels / axes / swords, armor, inventory space (food and durability: `docs/procurement.md` 4.11, 4.12).
 - **Chance**: flint from gravel, mob drops etc. are one step with a count; the task knows how often it has to try.
 - **Fuel**: "burn everything" (`limitFuelsToSupportedFuels` off) is not used, planks may be needed for something else.
   `CollectFuelTask` collects one smelt more than needed, so it may fetch one coal more than planned.

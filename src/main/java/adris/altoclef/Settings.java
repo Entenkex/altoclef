@@ -50,6 +50,7 @@ public class Settings {
     private final Setting<Integer> foodUnitsToCollect;
     private final Setting<Integer> minimumHunger;
     private final Setting<Integer> backupFoodTicks;
+    private final Setting<Integer> minimumToolUses;
     private final Setting<Float> resourceChestLocateRange;
     private final Setting<Float> resourceMineRange;
     private final Setting<Boolean> avoidSearchingDungeonChests;
@@ -127,6 +128,10 @@ public class Settings {
                 .description("""
                         What getting more food, or cooking if there is only raw food, may take as long as it can wait (ticks, 20 per second).
                         Only food it knows of. 0: not before it can't wait.""").register(m);
+        minimumToolUses = Setting.integer(P + "minimumToolUses", 20).range(0, 1000)
+                .description("""
+                        With fewer uses left a tool (pickaxe, axe, shovel, sword) is worn and a new one goes on the shopping list; the closer to
+                        breaking, the more it may cost. At most a quarter of what a new one has. 0: never.""").register(m);
         resourceChestLocateRange = Setting.floating(P + "resourceChestLocateRange", 500f).range(0f, 10_000f)
                 .description("""
                         Cached chests within this range are used to get resources from. 0 disables chest pickups.
@@ -341,6 +346,10 @@ public class Settings {
 
     public int getFoodUnitsToCollect() {
         return foodUnitsToCollect.get();
+    }
+
+    public int getMinimumToolUses() {
+        return minimumToolUses.get();
     }
 
     public FoodNeed.Rules getFoodRules() {

@@ -15,6 +15,7 @@ import adris.altoclef.planning.PlanProgress;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
+import adris.altoclef.planning.ToolWear;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
 import adris.altoclef.tasks.L2_Processes.container.LookIntoContainerTask;
@@ -110,6 +111,11 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     private ItemRequirement food;
     private boolean foodUrgent, foodCooks;
     private long nextFood;
+    /** One of the wishes: instead of a tool that is nearly broken, or a spare one. Planned alone. */
+    private ItemRequirement tool;
+    /** Null: a spare one. */
+    private Item wornTool;
+    private long nextTool;
     /** The planner can't get these. */
     private final Set<Requirement> refused = new HashSet<>();
     /** How often the same thing was missing since a step got finished. */
@@ -271,6 +277,65 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         if (!between) leaveStep();
     }
 
+    /** Tools that are nearly broken: if a new one costs no more than it is worth. Only between steps, and only with what is known. */
+    private void weighTool(AltoClef mod) {
+        if (!withFood || ticks < nextTool || finder == null) return;
+        nextTool = ticks + FOOD_BETWEEN;
+        if (tool != null && wornTool == null) return;
+        List<InventoryManager.WornTool> worn = InventoryManager.wornTools(mod, goals);
+        if (tool != null) {
+            Optional<InventoryManager.WornTool> still = worn.stream().filter(other -> other.item() == wornTool).findFirst();
+            if (still.isEmpty()) dropTool("not worn any more");
+            else if (toolPrice(mod, tool.target(), false) > 2 * still.get().worth()) dropTool("too expensive now");
+            return;
+        }
+        for (InventoryManager.WornTool next : worn) {
+            double price = toolPrice(mod, next.target(), true);
+            if (price > next.worth()) continue;
+            wishTool(next.target(), next.item(), Map.of("wanted", next.target().toString(), "uses", next.uses(), "price", Math.round(price),
+                    "worth", Math.round(next.worth())));
+            return;
+        }
+    }
+
+    /** What is there for the goals has to be collected again if the tool takes it. */
+    private double toolPrice(AltoClef mod, ItemTarget target, boolean known) {
+        return ShoppingPlans.price(mod, target, goals, stations, finder, choices, known);
+    }
+
+    /**
+     * The pickaxes don't last for the plan: make spare ones first.
+     *
+     * @return true if one is wished for now
+     */
+    private boolean wishSpare(AltoClef mod) {
+        if (!withFood || tool != null || foodUrgent || ticks < nextTool - FOOD_BETWEEN || !plan.isComplete()) return false;
+        Optional<ToolWear.Spare> spare = ToolWear.spare(plan, InventoryManager.toolUses(mod));
+        Optional<Item> item = spare.flatMap(s -> MinecraftItemIds.item(s.item()));
+        if (item.isEmpty()) return false;
+        ItemTarget target = new ItemTarget(item.get(), mod.getItemStorage().getItemCountInventoryOnly(item.get()) + spare.get().count());
+        wishTool(target, null, Map.of("wanted", target.toString(), "why", "spare"));
+        return true;
+    }
+
+    private void wishTool(ItemTarget target, Item worn, Map<String, Object> fields) {
+        tool = new ItemRequirement(target);
+        wornTool = worn;
+        wishes.put(tool, target);
+        Diagnostics.note("tool_wish", "Tool: " + target, fields);
+    }
+
+    private void dropTool(String why) {
+        Diagnostics.note("tool_wish_done", "Tool: " + why, Map.of("wanted", tool.target().toString(), "why", why));
+        wishes.remove(tool);
+        tool = null;
+    }
+
+    private void pauseTool(String why) {
+        dropTool(why);
+        nextTool = ticks + FOOD_PAUSE;
+    }
+
     private double price(AltoClef mod, ItemTarget target) {
         return ShoppingPlans.price(mod, target, stations, finder, choices, false);
     }
@@ -297,8 +362,16 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
 
     /** What is wished for, then the goals. */
     private List<ItemTarget> wanted() {
-        // Alone: what is closer by would be collected before it.
-        if (foodUrgent) return List.of(food.target());
+        // Alone, with what its steps turned out to need: what is closer by would be collected before it, and what is collected for the goals would
+        // count for them first (cobblestone for a pickaxe).
+        ItemRequirement alone = foodUrgent ? food : tool;
+        if (alone != null) {
+            List<ItemTarget> result = new ArrayList<>();
+            wishes.forEach((wish, target) -> {
+                if (wish == alone || wish != food && wish != tool) result.add(target);
+            });
+            return result;
+        }
         List<ItemTarget> result = new ArrayList<>(wishes.values());
         result.addAll(goals);
         return result;
@@ -382,6 +455,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         }
         wishes.keySet().removeIf(Requirement::isMet);
         if (food != null && !wishes.containsKey(food)) dropFood("got it");
+        if (tool != null && !wishes.containsKey(tool)) dropTool("got it");
         if (stepTask != null && !stepTask.isFinished()) weighFood(mod, false);
         if (missing != null) {
             handleMissing();
@@ -411,18 +485,22 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
             if (stepTask == null || finished) {
                 stations = ShoppingPlans.stations(mod, usedStations);
                 weighFood(mod, true);
+                weighTool(mod);
             }
             else countPlacedStation(mod);
             // On a trip it is too late to get wood for a table to take along.
             boolean onTrip = !finished && progress.active().map(ShoppingPlan.Step::isTrip).orElse(false);
             plan = makePlan(mod, stations, stationsHere.keySet(), plan != null && plan.tables() > 0 && !onTrip && !tripDone, stepTask == null || finished);
             tripDone |= onTrip;
+            if ((stepTask == null || finished) && wishSpare(mod)) plan = makePlan(mod, stations, stationsHere.keySet(), false, true);
             if (!plan.isComplete() && !wishes.isEmpty()) {
                 // Not with the planner: it is fetched where it is needed.
                 refused.addAll(wishes.keySet());
                 refused.remove(food);
+                refused.remove(tool);
                 wishes.clear();
                 if (food != null) pauseFood("can't be planned");
+                if (tool != null) pauseTool("can't be planned");
                 plan = makePlan(mod, stations, stationsHere.keySet(), false, true);
             }
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
@@ -644,10 +722,11 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Another way, as long as there is one. If nothing helps, the plain task may know one, and if that fails too, so do we. */
     private void stepFailed(Failure why) {
         ShoppingPlan.Step step = progress.active().orElse(null);
-        if (food != null) {
+        if (food != null || tool != null) {
             // Not a reason to give up the goal.
             if (step != null) choices.block(step.name(), step.kind());
-            pauseFood("step failed: " + why.detail());
+            if (food != null) pauseFood("step failed: " + why.detail());
+            if (tool != null) pauseTool("step failed: " + why.detail());
             leaveStep();
             return;
         }

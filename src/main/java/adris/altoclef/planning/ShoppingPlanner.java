@@ -153,10 +153,12 @@ public final class ShoppingPlanner {
      * What it would cost by the cheapest way, infinite if it can't be had.
      *
      * @param known only with what is known, nothing is looked for
+     * @param kept  what is there for these isn't used
      */
-    public double price(Goal goal, Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder, WayChoices choices, boolean known) {
+    public double price(Goal goal, List<Goal> kept, Map<String, Integer> inventory, Collection<String> nearbyStations, Finder finder, WayChoices choices, boolean known) {
         Run run = new Run(inventory, nearbyStations, finder, choices);
         run.known = known;
+        for (Goal other : kept) run.take(other.items(), other.count(), true, new TreeMap<>());
         int missing = run.take(goal.items(), goal.count(), true, new TreeMap<>());
         if (missing == 0) return 0;
         ResourceInfo info = info(goal);

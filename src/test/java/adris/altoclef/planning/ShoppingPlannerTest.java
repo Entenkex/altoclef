@@ -832,7 +832,7 @@ class ShoppingPlannerTest {
     }
 
     private static double price(Map<String, Integer> inventory, Map<String, Finder.Found> world, ShoppingPlanner.Goal goal) {
-        return planner().price(goal, inventory, TABLE, way -> way.kind().fromRecipe() ? Optional.empty() : Optional.ofNullable(world.get(way.name() + ":" + way.kind())), new WayChoices(), false);
+        return planner().price(goal, List.of(), inventory, TABLE, way -> way.kind().fromRecipe() ? Optional.empty() : Optional.ofNullable(world.get(way.name() + ":" + way.kind())), new WayChoices(), false);
     }
 
     @Test
@@ -860,9 +860,9 @@ class ShoppingPlannerTest {
     void nothingIsLookedForIfItHasToBeKnown() {
         Finder field = way -> way.kind() == Kind.CROP ? Optional.of(new Finder.Found(260, 30)) : Optional.empty();
         assertEquals(price(Map.of(), Map.of("wheat:CROP", new Finder.Found(260, 30)), goal("wheat", 3)),
-                planner().price(goal("wheat", 3), Map.of(), TABLE, field, new WayChoices(), true));
-        assertTrue(Double.isInfinite(planner().price(goal("wheat", 3), Map.of(), TABLE, way -> Optional.empty(), new WayChoices(), true)));
-        assertTrue(planner().price(goal("wheat", 3), inventory("hay_block", 1), TABLE, way -> Optional.empty(), new WayChoices(), true) < 100);
+                planner().price(goal("wheat", 3), List.of(), Map.of(), TABLE, field, new WayChoices(), true));
+        assertTrue(Double.isInfinite(planner().price(goal("wheat", 3), List.of(), Map.of(), TABLE, way -> Optional.empty(), new WayChoices(), true)));
+        assertTrue(planner().price(goal("wheat", 3), List.of(), inventory("hay_block", 1), TABLE, way -> Optional.empty(), new WayChoices(), true) < 100);
     }
 
     @Test
@@ -902,5 +902,49 @@ class ShoppingPlannerTest {
             assertTrue(count(started, "log") <= 2, () -> name + ": " + started);
             assertTrue(count(started, "raw_iron") <= 1, () -> name + ": " + started);
         }
+    }
+
+    private static Optional<ToolWear.Spare> spare(Map<String, Integer> inventory, Map<String, Integer> uses, ShoppingPlanner.Goal... goals) {
+        return ToolWear.spare(plan(inventory, TABLE, goals), uses);
+    }
+
+    private static Optional<ToolWear.Spare> spareOf(String item, int count) {
+        return Optional.of(new ToolWear.Spare("minecraft:" + item, count));
+    }
+
+    @Test
+    void pickaxesThatLastNeedNoSpare() {
+        assertEquals(Optional.empty(), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 100), goal("cobblestone", 60)));
+        assertEquals(Optional.empty(), spare(Map.of(), Map.of(), goal("cobblestone", 8)), "the plan makes a wooden one");
+    }
+
+    @Test
+    void sparePickaxeIfTheyDontLast() {
+        // 2026-12-01 20:16: 41 uses for 64 blocks
+        assertEquals(spareOf("stone_pickaxe", 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 41), goal("cobblestone", 64)));
+        assertEquals(spareOf("stone_pickaxe", 1), spare(Map.of(), Map.of(), goal("cobblestone", 64)), "better than another wooden one");
+        // nearly nothing left to mine the stone for it with
+        assertEquals(spareOf("wooden_pickaxe", 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 5), goal("cobblestone", 10)));
+    }
+
+    @Test
+    void spareAsGoodAsNeeded() {
+        assertEquals(spareOf("iron_pickaxe", 1), spare(inventory("iron_pickaxe", 1), inventory("iron_pickaxe", 5), goal("diamond", 10)));
+    }
+
+    @Test
+    void notMoreSparesThanCanBeUsedSoon() {
+        assertEquals(spareOf("stone_pickaxe", ToolWear.MAX_SPARE - 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 131), goal("cobblestone", 2000)));
+        // made: no more
+        assertEquals(Optional.empty(), spare(inventory("stone_pickaxe", 4), inventory("stone_pickaxe", 524), goal("cobblestone", 2000)));
+    }
+
+    @Test
+    void whatIsKeptForTheGoalsIsntFree() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "cobblestone", 3, "stick", 2);
+        ShoppingPlanner.Goal another = goal("stone_pickaxe", 2);
+        double free = planner().price(another, List.of(), have, TABLE, way -> Optional.empty(), new WayChoices(), false);
+        double kept = planner().price(another, List.of(goal("cobblestone", 64)), have, TABLE, way -> Optional.empty(), new WayChoices(), false);
+        assertTrue(kept > free, kept + " > " + free);
     }
 }

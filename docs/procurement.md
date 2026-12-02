@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P5 and the food of P5b are built (4.1 to 4.11). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P5, food and tools of P5b are built (4.1 to 4.12). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -70,7 +70,7 @@ the planner can weigh and prepare them. Trackers for the speedrun (its own sched
 |---|---|---|
 | User task | `@get iron_pickaxe` | high |
 | Requirement of a running task | bucket for the water | has to be there, at once |
-| Inventory manager | food below the minimum, pickaxe with 10 uses left | grows with the need |
+| Inventory manager | food below the minimum, pickaxe with 10 uses left | what it may cost (4.11, 4.12) |
 | Later: upkeep, swarm | | low |
 
 - An entry = items, amount, weight, who asked; it goes when it is met or withdrawn.
@@ -250,6 +250,19 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
   the goal. Now the search guess is data for what isn't everywhere (`searched(ticks)`: melon, pumpkin, cocoa, rabbits), and the two rules above.
 - Cooking is expensive (200 ticks each). Cooking by the way: P6.
 - Log: `food_wish` (wanted, why, price, worth), `food_wish_done`.
+
+### 4.12 P5b-2: tools (runs 2026-12-01 20:12, 20:16 failed, corrected; 2026-12-02 17:04 fine)
+- `ToolNeed` (pure, tested): the best pickaxe, axe, shovel and sword (all of that level together) with fewer than `minimumToolUses` (20; at most a quarter of a new one; 0: off) uses
+  left → a new one of the same is a wish. Worth 300 ticks, twice as much for every quarter less, 4800 at the end (user: more the closer to breaking).
+- **The planner gets the uses left** (`InventoryManager.toolUses`). `ToolWear` (pure, tested): blocks to mine per level × 1.5 (tunnels, a guess) against the uses, with what the
+  plan makes itself. Not enough → spare ones as a wish, whatever they cost, at most 4 at once.
+- `ShoppingListTask.weighTool` / `wishSpare`: only between steps, the worn one only with what is known. Dropped at twice its worth, or if it isn't worn any more (not a spare one).
+  A failed step drops it for 2 minutes. What is there for the goals counts as used up in the price.
+- **Planned alone**, like food that can't wait. First runs: the goals took the stone first and the steps were merged ("mine 11 stone", "mine 42 cobblestone"), so the new
+  pickaxe was never made and the old one broke.
+- Run 2026-12-02 17:04: stone pickaxe with 11 uses → a new one first (wish 393 of 1045 ticks), then the iron pickaxe; the old one still had 8. A table too many (the
+  new one was needed again for the step, TODO 14). `@get cobblestone 64` had the iron pickaxe of the first test, so no spare one was needed.
+- **Not done**: repairing enchanted tools (user: consider it; TODO 14), unbreaking, tasks without a list (`@goto`), shears, armor. Found, not changed: `shouldSaveStack` (TODO 14).
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.

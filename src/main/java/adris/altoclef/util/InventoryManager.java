@@ -2,21 +2,31 @@ package adris.altoclef.util;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.planning.Finder;
 import adris.altoclef.planning.FoodNeed;
 import adris.altoclef.planning.ResourceInfo;
+import adris.altoclef.planning.ToolNeed;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.util.helpers.ItemHelper;
+import net.minecraft.item.AxeItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.item.PickaxeItem;
+import net.minecraft.item.ShovelItem;
+import net.minecraft.item.SwordItem;
+import net.minecraft.item.ToolItem;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Watches the inventory and says what is missing and what that is worth. Gets nothing itself (docs/procurement.md 2.5).
@@ -29,6 +39,8 @@ public final class InventoryManager {
     /** Not worked for: too good, or its price is guessed much too low (one leaf in 200 drops an apple, fish have to be swum after). */
     private static final Set<Item> NOT_WISHED = Set.of(Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE, Items.GOLDEN_CARROT, Items.APPLE,
             Items.COOKED_COD, Items.COOKED_SALMON, Items.COD, Items.SALMON, Items.TROPICAL_FISH);
+
+    private static final List<Class<?>> TOOLS = List.of(PickaxeItem.class, AxeItem.class, ShovelItem.class, SwordItem.class);
 
     /** Another food is taken instead if it costs this much of the first one. */
     private static final double CHANGE = 0.7;
@@ -122,6 +134,50 @@ public final class InventoryManager {
 
     private static int count(int points, Item item) {
         return (int) Math.ceil(points / (double) points(item));
+    }
+
+    /** Tool (item id) → uses left, all of them together. Unbreaking isn't counted. */
+    public static Map<String, Integer> toolUses(AltoClef mod) {
+        Map<String, Integer> result = new TreeMap<>();
+        for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
+            if (stack.getItem() instanceof ToolItem) result.merge(MinecraftItemIds.id(stack.getItem()), usesLeft(stack), Integer::sum);
+        }
+        return result;
+    }
+
+    /**
+     * @param target how many there should be in the inventory
+     * @param worth  ticks it may cost
+     */
+    public record WornTool(ItemTarget target, Item item, int uses, double worth) {
+    }
+
+    /** The best tools of each kind, if they are nearly broken. What is worth most comes first. */
+    public static List<WornTool> wornTools(AltoClef mod, List<ItemTarget> goals) {
+        List<WornTool> result = new ArrayList<>();
+        int minimum = mod.getModSettings().getMinimumToolUses();
+        for (Class<?> kind : TOOLS) {
+            int level = -1, uses = 0;
+            Item item = null;
+            for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
+                if (!kind.isInstance(stack.getItem())) continue;
+                int its = ToolMaterialVer.getMiningLevel((ToolItem) stack.getItem());
+                if (its < level) continue;
+                if (its > level) uses = 0;
+                level = its;
+                item = stack.getItem();
+                uses += usesLeft(stack);
+            }
+            if (item == null || isFor(goals, item)) continue;
+            double worth = ToolNeed.worth(uses, minimum, item.getDefaultStack().getMaxDamage());
+            if (worth > 0) result.add(new WornTool(new ItemTarget(item, mod.getItemStorage().getItemCountInventoryOnly(item) + 1), item, uses, worth));
+        }
+        result.sort(Comparator.comparingDouble(tool -> -tool.worth()));
+        return result;
+    }
+
+    private static int usesLeft(ItemStack stack) {
+        return stack.getMaxDamage() - stack.getDamage();
     }
 
     public static boolean isClearlyCheaper(Food other, double price) {
