@@ -1,7 +1,7 @@
 package adris.altoclef.util;
 
 /**
- * Pick up an item that is lying around, or mine the next block? (used by {@code MineOrCollectTask})
+ * Pick up an item that is lying around, or mine the next block? (used by the processes that mine, hunt and harvest)
  * <p>
  * Before, only the distance counted ({@code dropSq + 10 <= blockSq}, squared): in a gravel patch the next gravel was
  * always closer than the flint lying a few blocks away, so the bot mined the whole patch while enough flint was on the
@@ -17,6 +17,11 @@ public final class DropOrMine {
      * Within this distance, drops that cover what is still needed are always picked up first.
      */
     public static final double ENOUGH_ON_GROUND_RANGE = 32;
+
+    /**
+     * Once on the way to a drop, a mob has to be this much closer still (blocks): mobs move, blocks don't.
+     */
+    public static final double KEEP_PICKING_UP = 4;
 
     private DropOrMine() {
     }
@@ -41,5 +46,10 @@ public final class DropOrMine {
         if (Double.isInfinite(blockDistance)) return true;
         if (dropsNearby >= Math.max(stillNeeded, 1) && dropDistance <= ENOUGH_ON_GROUND_RANGE) return true;
         return dropDistance <= blockDistance + DROP_BONUS;
+    }
+
+    /** {@link #preferDrop} with a mob instead of a block. */
+    public static boolean dropBeforeMob(boolean pickingUp, double dropDistance, double mobDistance, int dropsNearby, int stillNeeded) {
+        return preferDrop(dropDistance, mobDistance + (pickingUp ? KEEP_PICKING_UP : 0), dropsNearby, stillNeeded);
     }
 }

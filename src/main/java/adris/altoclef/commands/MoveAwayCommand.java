@@ -5,7 +5,7 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.args.IntArg;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.movement.MoveAwayTask;
+import adris.altoclef.tasks.L0_Primitives.MoveAwayTask;
 
 /**
  * Runs {@link MoveAwayTask} on its own: walk to a dry spot at least {@code radius} blocks away.

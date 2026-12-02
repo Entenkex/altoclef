@@ -2,8 +2,10 @@ package adris.altoclef.trackers;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.diagnostics.Diagnostics;
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.BlockPlaceEvent;
+import adris.altoclef.eventbus.events.ChunkLoadEvent;
 import adris.altoclef.multiversion.blockpos.BlockPosVer;
 import adris.altoclef.trackers.blacklisting.WorldLocateBlacklist;
 import adris.altoclef.util.Dimension;
@@ -17,39 +19,51 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 public class BlockScanner {
 
     private static final boolean LOG = false;
-    private static final int RESCAN_TICK_DELAY = 4 * 20;
     private static final int CACHED_POSITIONS_PER_BLOCK = 40;
+    /** Per chunk, block and 16 layers; more of the same are only known close by. */
+    private static final int POSITIONS_PER_SECTION = 16;
 
 
     private final AltoClef mod;
     private final TimerGame rescanTimer = new TimerGame(1);
 
     private final HashMap<Block, HashSet<BlockPos>> trackedBlocks = new HashMap<>();
-    private final HashMap<Block, HashSet<BlockPos>> scannedBlocks = new HashMap<>();
+    /** Only used by the scan thread. */
+    private final BlockIndex<ChunkPos, Block> index = new BlockIndex<>();
     private final HashMap<ChunkPos, Long> scannedChunks = new HashMap<>();
+    /** Blocks have changed there since the last scan. */
+    private final Set<ChunkPos> changedChunks = ConcurrentHashMap.newKeySet();
     private final WorldLocateBlacklist blacklist = new WorldLocateBlacklist();
-    // used while scanning
-    private HashMap<Block, HashSet<BlockPos>> cachedScannedBlocks = new HashMap<>();
+    /** What the last scan found, replaced as a whole. */
+    private volatile Map<Block, List<BlockPos>> scannedBlocks = Map.of();
     private Dimension scanDimension = Dimension.OVERWORLD;
     private World scanWorld = null;
 
-    private boolean scanning = false;
-    private boolean forceStop = false;
+    private volatile boolean scanning = false;
+    private volatile boolean forceStop = false;
+    private final ScanStats stats = new ScanStats();
+    private final TimerGame statsTimer = new TimerGame(60);
 
 
     public BlockScanner(AltoClef mod) {
         this.mod = mod;
 
         EventBus.subscribe(BlockPlaceEvent.class, evt -> addBlock(evt.blockState.getBlock(), evt.blockPos));
+        // Also sent again while it is loaded.
+        EventBus.subscribe(ChunkLoadEvent.class, evt -> {
+            if (evt.chunk != null) changedChunks.add(evt.chunk.getPos());
+        });
     }
 
 
@@ -247,10 +261,10 @@ public class BlockScanner {
 
     public void reset() {
         trackedBlocks.clear();
-        scannedBlocks.clear();
-        scannedChunks.clear();
+        scannedBlocks = Map.of();
         rescanTimer.forceElapse();
         blacklist.clear();
+        // Seen by a scan that is running, or else by the next one: what it knows belongs to the old world.
         forceStop = true;
     }
 
@@ -259,6 +273,10 @@ public class BlockScanner {
         //be maximally aware of the closest blocks around you
         scanCloseBlocks();
         if (!rescanTimer.elapsed() || scanning) return;
+        if (statsTimer.elapsed()) {
+            statsTimer.reset();
+            stats.log();
+        }
 
         if (scanDimension != WorldHelper.getCurrentDimension() || mod.getWorld() != scanWorld) {
             if (LOG) {
@@ -270,20 +288,10 @@ public class BlockScanner {
             return;
         }
 
-        cachedScannedBlocks = new HashMap<>(scannedBlocks.size());
-        for (Map.Entry<Block, HashSet<BlockPos>> entry : scannedBlocks.entrySet()) {
-            cachedScannedBlocks.put(entry.getKey(), (HashSet<BlockPos>) entry.getValue().clone());
-        }
-
-        if (LOG) {
-            mod.log("Updating BlockScanner.. size: " + trackedBlocks.size() + " : " + cachedScannedBlocks.size());
-        }
-
         scanning = true;
-        forceStop = false;
         new Thread(() -> {
             try {
-                rescan(Integer.MAX_VALUE, Integer.MAX_VALUE);
+                rescan(mod.getModSettings().getScanRadius());
             } catch (Exception e) {
                 e.printStackTrace();
             } finally {
@@ -294,13 +302,9 @@ public class BlockScanner {
     }
 
     private void scanCloseBlocks() {
-        for (Map.Entry<Block, HashSet<BlockPos>> entry : cachedScannedBlocks.entrySet()) {
-            if (!trackedBlocks.containsKey(entry.getKey())) {
-                trackedBlocks.put(entry.getKey(), new HashSet<>());
-            }
-            trackedBlocks.get(entry.getKey()).clear();
-
-            trackedBlocks.get(entry.getKey()).addAll(entry.getValue());
+        trackedBlocks.values().forEach(Set::clear);
+        for (Map.Entry<Block, List<BlockPos>> entry : scannedBlocks.entrySet()) {
+            trackedBlocks.computeIfAbsent(entry.getKey(), block -> new HashSet<>()).addAll(entry.getValue());
         }
 
         HashMap<Block, HashSet<BlockPos>> map = new HashMap<>();
@@ -339,61 +343,56 @@ public class BlockScanner {
         }
     }
 
-    private void rescan(int maxCount, int cutOffRadius) {
-        long ms = System.currentTimeMillis();
+    private void rescan(int radius) {
+        long start = System.nanoTime();
+        if (forceStop) {
+            forceStop = false;
+            index.clear();
+            scannedChunks.clear();
+        }
 
         ChunkPos playerChunkPos = mod.getPlayer().getChunkPos();
         Vec3d playerPos = mod.getPlayer().getPos();
+        World world = mod.getWorld();
 
-        HashSet<ChunkPos> visited = new HashSet<>();
-        Queue<Node> queue = new ArrayDeque<>();
-        queue.add(new Node(playerChunkPos, 0));
+        // Everything is kept until it is unloaded; what comes back starts anew.
+        Predicate<ChunkPos> isLoaded = pos -> world.getChunkManager().isChunkLoaded(pos.x, pos.z);
+        scannedChunks.keySet().removeIf(isLoaded.negate());
+        index.keepOnly(isLoaded);
+        changedChunks.removeIf(isLoaded.negate());
 
-        while (!queue.isEmpty() && visited.size() < maxCount && !forceStop) {
-            Node node = queue.poll();
+        List<BlockIndex.Near<ChunkPos>> inRange = new ArrayList<>();
+        int[] scanned = {0};
+        ChunkSweep.sweep(playerChunkPos.x, playerChunkPos.z, radius,
+                (x, z) -> world.getChunkManager().isChunkLoaded(x, z), (x, z) -> {
+                    ChunkPos pos = new ChunkPos(x, z);
+                    inRange.add(new BlockIndex.Near<>(pos, Math.max(Math.abs(x - playerChunkPos.x), Math.abs(z - playerChunkPos.z))));
+                    Long last = scannedChunks.get(pos);
+                    // First not changed any more, then look: what changes meanwhile is seen next time.
+                    boolean changed = changedChunks.remove(pos);
+                    if (ChunkSweep.isDue(getChunkDist(pos, playerChunkPos), last == null ? -1 : world.getTime() - last, changed)) {
+                        scanned[0]++;
+                        scannedChunks.put(pos, world.getTime());
+                        index.put(pos, scanChunk(world, pos));
+                    }
+                    return !forceStop;
+                });
 
-            if (node.distance > cutOffRadius || visited.contains(node.pos) || !mod.getWorld().getChunkManager().isChunkLoaded(node.pos.x, node.pos.z))
-                continue;
+        // Another world by now, the next scan starts anew.
+        if (forceStop) return;
 
-            boolean isPriorityChunk = getChunkDist(node.pos, playerChunkPos) <= 2;
-            if (!isPriorityChunk && scannedChunks.containsKey(node.pos) && mod.getWorld().getTime() - scannedChunks.get(node.pos) < RESCAN_TICK_DELAY)
-                continue;
+        Map<Block, List<BlockPos>> result = new HashMap<>();
+        index.nearest(inRange, CACHED_POSITIONS_PER_BLOCK,
+                pos -> BaritoneHelper.calculateGenericHeuristic(playerPos, WorldHelper.toVec3d(BlockPos.fromLong(pos))),
+                pos -> !isUnreachable(BlockPos.fromLong(pos))
+        ).forEach((block, positions) -> result.put(block, positions.stream().map(BlockPos::fromLong).toList()));
+        scannedBlocks = result;
+        stats.add(inRange.size(), scanned[0], System.nanoTime() - start, index);
+    }
 
-            visited.add(node.pos);
-            scanChunk(node.pos, playerChunkPos);
-
-            queue.add(new Node(new ChunkPos(node.pos.x + 1, node.pos.z + 1), node.distance + 1));
-            queue.add(new Node(new ChunkPos(node.pos.x - 1, node.pos.z + 1), node.distance + 1));
-            queue.add(new Node(new ChunkPos(node.pos.x - 1, node.pos.z - 1), node.distance + 1));
-            queue.add(new Node(new ChunkPos(node.pos.x + 1, node.pos.z - 1), node.distance + 1));
-        }
-        if (forceStop) {
-            // reset again, might have changed some values from the time forceStop was called
-            reset();
-            forceStop = false;
-            return;
-        }
-
-        for (Iterator<ChunkPos> iterator = scannedChunks.keySet().iterator(); iterator.hasNext(); ) {
-            ChunkPos pos = iterator.next();
-            int distance = getChunkDist(pos, playerChunkPos);
-
-            if (distance > cutOffRadius) {
-                iterator.remove();
-            }
-        }
-
-        for (HashSet<BlockPos> set : scannedBlocks.values()) {
-            if (set.size() < CACHED_POSITIONS_PER_BLOCK) {
-                continue;
-            }
-
-            getFirstFewPositions(set, playerPos);
-        }
-
-        if (LOG) {
-            mod.log("Rescanned in: " + (System.currentTimeMillis() - ms) + " ms; visited: " + visited.size() + " chunks");
-        }
+    /** A block is another one now. Called from the client thread. */
+    public void onBlockChanged(BlockPos pos) {
+        changedChunks.add(new ChunkPos(pos));
     }
 
     private int getChunkDist(ChunkPos pos1, ChunkPos pos2) {
@@ -420,45 +419,78 @@ public class BlockScanner {
         }
     }
 
-    /**
-     * scans a chunk and adds block positions corresponding to a specific block in a list
-     *
-     * @param chunkPos position of the scanned chunk
-     */
-    private void scanChunk(ChunkPos chunkPos, ChunkPos playerChunkPos) {
-        World world = mod.getWorld();
-        WorldChunk chunk = mod.getWorld().getChunk(chunkPos.x, chunkPos.z);
-        scannedChunks.put(chunkPos, world.getTime());
-
-        boolean isPriorityChunk = getChunkDist(chunkPos, playerChunkPos) <= 2;
-
-        for (int x = chunkPos.getStartX(); x <= chunkPos.getEndX(); x++) {
-            for (int y = world.getBottomY(); y < world.getTopY(); y++) {
-                for (int z = chunkPos.getStartZ(); z <= chunkPos.getEndZ(); z++) {
-                    BlockPos p = new BlockPos(x, y, z);
-                    if (this.isUnreachable(p) || world.isOutOfHeightLimit(p)) continue;
-
-                    BlockState state = chunk.getBlockState(p);
-                    if (state.isAir()) continue;
-
-                    Block block = state.getBlock();
-                    if (scannedBlocks.containsKey(block)) {
-                        HashSet<BlockPos> set = scannedBlocks.get(block);
-
-                        if ((set.size() > CACHED_POSITIONS_PER_BLOCK * 750 && !isPriorityChunk)) continue;
-
-                        set.add(p);
-                    } else {
-                        HashSet<BlockPos> set = new HashSet<>();
-                        set.add(p);
-                        scannedBlocks.put(block, set);
-                    }
+    private Map<Block, long[]> scanChunk(World world, ChunkPos chunkPos) {
+        WorldChunk chunk = world.getChunk(chunkPos.x, chunkPos.z);
+        Map<Block, long[]> found = new HashMap<>();
+        Map<Block, Integer> counts = new HashMap<>();
+        Map<Block, Integer> inSection = new HashMap<>();
+        int bottom = world.getBottomY();
+        int[] tops = new int[16 * 16];
+        int top = bottom;
+        for (int i = 0; i < tops.length; i++) {
+            // Only air above.
+            tops[i] = Math.min(world.getTopY(Heightmap.Type.WORLD_SURFACE, chunkPos.getStartX() + (i & 15), chunkPos.getStartZ() + (i >> 4)) + 1,
+                    world.getTopY());
+            top = Math.max(top, tops[i]);
+        }
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        for (int y = bottom; y < top; y++) {
+            if ((y & 15) == 0) inSection.clear();
+            for (int i = 0; i < tops.length; i++) {
+                if (y >= tops[i]) continue;
+                pos.set(chunkPos.getStartX() + (i & 15), y, chunkPos.getStartZ() + (i >> 4));
+                BlockState state = chunk.getBlockState(pos);
+                if (state.isAir()) continue;
+                Block block = state.getBlock();
+                if (inSection.merge(block, 1, Integer::sum) > POSITIONS_PER_SECTION) continue;
+                int count = counts.merge(block, 1, Integer::sum);
+                long[] positions = found.get(block);
+                if (positions == null || positions.length < count) {
+                    positions = positions == null ? new long[8] : Arrays.copyOf(positions, positions.length * 2);
+                    found.put(block, positions);
                 }
+                positions[count - 1] = pos.asLong();
             }
         }
+        found.replaceAll((block, positions) -> Arrays.copyOf(positions, counts.get(block)));
+        return found;
     }
 
-    private record Node(ChunkPos pos, int distance) {
+    /** For the decision log: what scanning costs. Written by the scan thread, read between scans. */
+    private static final class ScanStats {
+        private int scans;
+        private int known;
+        private int scanned;
+        private long nanos;
+        private long longest;
+        private int chunksKept;
+        private long positionsKept;
+
+        void add(int known, int scanned, long nanos, BlockIndex<?, ?> index) {
+            chunksKept = index.size();
+            positionsKept = index.positions();
+            scans++;
+            this.known = known;
+            this.scanned += scanned;
+            this.nanos += nanos;
+            longest = Math.max(longest, nanos);
+        }
+
+        void log() {
+            if (scans == 0) return;
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("scans", scans);
+            fields.put("chunksInRange", known);
+            fields.put("chunksScanned", scanned);
+            fields.put("msPerScan", nanos / 1_000_000 / scans);
+            fields.put("msLongest", longest / 1_000_000);
+            fields.put("microsPerChunk", scanned == 0 ? 0 : nanos / 1_000 / scanned);
+            fields.put("chunksKept", chunksKept);
+            fields.put("positionsKept", positionsKept);
+            Diagnostics.note("block_scan", "Block scan: " + scanned + " chunks in " + scans + " scans", fields);
+            scans = scanned = 0;
+            nanos = longest = 0;
+        }
     }
 
 

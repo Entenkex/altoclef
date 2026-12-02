@@ -1,0 +1,24 @@
+# Tasks that create or extend a task of a higher layer (docs/task-architecture.md 2.5). Only gets shorter.
+DoSmeltInBlastFurnaceTask -> CollectFuelTask
+DoSmeltInBlastFurnaceTask -> TaskCatalogue
+DoSmeltInFurnaceTask -> CollectFuelTask
+DoSmeltInFurnaceTask -> TaskCatalogue
+DoSmeltInSmokerTask -> CollectFuelTask
+DoSmeltInSmokerTask -> TaskCatalogue
+DoStuffInContainerTask -> TaskCatalogue
+EnterNetherPortalTask -> ConstructNetherPortalBucketTask
+EnterNetherPortalTask -> ConstructNetherPortalObsidianTask
+GetToBlockTask -> DefaultGoToDimensionTask
+GetToXZTask -> DefaultGoToDimensionTask
+GetToYTask -> DefaultGoToDimensionTask
+PickupDroppedItemTask -> SatisfyMiningRequirementTask
+PlaceBlockTask -> TaskCatalogue
+PlaceObsidianBucketTask -> TaskCatalogue
+SmeltInBlastFurnaceTask -> ResourceTask
+SmeltInFurnaceTask -> ResourceTask
+SmeltInSmokerTask -> ResourceTask
+StoreInAnyContainerTask -> TaskCatalogue
+StoreInContainerTask -> TaskCatalogue
+StoreInStashTask -> TaskCatalogue
+UpgradeInSmithingTableTask -> ResourceTask
+UpgradeInSmithingTableTask -> TaskCatalogue

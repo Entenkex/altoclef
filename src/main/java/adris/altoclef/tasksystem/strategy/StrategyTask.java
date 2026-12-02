@@ -4,6 +4,8 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.FailReason;
 import adris.altoclef.tasksystem.Failure;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.tasksystem.layers.Layer;
+import adris.altoclef.tasksystem.layers.TaskLayer;
 
 import java.util.List;
 
@@ -12,6 +14,7 @@ import java.util.List;
  * Subclasses list the strategies and implement {@code isFinished}; selection, penalties and logging are done here.
  * No strategy applicable → the task fails with {@link FailReason#NOT_POSSIBLE} and its parent decides.
  */
+@TaskLayer(Layer.L3)
 public abstract class StrategyTask extends Task {
 
     private StrategyRunner runner;

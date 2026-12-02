@@ -234,6 +234,18 @@ public interface WorldHelper {
     }
 
     static boolean canBreak(BlockPos pos) {
+        return canBreak(pos, null);
+    }
+
+    /** For many positions at once, making Baritone's context is the expensive part of it. */
+    static java.util.List<BlockPos> filterBreakable(java.util.List<BlockPos> positions) {
+        if (positions.isEmpty()) return positions;
+        CalculationContext context = new CalculationContext(AltoClef.getInstance().getClientBaritone());
+        return positions.stream().filter(pos -> canBreak(pos, context)).toList();
+    }
+
+    /** @param context null: made if it is needed */
+    private static boolean canBreak(BlockPos pos, CalculationContext context) {
         AltoClef altoClef = AltoClef.getInstance();
 
         // JANK: Temporarily check if we can break WITHOUT paused interactions.
@@ -244,7 +256,7 @@ public interface WorldHelper {
 
         boolean canBreak = altoClef.getWorld().getBlockState(pos).getHardness(altoClef.getWorld(), pos) >= 0
                 && !altoClef.getExtraBaritoneSettings().shouldAvoidBreaking(pos)
-                && MineProcess.plausibleToBreak(new CalculationContext(altoClef.getClientBaritone()), pos)
+                && MineProcess.plausibleToBreak(context != null ? context : new CalculationContext(altoClef.getClientBaritone()), pos)
                 && canReach(pos);
 
         altoClef.getExtraBaritoneSettings().setInteractionPaused(prevInteractionPaused);

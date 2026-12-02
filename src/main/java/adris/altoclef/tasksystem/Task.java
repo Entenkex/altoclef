@@ -1,7 +1,12 @@
 package adris.altoclef.tasksystem;
 
 import adris.altoclef.Debug;
+import adris.altoclef.tasksystem.requirements.Requirement;
+import adris.altoclef.tasksystem.requirements.RequirementCollector;
+import adris.altoclef.tasksystem.requirements.RequirementProvider;
+import adris.altoclef.tasksystem.requirements.Requirements;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 public abstract class Task {
@@ -23,6 +28,12 @@ public abstract class Task {
     /** Why the last {@code onStop} ran; read it inside {@code onStop} via {@link #stopReason()}. */
     private StopReason stopReason = null;
 
+    /** Requirements are missing: started for its parent, but {@code onStart} has to wait. */
+    private boolean waiting = false;
+
+    /** What is being fetched while waiting. */
+    private Requirement fetching = null;
+
     /** Debug mode: rethrow exceptions from {@code onTick} instead of turning them into {@code fail(ERROR)}. */
     private static volatile boolean rethrowExceptions = false;
 
@@ -32,14 +43,37 @@ public abstract class Task {
 
     public void tick(TaskSource source) {
         source.addTaskToPath(this);
+        if ((waiting || !first) && (stopped || failure != null)) return;
+        List<Requirement> missing;
+        try {
+            missing = missingRequirements();
+        } catch (RuntimeException e) {
+            if (rethrowExceptions) throw e;
+            Debug.logWarning("Exception in the requirements of task " + this + ": " + e);
+            e.printStackTrace();
+            begin(source);
+            fail(FailReason.ERROR, e.toString());
+            return;
+        }
+        if (!missing.isEmpty()) {
+            fetch(missing.get(0), source);
+            return;
+        }
         if (first) {
-            Debug.logInternal("Task START: " + this);
-            failure = null;
-            TaskSystemListener.get().taskStarted(this, source);
-            active = true;
+            if (waiting) {
+                // Got it. What fetched it may have to bring something to an end (an item on the cursor).
+                if (!canBeInterrupted(sub, null)) {
+                    runSub(source);
+                    return;
+                }
+                stopSub();
+            } else {
+                begin(source);
+            }
+            waiting = false;
+            fetching = null;
             onStart();
             first = false;
-            stopped = false;
         }
         if (stopped || failure != null) return;
 
@@ -74,13 +108,7 @@ public abstract class Task {
             }
 
             // Run our child
-            sub.tick(source);
-            if (sub != null && sub.isFailed()) {
-                Task failedSub = sub;
-                sub = null;
-                failedSub.stop();
-                onChildFailed(failedSub, failedSub.failure());
-            }
+            runSub(source);
         } else {
             // We are null
             if (sub != null && canBeInterrupted(sub, null)) {
@@ -91,7 +119,109 @@ public abstract class Task {
         }
     }
 
+    private void runSub(TaskSource source) {
+        sub.tick(source);
+        if (sub != null && sub.isFailed()) {
+            Task failedSub = sub;
+            sub = null;
+            failedSub.stop();
+            onChildFailed(failedSub, failedSub.failure());
+        }
+    }
+
+    private void stopSub() {
+        if (sub != null && !sub.stopped()) sub.stop();
+        sub = null;
+    }
+
+    private void begin(TaskSource source) {
+        Debug.logInternal("Task START: " + this);
+        failure = null;
+        stopped = false;
+        TaskSystemListener.get().taskStarted(this, source);
+        active = true;
+    }
+
+    /** A requirement is missing: don't start, or stop what was started, and get it. */
+    private void fetch(Requirement requirement, TaskSource source) {
+        if (!first) {
+            stopReason = StopReason.INTERRUPTED;
+            TaskSystemListener.get().taskInterrupted(this, null);
+            onStop(null);
+            stopSub();
+            first = true;
+        }
+        if (!waiting) {
+            begin(source);
+            waiting = true;
+        }
+        boolean sameAgain = requirement.equals(fetching);
+        if (!sameAgain) TaskSystemListener.get().requirementMissing(this, requirement);
+        RequirementCollector collector = collectorAbove(source);
+        if (collector != null && collector.collect(this, requirement)) {
+            fetching = requirement;
+            stopSub();
+            setDebugState("Waiting for " + requirement.describe());
+            onRequirementMissing(requirement);
+            return;
+        }
+        if (!sameAgain) {
+            for (Task above : source.getTasks()) {
+                if (above == this) break;
+                if (requirement.equals(above.fetching)) {
+                    fail(FailReason.NOT_POSSIBLE, requirement.describe() + " is needed to get it");
+                    return;
+                }
+            }
+            fetching = requirement;
+        }
+        Task get = sub;
+        if (!sameAgain || sub == null || sub.stopped() || sub.isFinished()) {
+            get = collector == null ? RequirementProvider.get().get(requirement) : RequirementProvider.get().getBelow(requirement);
+        }
+        if (get == null) {
+            fail(FailReason.NOT_POSSIBLE, "can't get " + requirement.describe());
+            return;
+        }
+        setDebugState("Getting " + requirement.describe());
+        onRequirementMissing(requirement);
+        if (!get.isEqual(sub) && canBeInterrupted(sub, get)) {
+            if (sub != null) sub.stop(get);
+            sub = get;
+        }
+        runSub(source);
+    }
+
+    private RequirementCollector collectorAbove(TaskSource source) {
+        RequirementCollector nearest = null;
+        for (Task above : source.getTasks()) {
+            if (above == this) break;
+            if (above instanceof RequirementCollector collector) nearest = collector;
+        }
+        return nearest;
+    }
+
+    /**
+     * Register what has to be there before this task can start, also checked while it runs (docs/material-ownership.md). If
+     * something is missing, the task is stopped and started again once it is there; {@code onStart} and {@code onTick} can rely on it.
+     */
+    protected void requirements(Requirements requirements) {
+    }
+
+    /** Everything that is missing right now; the task needn't run for that. */
+    public final List<Requirement> missingRequirements() {
+        Requirements requirements = new Requirements();
+        requirements(requirements);
+        return requirements.missing();
+    }
+
+    /** Instead of {@link #onTick} while it is fetched. */
+    protected void onRequirementMissing(Requirement requirement) {
+    }
+
     public void reset() {
+        waiting = false;
+        fetching = null;
         first = true;
         active = false;
         stopped = false;
@@ -118,6 +248,8 @@ public abstract class Task {
         }
 
         first = true;
+        waiting = false;
+        fetching = null;
         active = false;
         stopped = true;
     }
@@ -142,6 +274,8 @@ public abstract class Task {
         }
 
         first = true;
+        waiting = false;
+        fetching = null;
     }
 
     private StopReason computeStopReason(Task interruptTask) {

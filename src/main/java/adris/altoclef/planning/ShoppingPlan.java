@@ -49,12 +49,12 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
 
         /** Leads away (ore, mobs, ...), not just to the next tree or stone. */
         public boolean isTrip() {
-            return !kind.fromRecipe() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
+            return !kind.fromRecipe() && !kind.isLimited() && kind != ResourceInfo.Kind.SMITH && (kind != ResourceInfo.Kind.MINE || tier >= 2);
         }
 
         /** Found in the world, uses nothing up. */
         boolean collects() {
-            return kind == ResourceInfo.Kind.MINE && uses.isEmpty() && station == null;
+            return (kind == ResourceInfo.Kind.MINE || kind.isLimited()) && uses.isEmpty() && station == null;
         }
 
         Step withCount(int count) {
@@ -249,6 +249,20 @@ public record ShoppingPlan(List<Step> steps, Map<String, Integer> delivers, List
             trip |= step.isTrip();
         }
         return false;
+    }
+
+    /**
+     * What {@code step} must not take from the stock although its recipe would: the plan uses something else for it, and this is needed by another
+     * step or for the goal (birch for the table, the oak is for the door).
+     *
+     * @param stock item id → count
+     */
+    public Set<String> keptFrom(Step step, Map<String, Integer> stock) {
+        Set<String> kept = new HashSet<>(delivers.keySet());
+        for (Step other : steps) if (!other.sameWork(step)) kept.addAll(other.uses().keySet());
+        kept.removeAll(step.uses().keySet());
+        kept.removeIf(item -> stock.getOrDefault(item, 0) <= 0);
+        return kept;
     }
 
     /** This station is needed after the first step. */

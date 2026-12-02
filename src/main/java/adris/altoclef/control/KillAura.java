@@ -4,7 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.botstate.UseKeyArbiter;
 import adris.altoclef.multiversion.versionedfields.Entities;
 import adris.altoclef.multiversion.item.ItemVer;
-import adris.altoclef.tasks.entity.HitEndermanTask;
+import adris.altoclef.tasks.L1_Actions.entity.HitEndermanTask;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StlHelper;
 import adris.altoclef.util.helpers.StorageHelper;

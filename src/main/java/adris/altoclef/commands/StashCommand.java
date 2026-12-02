@@ -6,7 +6,7 @@ import adris.altoclef.commandsystem.args.IntArg;
 import adris.altoclef.commandsystem.args.ItemTargetArg;
 import adris.altoclef.commandsystem.args.ListArg;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.container.StoreInStashTask;
+import adris.altoclef.tasks.L2_Processes.container.StoreInStashTask;
 import adris.altoclef.util.BlockRange;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.WorldHelper;

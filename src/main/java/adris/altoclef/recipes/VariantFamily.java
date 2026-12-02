@@ -40,7 +40,7 @@ public final class VariantFamily {
     public enum Action {
         /** There are enough already. */
         DONE,
-        /** Not enough for all that is missing: collect any material. */
+        /** Not enough for all that is missing: collect any material, {@link Choice#count()} = how much there should be at least. */
         COLLECT,
         /** Make the material first, {@link Choice#count()} = how much of it there should be. */
         CONVERT,
@@ -194,7 +194,11 @@ public final class VariantFamily {
         }
         if (missing <= 0) return new Choice(Action.DONE, null, 0, null);
         int needed = (missing + outputPerCraft - 1) / outputPerCraft;
-        if (possible < needed) return new Choice(Action.COLLECT, null, 0, null);
+        if (possible < needed) {
+            int there = variants.stream().mapToInt(v -> inventory.getOrDefault(v.material(), 0)).sum();
+            int rest = variants.stream().mapToInt(v -> v.material(inventory) % materialPerCraft).max().orElse(0);
+            return new Choice(Action.COLLECT, null, there + (needed - possible) * materialPerCraft - rest, null);
+        }
         Variant variant = variants.stream()
                 .filter(v -> v.output().equals(preferred) && crafts(v, inventory) > 0).findFirst()
                 .orElseGet(() -> byMaterial(inventory).get(0));

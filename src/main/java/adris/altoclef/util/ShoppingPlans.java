@@ -2,22 +2,31 @@ package adris.altoclef.util;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.planning.Finder;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
 import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.planning.StationCosts;
+import adris.altoclef.planning.WayChoices;
 import adris.altoclef.recipes.RecipeRegistry;
-import adris.altoclef.tasks.container.DoStuffInContainerTask;
+import adris.altoclef.tasks.L2_Processes.container.DoStuffInContainerTask;
+import adris.altoclef.tasks.L2_Processes.entity.HuntProcess;
+import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.CropBlock;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,13 +48,73 @@ public final class ShoppingPlans {
     private ShoppingPlans() {
     }
 
-    public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets) {
-        return plan(mod, targets, stations(mod, Map.of()), Set.of(), false);
+    /** With all ways and what they cost here and now. */
+    public static ShoppingPlanner.Priced planWithOffers(AltoClef mod, List<ItemTarget> targets) {
+        return planWithOffers(mod, targets, stations(mod, Map.of()), Set.of(), false, finder(mod), new WayChoices());
     }
 
-    public static ShoppingPlan plan(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
-                                    Set<String> ownStations, boolean keepTables) {
-        return planner(mod).plan(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables);
+    /**
+     * @param finder  see {@link #finder}
+     * @param choices what was chosen before
+     */
+    public static ShoppingPlanner.Priced planWithOffers(AltoClef mod, List<ItemTarget> targets, Set<String> stations,
+                                                        Set<String> ownStations, boolean keepTables, Finder finder, WayChoices choices) {
+        return planner(mod).planWithOffers(goals(targets), RegistryCrafting.inventoryAndGrid(mod), stations, ownStations, keepTables, finder, choices);
+    }
+
+    /**
+     * What a target would cost in ticks, infinite if it can't be had.
+     *
+     * @param known only with what is known, nothing is looked for
+     */
+    public static double price(AltoClef mod, ItemTarget target, Set<String> stations, Finder finder, WayChoices choices, boolean known) {
+        return price(mod, target, List.of(), stations, finder, choices, known);
+    }
+
+    /** @param kept what is there for these isn't used */
+    public static double price(AltoClef mod, ItemTarget target, List<ItemTarget> kept, Set<String> stations, Finder finder, WayChoices choices, boolean known) {
+        return planner(mod).price(goals(List.of(target)).get(0), goals(kept), RegistryCrafting.inventoryAndGrid(mod), stations, finder, choices, known);
+    }
+
+    /** What the trackers know, asked anew every time: a millisecond each, see {@link adris.altoclef.planning.FinderCache}. */
+    public static Finder finder(AltoClef mod) {
+        return way -> find(mod, way);
+    }
+
+    /** What lies around, is in chests, mobs, blocks and crops, as far as the trackers know. */
+    private static Optional<Finder.Found> find(AltoClef mod, ResourceInfo way) {
+        if (way.kind() == ResourceInfo.Kind.DROP) {
+            List<ItemEntity> drops = mod.getEntityTracker().getOfferedDrops(items(way));
+            Vec3d player = mod.getPlayer().getPos();
+            return drops.stream().mapToDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos())).min().stream().boxed().findFirst()
+                    .map(cost -> new Finder.Found(cost, drops.stream().mapToInt(drop -> drop.getStack().getCount()).sum()));
+        }
+        if (way.kind() == ResourceInfo.Kind.CONTAINER) {
+            Item[] items = items(way);
+            return Containers.nearestWith(mod, items).map(container -> new Finder.Found(Containers.cost(mod, container.getBlockPos()), container.getItemCount(items)));
+        }
+        if (way.kind() == ResourceInfo.Kind.MOB) {
+            Class<?> mob = TaskCatalogue.mobClass(way.name());
+            if (mob == null) return Optional.empty();
+            List<Entity> mobs = mod.getEntityTracker().getReachable(mob, HuntProcess::hasDrops);
+            Vec3d player = mod.getPlayer().getPos();
+            return mobs.stream().mapToDouble(entity -> DoStuffInContainerTask.walkCost(player, entity.getPos())).min().stream().boxed().findFirst()
+                    .map(cost -> new Finder.Found(cost, Math.max(1, (int) (mobs.size() * way.perKill()))));
+        }
+        Block[] blocks = switch (way.kind()) {
+            case MINE -> TaskCatalogue.minedBlocks(way.name());
+            case CROP -> TaskCatalogue.cropBlocks(way.name());
+            default -> new Block[0];
+        };
+        if (blocks.length == 0) return Optional.empty();
+        Vec3d from = mod.getPlayer().getPos();
+        List<BlockPos> known = WorldHelper.filterBreakable(mod.getBlockScanner().getKnownLocations(blocks).stream()
+                .filter(pos -> mod.getBlockScanner().isBlockAtPosition(pos, blocks))
+                .filter(pos -> way.kind() != ResourceInfo.Kind.CROP || mod.getWorld().getBlockState(pos).getBlock() instanceof CropBlock crop
+                        && crop.isMature(mod.getWorld().getBlockState(pos)))
+                .toList());
+        return known.stream().mapToDouble(pos -> DoStuffInContainerTask.walkCost(from, WorldHelper.toVec3d(pos))).min().stream().boxed()
+                .findFirst().map(cost -> new Finder.Found(cost, known.size()));
     }
 
     public static boolean canStartWith(AltoClef mod, ShoppingPlan plan, ShoppingPlan.Step step, Set<String> stations) {
@@ -58,9 +127,21 @@ public final class ShoppingPlans {
                 .filter(step -> step.dimension() == null || step.dimension().equals(dimension)).toList();
     }
 
-    /** The nearest known block for a collecting step, as far as the bot can get there. */
+    private static Item[] items(ResourceInfo way) {
+        return MinecraftItemIds.items(way.items());
+    }
+
+    /** The nearest known place for a collecting step, as far as the bot can get there. */
     public static Optional<BlockPos> nearest(AltoClef mod, ShoppingPlan.Step step) {
-        Block[] blocks = TaskCatalogue.blocksToMine(step.name());
+        if (step.kind() == ResourceInfo.Kind.DROP) {
+            Vec3d player = mod.getPlayer().getPos();
+            return mod.getEntityTracker().getOfferedDrops(PlanSteps.items(step.key())).stream()
+                    .min(Comparator.comparingDouble(drop -> DoStuffInContainerTask.walkCost(player, drop.getPos()))).map(Entity::getBlockPos);
+        }
+        if (step.kind() == ResourceInfo.Kind.CONTAINER) {
+            return Containers.nearestWith(mod, PlanSteps.items(step.key())).map(ContainerCache::getBlockPos);
+        }
+        Block[] blocks = step.kind() == ResourceInfo.Kind.MINE ? TaskCatalogue.minedBlocks(step.name()) : TaskCatalogue.blocksToMine(step.name());
         if (blocks.length == 0) return Optional.empty();
         return mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), WorldHelper::canBreak, blocks);
     }
@@ -74,6 +155,19 @@ public final class ShoppingPlans {
         for (ResourceInfo info : TaskCatalogue.resourceInfos().values()) {
             result.computeIfAbsent(info, i -> planner.plan(
                     List.of(new ShoppingPlanner.Goal(i.name(), i.items(), 1)), Map.of(), Set.of()));
+        }
+        return result;
+    }
+
+    /** The same with offers, at this place in the world. */
+    public static Map<ResourceInfo, ShoppingPlanner.Priced> priceEverything(AltoClef mod) {
+        ShoppingPlanner planner = planner(mod);
+        Map<ResourceInfo, Optional<Finder.Found>> found = new HashMap<>();
+        Finder finder = way -> found.computeIfAbsent(way, w -> find(mod, w));
+        Map<ResourceInfo, ShoppingPlanner.Priced> result = new LinkedHashMap<>();
+        for (ResourceInfo info : TaskCatalogue.resourceInfos().values()) {
+            result.computeIfAbsent(info, i -> planner.planWithOffers(
+                    List.of(new ShoppingPlanner.Goal(i.name(), i.items(), 1)), Map.of(), Set.of(), finder));
         }
         return result;
     }
@@ -97,7 +191,7 @@ public final class ShoppingPlans {
         }
         RecipeRegistry registry = mod.getRecipeRegistryTracker().getRegistry();
         if (cached == null || cachedRecipes != registry.version() || !fuels.equals(cachedFuels)) {
-            cached = new ShoppingPlanner(TaskCatalogue.resourceInfos(), registry, RegistryCrafting.resolver(), fuels,
+            cached = new ShoppingPlanner(TaskCatalogue.resourceInfos(), TaskCatalogue.alternativeInfos(), registry, RegistryCrafting.resolver(), fuels,
                     MinecraftItemIds.id(Items.COAL));
             cachedRecipes = registry.version();
             cachedFuels = fuels;

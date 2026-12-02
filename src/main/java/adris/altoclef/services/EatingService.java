@@ -9,7 +9,7 @@ import adris.altoclef.settings.SettingsManager;
 import adris.altoclef.settings.SettingsService;
 import adris.altoclef.multiversion.FoodComponentWrapper;
 import adris.altoclef.multiversion.item.ItemVer;
-import adris.altoclef.tasks.speedrun.DragonBreathTracker;
+import adris.altoclef.tasks.L4_Plans.speedrun.DragonBreathTracker;
 import adris.altoclef.util.helpers.*;
 import adris.altoclef.util.slots.PlayerSlot;
 import baritone.api.utils.input.Input;

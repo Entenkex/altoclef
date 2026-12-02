@@ -318,10 +318,23 @@ Check (decided, Q5): **source scan in a unit test**, annotation `@TaskLayer(Laye
 - `@TaskLayer` on **every** task class, abstract ones included, not inherited (explicit is easier to read);
   missing annotation fails the test.
 - Commands, sources/chains and `Playground` sit above L4 and are not restricted.
-- Topic packages (`movement/`, `resources/`, …) stay, they help finding things; packages per layer are at most a later
-  option, the annotation decides.
-- Two stages: annotate all 179 classes, the test **reports** violations without failing; once the list is empty it
-  becomes a **hard failure**, so no new violation can slip in.
+- **Folders per layer** (2026-11-30, replaces "topic packages stay"): `tasks/L0_Primitives`, `L1_Actions`, `L2_Processes`, `L3_Goals`,
+  `L4_Plans`, the topics are folders inside them. The annotation decides, the test checks that the folder fits
+  (nested classes may have another layer). Helpers that are no tasks lie with the task that uses them. Older paths in the docs
+  (`movement/`, `resources/`, `container/`, …): `movement/`, `entity/`, `slot/` are now in `L1_Actions/`, `resources/`, `squashed/` in `L3_Goals/`,
+  `speedrun/` in `L4_Plans/`, `container/` in `L2_Processes/` (`crafting`, `smelting`, `container`), `construction/` and `misc/` are spread.
+- Stages: all 170 classes are annotated (2026-11-30); known violations are in `src/test/resources/task-layer-violations.txt`
+  (28 at first, now 23). Instead of only reporting, the test already **fails on a new one**, and on a solved one that is still listed. With
+  lines: `versions/<version>/build/task-layers.txt`.
+- **Extending** a task of a higher layer counts as a violation too: crafting and smelting tasks are `ResourceTask`s and bring
+  its whole cascade (pick up, loot, mine) along.
+- Not seen: helpers that are no tasks (`CraftStrategies`, squashers, the speedrun's priority tasks).
+- The 28 in groups:
+  1. **Processes that get their own material** (19): crafting, smelting, smithing, storing, placing containers → "get" belongs to the goal
+     above (the shopping list plans it already); `CraftIn*` / `SmeltIn*` / `UpgradeIn*` are `ResourceTask`s for that reason.
+  2. **Going somewhere changes the dimension** (3): `GetToBlock` / `GetToXZ` / `GetToY` → `DefaultGoToDimensionTask`.
+  3. **Nether portal** (3): `EnterNetherPortalTask` builds one itself; `PlaceObsidianBucketTask` gets its buckets.
+  4. **Basic actions that get a tool or blocks** (3): `InteractWithBlockTask`, `PlaceBlockTask`, `PickupDroppedItemTask`.
 - Known gap: a task that receives another task as a constructor parameter isn't seen; the check happens at the caller.
 
 ### 2.6 Logging and diagnosis
@@ -462,7 +475,7 @@ is merged to `main` after the review, and all step branches start from `main`.
 | 4c-1 ✓ (checked in game) | `BotState` with one owner for the use key (`UseKeyArbiter`: eating vs. shield) and for the interaction pause (`InteractionPause`) | ″ |
 | 4c-2 ✓ (checked in game) | `BotState` flags replace the remaining chain-to-chain calls; hints (2.3a) | ″ |
 | 4d ✓ | Chains renamed to sources (`TaskChain` → `TaskSource`, package `sources`, …; display names, log fields and settings keys kept) | ″ |
-| 5 | **Layers**: `@TaskLayer` on all 179 tasks + scan test (report → hard failure), split the largest violators. Independent, can come in between at any time | `feature/task-layers` |
+| 5 | **Layers**: ✓ `@TaskLayer` on all 170 tasks + scan test (new violations fail). Open: the 28 known ones, split the largest. Independent, can come in between at any time | `feature/task-layers` |
 | 6 | **`BeatMinecraftTask`** gather list on strategies, delete its timers (needs 2 and 4) | `feature/beatminecraft-strategies` |
 | — | Later: swarm sources (roadmap step 6); packages per layer only if it turns out useful | — |
 

@@ -3,7 +3,7 @@ package adris.altoclef.sources;
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.botstate.BotState;
-import adris.altoclef.tasks.movement.MLGBucketTask;
+import adris.altoclef.tasks.L1_Actions.movement.MLGBucketTask;
 import adris.altoclef.services.ChorusFruitService;
 import adris.altoclef.tasksystem.ITaskOverridesGrounded;
 import adris.altoclef.tasksystem.TaskRunner;

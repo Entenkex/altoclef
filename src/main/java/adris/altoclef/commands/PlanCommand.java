@@ -6,8 +6,11 @@ import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.args.ItemTargetArg;
 import adris.altoclef.commandsystem.args.ListArg;
 import adris.altoclef.commandsystem.exception.CommandException;
+import adris.altoclef.diagnostics.Diagnostics;
+import adris.altoclef.planning.Offer;
 import adris.altoclef.planning.ResourceInfo;
 import adris.altoclef.planning.ShoppingPlan;
+import adris.altoclef.planning.ShoppingPlanner;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.ShoppingPlans;
 
@@ -36,7 +39,9 @@ public class PlanCommand extends Command {
         } else if (items == null || items.isEmpty()) {
             logUserError("You must specify at least one item!");
         } else {
-            show(ShoppingPlans.plan(mod, items));
+            ShoppingPlanner.Priced priced = ShoppingPlans.planWithOffers(mod, items);
+            show(priced.plan());
+            showOffers(priced);
         }
         finish();
     }
@@ -52,6 +57,21 @@ public class PlanCommand extends Command {
         for (ShoppingPlan.Step step : plan.steps()) lines.add("§7  " + number++ + ". " + describe(step, true));
         for (String problem : plan.problems()) lines.add("§c  " + problem);
         logLines("§aPlan: " + plan.steps().size() + " steps" + (plan.isComplete() ? "" : "§c (incomplete)"), lines);
+    }
+
+    /** Where there is more than one way. */
+    private void showOffers(ShoppingPlanner.Priced priced) {
+        if (priced.offers().isEmpty()) return;
+        List<String> lines = new ArrayList<>();
+        Map<String, Object> fields = new java.util.LinkedHashMap<>();
+        priced.offers().forEach((name, offers) -> {
+            List<String> parts = new ArrayList<>();
+            for (Offer offer : offers) parts.add((parts.isEmpty() ? "§a" : "§7") + offer.describe());
+            lines.add("§7  §f" + offers.get(0).count() + " " + name + "§7: " + String.join("§7, ", parts));
+            fields.put(name, offers.stream().map(Offer::describe).toList());
+        });
+        logLines("§aWays (ticks):", lines);
+        Diagnostics.note("plan_offers", "Plan with offers", Map.of("offers", fields, "toCollect", priced.plan().raw()));
     }
 
     /** @param colors with chat colours */

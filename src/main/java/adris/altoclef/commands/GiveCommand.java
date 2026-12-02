@@ -6,7 +6,7 @@ import adris.altoclef.commandsystem.args.*;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.entity.GiveItemToPlayerTask;
+import adris.altoclef.tasks.L3_Goals.misc.GiveItemToPlayerTask;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
 import net.minecraft.item.ItemStack;

@@ -5,8 +5,8 @@ import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.args.EnumArg;
-import adris.altoclef.tasks.movement.GoToStrongholdPortalTask;
-import adris.altoclef.tasks.movement.LocateDesertTempleTask;
+import adris.altoclef.tasks.L3_Goals.dimension.GoToStrongholdPortalTask;
+import adris.altoclef.tasks.L2_Processes.search.LocateDesertTempleTask;
 
 public class LocateStructureCommand extends Command {
 

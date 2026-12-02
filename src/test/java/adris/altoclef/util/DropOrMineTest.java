@@ -42,4 +42,15 @@ class DropOrMineTest {
         assertFalse(DropOrMine.mineFirst(true, 1, 0));
         assertFalse(DropOrMine.mineFirst(false, 1, 8));
     }
+
+    @Test
+    void pickingUpIsNotLeftForAMobThatComesALittleCloser() {
+        // cow 3 blocks away, drop 8: the cow first, unless the bot is on its way to the drop
+        assertFalse(DropOrMine.dropBeforeMob(false, 8, 3, 1, 3));
+        assertTrue(DropOrMine.dropBeforeMob(true, 8, 3, 1, 3));
+        assertFalse(DropOrMine.dropBeforeMob(true, 12, 3, 1, 3), "the mob is clearly closer");
+        assertTrue(DropOrMine.dropBeforeMob(false, 20, 3, 3, 3), "all that is needed lies there");
+        assertTrue(DropOrMine.dropBeforeMob(false, 60, NONE, 1, 3), "no mob known");
+        assertFalse(DropOrMine.dropBeforeMob(true, NONE, NONE, 0, 3), "the drop is gone");
+    }
 }

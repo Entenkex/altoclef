@@ -5,7 +5,9 @@ import adris.altoclef.planning.ShoppingPlan.Step;
 import adris.altoclef.recipes.CraftDepth;
 import adris.altoclef.recipes.FallbackRecipes;
 import adris.altoclef.recipes.IngredientResolver;
+import adris.altoclef.recipes.Recipe;
 import adris.altoclef.recipes.RecipeRegistry;
+import adris.altoclef.recipes.Station;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -61,6 +63,10 @@ class ShoppingPlannerTest {
                 ResourceInfo.of("netherite_pickaxe", Kind.SMITH, "netherite_pickaxe")
                         .withInputs(Map.of("diamond_pickaxe", 1, "netherite_ingot", 1)).withStation("smithing_table"),
                 ResourceInfo.of("iron_ingot", Kind.SMELT, "iron_ingot"),
+                ResourceInfo.of("wheat", Kind.CROP, "wheat"),
+                ResourceInfo.of("hay_block", Kind.CRAFT, "hay_block"),
+                ResourceInfo.of("leather", Kind.MOB, "leather"),
+                ResourceInfo.of("rabbit_hide", Kind.MOB, "rabbit_hide").withPerKill(0.5),
                 ResourceInfo.of("charcoal", Kind.SMELT, "charcoal"),
                 // a circle: the only recipe needs the block, the block needs the ingot
                 ResourceInfo.of("gold_ingot", Kind.CRAFT, "gold_ingot"),
@@ -68,11 +74,25 @@ class ShoppingPlannerTest {
             map.put(info.name(), info);
         }
         for (String item : List.of("crafting_table", "furnace", "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe",
-                "diamond_pickaxe", "iron_sword", "bucket", "shears", "torch", "chest", "iron_block", "smithing_table", "beacon",
+                "diamond_pickaxe", "iron_sword", "bucket", "shears", "torch", "chest", "iron_block", "smithing_table", "beacon", "anvil",
                 "sandstone", "chiseled_sandstone", "sandstone_slab", "sandstone_stairs")) {
             map.put(item, ResourceInfo.of(item, Kind.CRAFT, item));
         }
         return map;
+    }
+
+    /** hay ← block or 9 wheat, wheat ← crop or hay (found by itself), sandstone ← block or 4 sand */
+    private static final Map<String, List<ResourceInfo>> ALTERNATIVES = Map.of(
+            "hay_block", List.of(ResourceInfo.of("hay_block", Kind.MINE, "hay_block")),
+            "anvil", List.of(ResourceInfo.of("anvil", Kind.MINE, "anvil").withTier(1)),
+            "sandstone", List.of(ResourceInfo.of("sandstone", Kind.MINE, "sandstone").withTier(1)));
+
+    private static ShoppingPlanner.Priced priced(Map<String, Integer> inventory, Set<String> stations, Map<String, Finder.Found> world,
+                                                 ShoppingPlanner.Goal... goals) {
+        ShoppingPlanner.Priced result = planner().planWithOffers(List.of(goals), inventory, stations,
+                way -> way.kind().fromRecipe() ? Optional.empty() : Optional.ofNullable(world.get(way.name() + ":" + way.kind())));
+        assertEquals(Optional.empty(), result.plan().check(inventory, stations), () -> "does not work out: " + result.plan().steps());
+        return result;
     }
 
     private static ShoppingPlanner planner() {
@@ -84,7 +104,7 @@ class ShoppingPlannerTest {
         });
         Set<String> raw = new HashSet<>();
         CATALOGUE.values().stream().filter(i -> !i.kind().fromRecipe()).forEach(i -> raw.addAll(i.items()));
-        return new ShoppingPlanner(CATALOGUE, REGISTRY,
+        return new ShoppingPlanner(CATALOGUE, ALTERNATIVES, REGISTRY,
                 new IngredientResolver(names, single, Set.of(), CraftDepth.compute(REGISTRY, raw)),
                 Map.of("minecraft:coal", 8.0, "minecraft:charcoal", 8.0), "minecraft:coal");
     }
@@ -115,6 +135,121 @@ class ShoppingPlannerTest {
 
     private static Step step(ShoppingPlan plan, String name) {
         return plan.steps().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static final Set<String> TABLE = Set.of("minecraft:crafting_table");
+
+    @Test
+    void wheatFromHayCloseByAndOnlyAsMuchAsNeeded() {
+        Map<String, Finder.Found> world = Map.of("hay_block:MINE", new Finder.Found(100, 10));
+        ShoppingPlanner.Priced one = priced(Map.of(), TABLE, world, goal("wheat", 1));
+        // run 2026-11-30 16:49: 10 were mined
+        assertEquals(Map.of("hay_block", 1), one.plan().raw());
+        assertEquals(List.of("hay_block", "wheat"), names(one.plan()));
+        assertEquals(Map.of("hay_block", 2), priced(Map.of(), TABLE, world, goal("wheat", 10)).plan().raw());
+        assertEquals(Map.of("hay_block", 1), priced(inventory("wheat", 3), TABLE, world, goal("wheat", 10)).plan().raw());
+        assertEquals(Kind.CRAFT, one.offers().get("wheat").get(0).way().kind());
+        assertEquals(2, one.offers().get("wheat").size());
+    }
+
+    @Test
+    void theNearerWayWins() {
+        Finder.Found near = new Finder.Found(50, 20), far = new Finder.Found(3000, 20);
+        assertEquals(Map.of("wheat", 5), priced(Map.of(), TABLE, Map.of("hay_block:MINE", far, "wheat:CROP", near), goal("wheat", 5)).plan().raw());
+        assertEquals(Map.of("hay_block", 1), priced(Map.of(), TABLE, Map.of("hay_block:MINE", near, "wheat:CROP", far), goal("wheat", 5)).plan().raw());
+        // known beats unknown
+        assertEquals(Map.of("hay_block", 1), priced(Map.of(), TABLE, Map.of("hay_block:MINE", far), goal("wheat", 5)).plan().raw());
+        assertEquals(Map.of("wheat", 5), priced(Map.of(), TABLE, Map.of("wheat:CROP", far), goal("wheat", 5)).plan().raw());
+    }
+
+    @Test
+    void nobodyLooksForAPlacedBlock() {
+        // 9 wheat have to be searched too, but a hay block may not exist at all
+        assertEquals(Map.of("wheat", 9), priced(Map.of(), TABLE, Map.of(), goal("hay_block", 1)).plan().raw());
+        assertEquals(Map.of("hay_block", 1), priced(Map.of(), TABLE, Map.of("hay_block:MINE", new Finder.Found(500, 1)), goal("hay_block", 1)).plan().raw());
+    }
+
+    /** Deep: block, ingot, ore, pickaxe, stone, pickaxe, stick, planks, log. It counted as impossible (2026-11-30 22:35). */
+    @Test
+    void longWaysArePossibleToo() {
+        ShoppingPlanner.Priced plan = priced(Map.of(), Set.of(), Map.of(), goal("anvil", 1));
+        assertEquals(Kind.CRAFT, plan.offers().get("anvil").get(0).way().kind());
+        assertEquals(31, plan.plan().raw().get("raw_iron"));
+        assertFalse(plan.plan().raw().containsKey("anvil"));
+    }
+
+    @Test
+    void whatIsThereIsCheap() {
+        ShoppingPlanner.Priced plan = priced(inventory("hay_block", 1), TABLE, Map.of("wheat:CROP", new Finder.Found(50, 20)), goal("wheat", 5));
+        assertTrue(plan.plan().raw().isEmpty());
+    }
+
+    @Test
+    void aPickaxeCosts() {
+        // 4 sand by hand, or one block with a pickaxe that has to be made first
+        Map<String, Finder.Found> world = Map.of("sand:MINE", new Finder.Found(60, 40), "sandstone:MINE", new Finder.Found(60, 40));
+        assertEquals(Map.of("sand", 4), priced(Map.of(), Set.of(), world, goal("sandstone", 1)).plan().raw());
+        assertEquals(Map.of("sandstone", 1), priced(inventory("stone_pickaxe", 1), Set.of(), world, goal("sandstone", 1)).plan().raw());
+    }
+
+    @Test
+    void circlesAreNotPossible() {
+        // hay from wheat from hay ...
+        ShoppingPlanner.Priced plan = priced(Map.of(), TABLE, Map.of(), goal("hay_block", 1));
+        assertTrue(plan.plan().isComplete());
+        for (List<Offer> offers : plan.offers().values()) assertTrue(offers.get(0).isPossible());
+    }
+
+    @Test
+    void withoutAFinderNothingChanges() {
+        assertEquals(Map.of("wheat", 5), plan(Map.of(), TABLE, goal("wheat", 5)).raw());
+        assertEquals(Map.of("sand", 4), plan(inventory("stone_pickaxe", 1), goal("sandstone", 1)).raw());
+    }
+
+    /** Everything the shipped recipes know, what isn't made from anything is mined. A check froze the game for 5 s (2026-11-30). */
+    @Test
+    void everythingAtOnceIsQuick() {
+        Map<String, ResourceInfo> all = new LinkedHashMap<>();
+        Set<String> raw = new java.util.TreeSet<>();
+        for (Recipe recipe : REGISTRY.all()) {
+            String item = recipe.output().item();
+            boolean crafted = !REGISTRY.byOutput(item, Station.CRAFTING).isEmpty();
+            boolean smelted = !REGISTRY.byOutput(item, Station.FURNACE).isEmpty();
+            if (crafted || smelted) all.put(item, ResourceInfo.of(item, crafted ? Kind.CRAFT : Kind.SMELT, item));
+            recipe.shape().ingredients().forEach(ingredient -> raw.addAll(ingredient.items()));
+        }
+        raw.removeAll(all.keySet());
+        for (String item : raw) all.put(item, ResourceInfo.of(item, Kind.MINE, item));
+        Map<String, Set<String>> names = new LinkedHashMap<>();
+        all.forEach((name, info) -> names.put(name, info.items()));
+        names.put("planks", Set.of("minecraft:oak_planks", "minecraft:birch_planks", "minecraft:spruce_planks"));
+        ShoppingPlanner planner = new ShoppingPlanner(all, Map.of(), REGISTRY,
+                new IngredientResolver(names, all.keySet(), Set.of(), CraftDepth.compute(REGISTRY, raw)),
+                Map.of("minecraft:coal", 8.0), "minecraft:coal");
+        long start = System.nanoTime();
+        long longest = 0;
+        String slowest = null;
+        for (ResourceInfo info : all.values()) {
+            long one = System.nanoTime();
+            planner.planWithOffers(List.of(new ShoppingPlanner.Goal(info.name(), info.items(), 1)), Map.of(), Set.of(), way -> Optional.empty());
+            if (System.nanoTime() - one > longest) {
+                longest = System.nanoTime() - one;
+                slowest = info.name();
+            }
+        }
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        System.out.println("planned " + all.size() + " in " + ms + " ms, slowest " + slowest + " " + longest / 1_000_000 + " ms");
+        assertTrue(ms < 10_000, "took " + ms + " ms");
+    }
+
+    @Test
+    void bigPlansStayPossibleAndQuick() {
+        long start = System.nanoTime();
+        for (String name : List.of("beacon", "netherite_pickaxe", "diamond_pickaxe", "bucket", "shears", "wooden_door", "bed")) {
+            ShoppingPlan normal = planner().plan(List.of(goal(name, 1)), Map.of(), Set.of());
+            assertEquals(normal.isComplete(), priced(Map.of(), Set.of(), Map.of(), goal(name, 1)).plan().isComplete(), name);
+        }
+        assertTrue(System.nanoTime() - start < 5_000_000_000L, "took " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     @Test
@@ -493,6 +628,14 @@ class ShoppingPlannerTest {
 
     /** @param found stations at the start, not the bot's own */
     private static List<String> run(Map<String, Integer> start, Set<String> found, ShoppingPlanner.Goal... goals) {
+        return run(start, found, null, goals);
+    }
+
+    /** @param world null: without offers; what is known, the cost sways while walking around */
+    private static List<String> run(Map<String, Integer> start, Set<String> found, Map<String, Finder.Found> world, ShoppingPlanner.Goal... goals) {
+        WayChoices choices = new WayChoices();
+        Map<String, Integer> leftThere = new LinkedHashMap<>();
+        if (world != null) world.forEach((name, there) -> leftThere.put(name, there.amount()));
         Map<String, Integer> have = new java.util.TreeMap<>(start);
         Set<String> stations = new HashSet<>(found);
         Set<String> own = new HashSet<>();
@@ -504,7 +647,18 @@ class ShoppingPlannerTest {
         for (int tick = 0; tick < 100000; tick += 5) {
             Step running = progress.active().orElse(null);
             tripDone |= running != null && running.isTrip();
-            ShoppingPlan plan = planner().plan(List.of(goals), have, stations, own, tables && !tripDone);
+            ShoppingPlan plan;
+            if (world == null) {
+                plan = planner().plan(List.of(goals), have, stations, own, tables && !tripDone);
+            } else {
+                Step before = running;
+                choices.update(tick, before == null || amount(have, before.key()) >= target);
+                double sway = 1 + 0.2 * Math.sin(tick / 70.0);
+                Finder finder = way -> way.kind().fromRecipe() || leftThere.getOrDefault(way.name() + ":" + way.kind(), 0) <= 0 ? Optional.empty()
+                        : Optional.of(new Finder.Found(world.get(way.name() + ":" + way.kind()).cost() * (way.kind() == Kind.MINE ? sway : 2 - sway),
+                        leftThere.get(way.name() + ":" + way.kind())));
+                plan = planner().planWithOffers(List.of(goals), have, stations, own, tables && !tripDone, finder, choices).plan();
+            }
             tables = plan.tables() > 0;
             assertTrue(plan.isComplete(), () -> started + ": " + plan.problems());
             if (plan.steps().isEmpty()) return started;
@@ -534,6 +688,7 @@ class ShoppingPlannerTest {
                     own.clear();
                 }
                 have.merge(items(active.key()).get(0), 1, Integer::sum);
+                leftThere.computeIfPresent(active.name() + ":" + active.kind(), (key, left) -> left - 1);
                 continue;
             }
             // All at once; the uses of the step as started, the station from the inventory if there is none here.
@@ -598,6 +753,148 @@ class ShoppingPlannerTest {
     }
 
     @Test
+    void wholeRunWithOffersTakesOneWay() {
+        Map<String, Finder.Found> world = Map.of("hay_block:MINE", new Finder.Found(300, 8), "wheat:CROP", new Finder.Found(260, 30));
+        List<String> started = run(Map.of(), TABLE, world, goal("wheat", 10));
+        assertEquals(started.size(), Set.copyOf(started).size(), started::toString);
+        List<String> hay = run(Map.of(), TABLE, Map.of("hay_block:MINE", new Finder.Found(200, 8)), goal("wheat", 10));
+        assertEquals(List.of("hay_block", "wheat"), hay);
+    }
+
+    @Test
+    void wholeRunWithOffersCollectsEverythingOnce() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(50, 20), "raw_iron:MINE", new Finder.Found(400, 12), "coal:MINE", new Finder.Found(300, 10));
+        List<String> started = run(Map.of(), Set.of(), world, goal("iron_pickaxe", 1), goal("iron_sword", 1), goal("bucket", 1));
+        for (String once : List.of("log", "raw_iron", "iron_ingot", "coal", "stone_pickaxe", "furnace")) {
+            assertEquals(1, count(started, once), () -> once + " in " + started);
+        }
+    }
+
+    @Test
+    void whatLiesThereIsTakenAndTheRestMade() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(200, 20), "planks:DROP", new Finder.Found(10, 2));
+        ShoppingPlan plan = priced(Map.of(), Set.of(), world, goal("planks", 5)).plan();
+        assertEquals(List.of("planks", "log", "planks"), names(plan));
+        assertEquals(Kind.DROP, plan.steps().get(0).kind());
+        assertEquals(2, plan.steps().get(0).count());
+        // enough for all of it
+        assertEquals(List.of("planks"), names(priced(Map.of(), Set.of(), Map.of("planks:DROP", new Finder.Found(10, 8)), goal("planks", 5)).plan()));
+    }
+
+    @Test
+    void whatDoesNotSaveAnythingStaysThere() {
+        // one of three ores: the trip is the same
+        Map<String, Finder.Found> world = Map.of("raw_iron:MINE", new Finder.Found(300, 10), "raw_iron:CONTAINER", new Finder.Found(250, 1));
+        assertEquals(List.of(Kind.MINE), priced(inventory("stone_pickaxe", 1), Set.of(), world, goal("raw_iron", 3)).plan().steps().stream().map(Step::kind).toList());
+        Map<String, Finder.Found> ingots = Map.of("raw_iron:MINE", new Finder.Found(300, 10), "iron_ingot:CONTAINER", new Finder.Found(30, 2));
+        ShoppingPlan bucket = priced(inventory("stone_pickaxe", 1, "coal", 1), Set.of("minecraft:furnace", "minecraft:crafting_table"), ingots, goal("bucket", 1)).plan();
+        assertEquals(1, bucket.raw().get("raw_iron"));
+    }
+
+    @Test
+    void whatIsThereIsPlannedOnlyOnce() {
+        Map<String, Finder.Found> world = Map.of("log:MINE", new Finder.Found(50, 20), "stick:DROP", new Finder.Found(10, 2));
+        ShoppingPlan plan = priced(Map.of(), TABLE, world, goal("wooden_pickaxe", 1), goal("stick", 2)).plan();
+        assertEquals(2, plan.steps().stream().filter(step -> step.kind() == Kind.DROP).mapToInt(Step::count).sum());
+        assertTrue(plan.isComplete());
+    }
+
+    @Test
+    void thePickaxeLiesWhereYouDied() {
+        ShoppingPlan plan = priced(Map.of(), Set.of(), Map.of("iron_pickaxe:DROP", new Finder.Found(400, 1), "diamond:MINE", new Finder.Found(500, 4)), goal("diamond", 1)).plan();
+        assertEquals(List.of("iron_pickaxe", "diamond"), names(plan));
+    }
+
+    @Test
+    void aMobThatIsKnownIsHunted() {
+        Map<String, Finder.Found> cow = Map.of("rabbit_hide:MOB", new Finder.Found(20, 8), "leather:MOB", new Finder.Found(50, 4));
+        assertEquals(List.of("leather"), names(priced(Map.of(), Set.of(), cow, goal("leather", 2)).plan()));
+        // no cow anywhere: 16 rabbits here cost less than looking for one
+        Map<String, Finder.Found> rabbits = Map.of("rabbit_hide:MOB", new Finder.Found(20, 8));
+        assertEquals(List.of("rabbit_hide", "leather"), names(priced(Map.of(), Set.of(), rabbits, goal("leather", 2)).plan()));
+    }
+
+    @Test
+    void theYieldDecidesHowManyAreKilled() {
+        ResourceInfo hide = CATALOGUE.get("rabbit_hide");
+        assertEquals(6 * WayCosts.work(hide.withPerKill(1), 1, 1), WayCosts.work(hide, 3, 1));
+        // never a part of a kill
+        assertEquals(WayCosts.work(hide, 1, 1), WayCosts.work(hide.withPerKill(2), 3, 1));
+        Map<String, Finder.Found> one = Map.of("leather:MOB", new Finder.Found(50, 1));
+        double enough = mobOffer(one, 1), tooFew = mobOffer(one, 2);
+        assertTrue(tooFew > enough + WayCosts.search(CATALOGUE.get("leather")), "the second cow has to be looked for");
+        assertTrue(mobOffer(Map.of(), 1) > enough);
+    }
+
+    private static double mobOffer(Map<String, Finder.Found> world, int leather) {
+        return priced(Map.of(), Set.of(), world, goal("leather", leather)).offers().get("leather").stream()
+                .filter(offer -> offer.way().kind() == Kind.MOB).findFirst().orElseThrow().cost();
+    }
+
+    private static double price(Map<String, Integer> inventory, Map<String, Finder.Found> world, ShoppingPlanner.Goal goal) {
+        return planner().price(goal, List.of(), inventory, TABLE, way -> way.kind().fromRecipe() ? Optional.empty() : Optional.ofNullable(world.get(way.name() + ":" + way.kind())), new WayChoices(), false);
+    }
+
+    @Test
+    void whatIsThereMakesItCheaper() {
+        Map<String, Finder.Found> field = Map.of("wheat:CROP", new Finder.Found(260, 30));
+        ShoppingPlanner.Goal wheat = goal("wheat", 10);
+        assertEquals(0, price(inventory("wheat", 10), field, wheat));
+        double all = price(Map.of(), field, wheat);
+        assertTrue(price(inventory("wheat", 6), field, wheat) < all);
+        // two hay blocks: only crafting
+        assertTrue(price(inventory("hay_block", 2), field, wheat) < 100);
+        assertTrue(price(Map.of(), Map.of(), wheat) > all);
+        assertTrue(Double.isInfinite(price(Map.of(), Map.of(), new ShoppingPlanner.Goal(null, Set.of("minecraft:bedrock"), 1))));
+    }
+
+    /** Run 2026-12-01 15:05: melons were looked for for 2 minutes, no jungle anywhere. */
+    @Test
+    void whatIsNotEverywhereIsFarAway() {
+        ResourceInfo sand = CATALOGUE.get("sand");
+        assertEquals(WayCosts.search(sand), WayCosts.search(sand.withSearch(0)));
+        assertEquals(20_000, WayCosts.search(sand.withSearch(20_000)));
+    }
+
+    @Test
+    void nothingIsLookedForIfItHasToBeKnown() {
+        Finder field = way -> way.kind() == Kind.CROP ? Optional.of(new Finder.Found(260, 30)) : Optional.empty();
+        assertEquals(price(Map.of(), Map.of("wheat:CROP", new Finder.Found(260, 30)), goal("wheat", 3)),
+                planner().price(goal("wheat", 3), List.of(), Map.of(), TABLE, field, new WayChoices(), true));
+        assertTrue(Double.isInfinite(planner().price(goal("wheat", 3), List.of(), Map.of(), TABLE, way -> Optional.empty(), new WayChoices(), true)));
+        assertTrue(planner().price(goal("wheat", 3), List.of(), inventory("hay_block", 1), TABLE, way -> Optional.empty(), new WayChoices(), true) < 100);
+    }
+
+    @Test
+    void aBlockedWayIsNotTaken() {
+        WayChoices choices = new WayChoices();
+        Finder finder = way -> way.name().equals("hay_block") ? Optional.of(new Finder.Found(100, 10)) : Optional.empty();
+        choices.update(0, true);
+        assertEquals(Map.of("hay_block", 1), planner().planWithOffers(List.of(goal("wheat", 1)), Map.of(), TABLE, Set.of(), false, finder, choices).plan().raw());
+        choices.block("wheat", Kind.CRAFT);
+        choices.update(5, false);
+        assertEquals(Map.of("wheat", 1), planner().planWithOffers(List.of(goal("wheat", 1)), Map.of(), TABLE, Set.of(), false, finder, choices).plan().raw());
+    }
+
+    /** Run 2026-11-30 14:48: the table was planned from birch and made of oak, then a log was missing. */
+    @Test
+    void theOakIsKeptForTheDoor() {
+        Step table = new Step(Kind.CRAFT, "crafting_table", "minecraft:crafting_table", "minecraft:crafting_table", 1,
+                Map.of("minecraft:birch_planks", 4), 0, Set.of(), null, false, null);
+        Step door = new Step(Kind.CRAFT, "wooden_door", "any:wooden_door", "@wooden_door", 3,
+                Map.of("minecraft:oak_planks", 6, "minecraft:crafting_table", 1), 0, Set.of(), "minecraft:crafting_table", true, null);
+        ShoppingPlan plan = new ShoppingPlan(List.of(table, door), Map.of("@wooden_door", 1), List.of());
+        Map<String, Integer> stock = inventory("birch_planks", 4, "oak_planks", 6);
+        assertEquals(Set.of("minecraft:oak_planks"), plan.keptFrom(table, stock));
+        assertEquals(Set.of(), plan.keptFrom(door, inventory("oak_planks", 6, "spruce_planks", 3)));
+        // not there: nothing to keep, the recipe book may be used
+        assertEquals(Set.of(), plan.keptFrom(table, inventory("birch_planks", 8)));
+        // both use it
+        assertEquals(Set.of(), plan.keptFrom(new Step(table.kind(), table.name(), table.recipe(), table.key(), 1,
+                Map.of("minecraft:oak_planks", 4), 0, Set.of(), null, false, null), inventory("oak_planks", 12)));
+    }
+
+    @Test
     void wholeRunsOfEverything() {
         for (String name : CATALOGUE.keySet()) {
             if (List.of("gold_ingot", "gold_block", "beacon").contains(name)) continue;
@@ -605,5 +902,49 @@ class ShoppingPlannerTest {
             assertTrue(count(started, "log") <= 2, () -> name + ": " + started);
             assertTrue(count(started, "raw_iron") <= 1, () -> name + ": " + started);
         }
+    }
+
+    private static Optional<ToolWear.Spare> spare(Map<String, Integer> inventory, Map<String, Integer> uses, ShoppingPlanner.Goal... goals) {
+        return ToolWear.spare(plan(inventory, TABLE, goals), uses);
+    }
+
+    private static Optional<ToolWear.Spare> spareOf(String item, int count) {
+        return Optional.of(new ToolWear.Spare("minecraft:" + item, count));
+    }
+
+    @Test
+    void pickaxesThatLastNeedNoSpare() {
+        assertEquals(Optional.empty(), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 100), goal("cobblestone", 60)));
+        assertEquals(Optional.empty(), spare(Map.of(), Map.of(), goal("cobblestone", 8)), "the plan makes a wooden one");
+    }
+
+    @Test
+    void sparePickaxeIfTheyDontLast() {
+        // 2026-12-01 20:16: 41 uses for 64 blocks
+        assertEquals(spareOf("stone_pickaxe", 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 41), goal("cobblestone", 64)));
+        assertEquals(spareOf("stone_pickaxe", 1), spare(Map.of(), Map.of(), goal("cobblestone", 64)), "better than another wooden one");
+        // nearly nothing left to mine the stone for it with
+        assertEquals(spareOf("wooden_pickaxe", 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 5), goal("cobblestone", 10)));
+    }
+
+    @Test
+    void spareAsGoodAsNeeded() {
+        assertEquals(spareOf("iron_pickaxe", 1), spare(inventory("iron_pickaxe", 1), inventory("iron_pickaxe", 5), goal("diamond", 10)));
+    }
+
+    @Test
+    void notMoreSparesThanCanBeUsedSoon() {
+        assertEquals(spareOf("stone_pickaxe", ToolWear.MAX_SPARE - 1), spare(inventory("stone_pickaxe", 1), inventory("stone_pickaxe", 131), goal("cobblestone", 2000)));
+        // made: no more
+        assertEquals(Optional.empty(), spare(inventory("stone_pickaxe", 4), inventory("stone_pickaxe", 524), goal("cobblestone", 2000)));
+    }
+
+    @Test
+    void whatIsKeptForTheGoalsIsntFree() {
+        Map<String, Integer> have = inventory("stone_pickaxe", 1, "cobblestone", 3, "stick", 2);
+        ShoppingPlanner.Goal another = goal("stone_pickaxe", 2);
+        double free = planner().price(another, List.of(), have, TABLE, way -> Optional.empty(), new WayChoices(), false);
+        double kept = planner().price(another, List.of(goal("cobblestone", 64)), have, TABLE, way -> Optional.empty(), new WayChoices(), false);
+        assertTrue(kept > free, kept + " > " + free);
     }
 }

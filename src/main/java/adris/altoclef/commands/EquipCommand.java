@@ -7,7 +7,7 @@ import adris.altoclef.commandsystem.args.ListArg;
 import adris.altoclef.commandsystem.exception.BadCommandSyntaxException;
 import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.exception.RuntimeCommandException;
-import adris.altoclef.tasks.misc.EquipArmorTask;
+import adris.altoclef.tasks.L3_Goals.misc.EquipArmorTask;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.ItemHelper;
 import net.minecraft.item.Equipment;

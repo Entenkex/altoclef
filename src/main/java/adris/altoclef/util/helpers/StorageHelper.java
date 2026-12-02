@@ -7,7 +7,7 @@ import adris.altoclef.mixins.AbstractFurnaceScreenHandlerAccessor;
 import adris.altoclef.multiversion.item.ItemVer;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.versionedfields.Blocks;
-import adris.altoclef.tasks.CraftInInventoryTask;
+import adris.altoclef.tasks.L2_Processes.crafting.CraftProcess;
 import adris.altoclef.trackers.storage.ItemStorageTracker;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
@@ -27,6 +27,7 @@ import net.minecraft.client.gui.screen.option.GameOptionsScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.*;
+import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
 import net.minecraft.screen.*;
 import org.apache.commons.lang3.ArrayUtils;
 
@@ -55,6 +56,28 @@ public class StorageHelper {
             // Close the screen if we're in-game
             MinecraftClient.getInstance().player.closeHandledScreen();
         }
+    }
+
+    /** Ticks until what was sent by {@link #emptyPlayerCraftingGrid} is sent once more. */
+    private static final int EMPTY_GRID_TICKS = 10;
+    private static int gridEmptiedAt = -EMPTY_GRID_TICKS;
+
+    public static boolean isPlayerCraftingGridEmpty() {
+        return Arrays.stream(PlayerSlot.CRAFT_INPUT_SLOTS).allMatch(slot -> getItemStackInSlot(slot).isEmpty());
+    }
+
+    /**
+     * Puts what lies in the 2x2 grid back into the inventory: the server does that when the inventory is closed, all at once
+     * (by clicking it took up to 75 ticks). Nothing may be on the cursor, before 1.17 it would be dropped.
+     */
+    public static void emptyPlayerCraftingGrid() {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null || !isPlayerInventoryOpen() || isPlayerCraftingGridEmpty() || !getItemStackInCursorSlot().isEmpty()) return;
+        int now = WorldHelper.getTicks();
+        if (now >= gridEmptiedAt && now - gridEmptiedAt < EMPTY_GRID_TICKS) return;
+        gridEmptiedAt = now;
+        player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(player.playerScreenHandler.syncId));
+        AltoClef.getInstance().getSlotHandler().registerSlotAction();
     }
 
     public static ItemStack getItemStackInSlot(Slot slot) {
@@ -599,10 +622,7 @@ public class StorageHelper {
         // Consider Cursor slot only if we have our player inventory open AND we're not crafting it...
         if (StorageHelper.isPlayerInventoryOpen() && withItem.matches(getItemStackInCursorSlot().getItem())) {
             if (!mod.getUserTaskSource().getCurrentTask().thisOrChildSatisfies(task -> {
-                if (task instanceof CraftInInventoryTask invCraft) {
-                    return withItem.matches(invCraft.getCraftTarget().getOutputItem());
-                }
-                return false;
+                return task instanceof CraftProcess craft && craft.makes(withItem);
             })) {
                 return Optional.of(CursorSlot.SLOT);
             }

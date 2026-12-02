@@ -5,7 +5,7 @@ import adris.altoclef.commandsystem.*;
 import adris.altoclef.commandsystem.args.ItemTargetArg;
 import adris.altoclef.commandsystem.args.ListArg;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.ShoppingListTask;
+import adris.altoclef.tasks.L4_Plans.ShoppingListTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 

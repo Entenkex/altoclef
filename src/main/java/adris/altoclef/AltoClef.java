@@ -164,8 +164,8 @@ public class AltoClef implements ModInitializer {
         // Register settings of parts that are created lazily, so loading (and the one-time import of
         // the old JSON configs) already knows them. Settings registered later still get their profile values.
         adris.altoclef.butler.ButlerConfig.getInstance();
-        adris.altoclef.tasks.speedrun.BeatMinecraftConfig.get();
-        adris.altoclef.tasks.movement.MLGBucketTask.registerSettings();
+        adris.altoclef.tasks.L4_Plans.speedrun.BeatMinecraftConfig.get();
+        adris.altoclef.tasks.L1_Actions.movement.MLGBucketTask.registerSettings();
         adris.altoclef.diagnostics.DiagnosticsConfig.get();
         adris.altoclef.tasksystem.scheduler.SchedulerConfig.get();
         adris.altoclef.combat.EndermanHuntConfig.get();
@@ -192,6 +192,7 @@ public class AltoClef implements ModInitializer {
 
         // Decision log / flight recorder (docs/task-architecture.md 2.6)
         adris.altoclef.diagnostics.Diagnostics.init();
+        adris.altoclef.tasksystem.requirements.RequirementProvider.set(new adris.altoclef.util.PlanRequirements());
 
         // Receive + cancel chat
         EventBus.subscribe(SendChatEvent.class, evt -> {

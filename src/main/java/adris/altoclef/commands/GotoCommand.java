@@ -4,10 +4,10 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.commandsystem.*;
 import adris.altoclef.commandsystem.args.GoToTargetArg;
 import adris.altoclef.commandsystem.exception.CommandException;
-import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
-import adris.altoclef.tasks.movement.GetToBlockTask;
-import adris.altoclef.tasks.movement.GetToXZTask;
-import adris.altoclef.tasks.movement.GetToYTask;
+import adris.altoclef.tasks.L3_Goals.dimension.DefaultGoToDimensionTask;
+import adris.altoclef.tasks.L1_Actions.movement.GetToBlockTask;
+import adris.altoclef.tasks.L1_Actions.movement.GetToXZTask;
+import adris.altoclef.tasks.L1_Actions.movement.GetToYTask;
 import adris.altoclef.tasksystem.Task;
 import net.minecraft.util.math.BlockPos;
 
