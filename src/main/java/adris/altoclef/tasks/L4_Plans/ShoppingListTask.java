@@ -116,6 +116,9 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Null: a spare one. */
     private Item wornTool;
     private long nextTool;
+    /** One of the wishes: building blocks, by the way. */
+    private ItemRequirement blocks;
+    private long nextBlocks;
     /** The planner can't get these. */
     private final Set<Requirement> refused = new HashSet<>();
     /** How often the same thing was missing since a step got finished. */
@@ -325,6 +328,33 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         Diagnostics.note("tool_wish", "Tool: " + target, fields);
     }
 
+    /** Building blocks if they run out, by the way: with the goals in one plan. */
+    private void weighBlocks(AltoClef mod) {
+        if (!withFood || ticks < nextBlocks || finder == null) return;
+        nextBlocks = ticks + FOOD_BETWEEN;
+        if (blocks != null) {
+            if (price(mod, blocks.target()) > 2 * mod.getModSettings().getBuildingBlockTicks()) dropBlocks("too expensive now");
+            return;
+        }
+        Optional<InventoryManager.Blocks> found = InventoryManager.buildingBlocks(mod, goals, stations, finder, choices);
+        if (found.isEmpty()) return;
+        blocks = new ItemRequirement(found.get().target());
+        wishes.put(blocks, found.get().target());
+        Diagnostics.note("blocks_wish", "Blocks: " + found.get().target(), Map.of("wanted", found.get().target().toString(),
+                "price", Math.round(found.get().price()), "worth", mod.getModSettings().getBuildingBlockTicks()));
+    }
+
+    private void dropBlocks(String why) {
+        Diagnostics.note("blocks_wish_done", "Blocks: " + why, Map.of("wanted", blocks.target().toString(), "why", why));
+        wishes.remove(blocks);
+        blocks = null;
+    }
+
+    private void pauseBlocks(String why) {
+        dropBlocks(why);
+        nextBlocks = ticks + FOOD_PAUSE;
+    }
+
     private void dropTool(String why) {
         Diagnostics.note("tool_wish_done", "Tool: " + why, Map.of("wanted", tool.target().toString(), "why", why));
         wishes.remove(tool);
@@ -368,7 +398,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         if (alone != null) {
             List<ItemTarget> result = new ArrayList<>();
             wishes.forEach((wish, target) -> {
-                if (wish == alone || wish != food && wish != tool) result.add(target);
+                if (wish == alone || wish != food && wish != tool && wish != blocks) result.add(target);
             });
             return result;
         }
@@ -456,6 +486,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
         wishes.keySet().removeIf(Requirement::isMet);
         if (food != null && !wishes.containsKey(food)) dropFood("got it");
         if (tool != null && !wishes.containsKey(tool)) dropTool("got it");
+        if (blocks != null && !wishes.containsKey(blocks)) dropBlocks("got it");
         if (stepTask != null && !stepTask.isFinished()) weighFood(mod, false);
         if (missing != null) {
             handleMissing();
@@ -486,6 +517,7 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
                 stations = ShoppingPlans.stations(mod, usedStations);
                 weighFood(mod, true);
                 weighTool(mod);
+                weighBlocks(mod);
             }
             else countPlacedStation(mod);
             // On a trip it is too late to get wood for a table to take along.
@@ -498,9 +530,11 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
                 refused.addAll(wishes.keySet());
                 refused.remove(food);
                 refused.remove(tool);
+                refused.remove(blocks);
                 wishes.clear();
                 if (food != null) pauseFood("can't be planned");
                 if (tool != null) pauseTool("can't be planned");
+                if (blocks != null) pauseBlocks("can't be planned");
                 plan = makePlan(mod, stations, stationsHere.keySet(), false, true);
             }
             if (!plan.isComplete()) return giveUp("plan incomplete: " + String.join("; ", plan.problems()));
@@ -722,11 +756,12 @@ public class ShoppingListTask extends ResourceTask implements RequirementCollect
     /** Another way, as long as there is one. If nothing helps, the plain task may know one, and if that fails too, so do we. */
     private void stepFailed(Failure why) {
         ShoppingPlan.Step step = progress.active().orElse(null);
-        if (food != null || tool != null) {
+        if (food != null || tool != null || blocks != null) {
             // Not a reason to give up the goal.
             if (step != null) choices.block(step.name(), step.kind());
             if (food != null) pauseFood("step failed: " + why.detail());
             if (tool != null) pauseTool("step failed: " + why.detail());
+            if (blocks != null) pauseBlocks("step failed: " + why.detail());
             leaveStep();
             return;
         }

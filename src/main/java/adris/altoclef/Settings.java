@@ -51,6 +51,8 @@ public class Settings {
     private final Setting<Integer> minimumHunger;
     private final Setting<Integer> backupFoodTicks;
     private final Setting<Integer> minimumToolUses;
+    private final Setting<Integer> minimumBuildingBlocks;
+    private final Setting<Integer> buildingBlockTicks;
     private final Setting<Float> resourceChestLocateRange;
     private final Setting<Float> resourceMineRange;
     private final Setting<Boolean> avoidSearchingDungeonChests;
@@ -132,6 +134,11 @@ public class Settings {
                 .description("""
                         With fewer uses left a tool (pickaxe, axe, shovel, sword) is worn and a new one goes on the shopping list; the closer to
                         breaking, the more it may cost. At most a quarter of what a new one has. 0: never.""").register(m);
+        minimumBuildingBlocks = Setting.integer(P + "minimumBuildingBlocks", 16).range(0, 2304)
+                .description("""
+                        With fewer throwaway blocks (cobblestone, dirt, ...) a list gets more on the way, up to reservedBuildingBlockCount. 0: never.""").register(m);
+        buildingBlockTicks = Setting.integer(P + "buildingBlockTicks", 600).range(0, 72_000)
+                .description("What getting the building blocks may take (ticks, 20 per second): only by the way. Only blocks it knows of.").register(m);
         resourceChestLocateRange = Setting.floating(P + "resourceChestLocateRange", 500f).range(0f, 10_000f)
                 .description("""
                         Cached chests within this range are used to get resources from. 0 disables chest pickups.
@@ -350,6 +357,14 @@ public class Settings {
 
     public int getMinimumToolUses() {
         return minimumToolUses.get();
+    }
+
+    public int getMinimumBuildingBlocks() {
+        return minimumBuildingBlocks.get();
+    }
+
+    public int getBuildingBlockTicks() {
+        return buildingBlockTicks.get();
     }
 
     public FoodNeed.Rules getFoodRules() {

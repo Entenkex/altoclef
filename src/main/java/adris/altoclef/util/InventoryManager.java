@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.item.ItemVer;
+import adris.altoclef.planning.BlockNeed;
 import adris.altoclef.planning.Finder;
 import adris.altoclef.planning.FoodNeed;
 import adris.altoclef.planning.ResourceInfo;
@@ -11,6 +12,7 @@ import adris.altoclef.planning.ToolNeed;
 import adris.altoclef.planning.WayChoices;
 import adris.altoclef.util.helpers.ItemHelper;
 import net.minecraft.item.AxeItem;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -134,6 +136,51 @@ public final class InventoryManager {
 
     private static int count(int points, Item item) {
         return (int) Math.ceil(points / (double) points(item));
+    }
+
+    /** @param target how many of this block there should be in the inventory */
+    public record Blocks(ItemTarget target, double price) {
+    }
+
+    /**
+     * Building blocks if there are fewer than the minimum: up to the amount that is kept, of the cheapest block that is known (docs/procurement.md 4.13).
+     */
+    public static Optional<Blocks> buildingBlocks(AltoClef mod, List<ItemTarget> goals, Set<String> stations, Finder finder, WayChoices choices) {
+        int missing = BlockNeed.missing(buildingBlockCount(mod, goals), mod.getModSettings().getMinimumBuildingBlocks(),
+                mod.getModSettings().getReservedBuildingBlockCount());
+        if (missing == 0) return Optional.empty();
+        double worth = mod.getModSettings().getBuildingBlockTicks();
+        Blocks best = null;
+        for (Item item : mod.getModSettings().getThrowawayItems(true)) {
+            if (!(item instanceof BlockItem) || isFor(goals, item)) continue;
+            Optional<String> name = catalogueName(item);
+            if (name.isEmpty()) continue;
+            ItemTarget target = new ItemTarget(name.get(), mod.getItemStorage().getItemCountInventoryOnly(item) + missing);
+            double price = ShoppingPlans.price(mod, target, goals, stations, finder, choices, true);
+            if (price <= worth && (best == null || price < best.price())) best = new Blocks(target, price);
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /**
+     * Throwaway blocks, also protected ones (a plan protects what it collects), but not those for the goals. Unlike
+     * {@code StorageHelper.getNumberOfThrowawayBlocks}, else blocks got for building would count as none.
+     */
+    public static int buildingBlockCount(AltoClef mod, List<ItemTarget> goals) {
+        int result = 0;
+        for (ItemStack stack : mod.getItemStorage().getItemStacksPlayerInventory(true)) {
+            Item item = stack.getItem();
+            if (item instanceof BlockItem && mod.getModSettings().isThrowaway(item) && !isFor(goals, item)) result += stack.getCount();
+        }
+        return result;
+    }
+
+    /** The catalogue entry for exactly this item. */
+    private static Optional<String> catalogueName(Item item) {
+        for (ResourceInfo info : TaskCatalogue.resourceInfos().values()) {
+            if (info.items().size() == 1 && info.items().contains(MinecraftItemIds.id(item))) return Optional.of(info.name());
+        }
+        return Optional.empty();
     }
 
     /** Tool (item id) → uses left, all of them together. Unbreaking isn't counted. */

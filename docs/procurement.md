@@ -1,6 +1,6 @@
 # Getting items: shopping list, trackers, offers — draft
 
-Agreed with the user on 2026-11-30. P0 to P5, food and tools of P5b are built (4.1 to 4.12). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
+Agreed with the user on 2026-11-30. P0 to P5 and P5b (food, tools, building blocks) are built (4.1 to 4.13). Builds on requirements (`docs/material-ownership.md`, M1) and the shopping list
 (`docs/shopping-list.md`). Goal: as flexible as possible, nothing twice.
 
 ## 1. Why
@@ -70,7 +70,7 @@ the planner can weigh and prepare them. Trackers for the speedrun (its own sched
 |---|---|---|
 | User task | `@get iron_pickaxe` | high |
 | Requirement of a running task | bucket for the water | has to be there, at once |
-| Inventory manager | food below the minimum, pickaxe with 10 uses left | what it may cost (4.11, 4.12) |
+| Inventory manager | food below the minimum, pickaxe with 10 uses left | what it may cost (4.11 to 4.13) |
 | Later: upkeep, swarm | | low |
 
 - An entry = items, amount, weight, who asked; it goes when it is met or withdrawn.
@@ -263,6 +263,16 @@ The layer violations go with P2–P6, M2 and M3 become P2 and P4. A scan test ke
 - Run 2026-12-02 17:04: stone pickaxe with 11 uses → a new one first (wish 393 of 1045 ticks), then the iron pickaxe; the old one still had 8. A table too many (the
   new one was needed again for the step, TODO 14). `@get cobblestone 64` had the iron pickaxe of the first test, so no spare one was needed.
 - **Not done**: repairing enchanted tools (user: consider it; TODO 14), unbreaking, tasks without a list (`@goto`), shears, armor. Found, not changed: `shouldSaveStack` (TODO 14).
+
+### 4.13 P5b-3: building blocks (run 2026-12-02 17:19: never wished, as meant)
+- `BlockNeed` (pure, tested): fewer than `minimumBuildingBlocks` (16; 0: off) throwaway blocks (`throwawayItems`, only blocks) → up to `reservedBuildingBlockCount` (64), the amount
+  that is kept when throwing away. Counted also when protected (a plan protects what it collects), not those for the goals.
+- `InventoryManager.buildingBlocks`: the cheapest throwaway block with a catalogue entry, only what is known, at most `buildingBlockTicks` (600). What is there for the goals
+  counts as used up.
+- `ShoppingListTask.weighBlocks`: between steps, **with the goals in one plan** (by the way), not alone. Dropped at twice its worth; a failed step drops it for 2 minutes.
+- Run 17:19 (`@get iron_pickaxe`, empty inventory): no wish, 64 blocks cost at least 1600 ticks (25 each), more than 600. Kept so (user): at the start of a game
+  little is collected anyway; mining with the right tools brings blocks by itself (32 cobblestone in that run), and with them the wish gets cheap.
+- Not done: tasks without a list, the speedrun's own placing costs (TODO 13).
 
 ## 5. Risks
 - **Back and forth** between offers: margin and dwell, scenario tests with moving positions.
